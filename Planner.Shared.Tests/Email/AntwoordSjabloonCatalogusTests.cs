@@ -44,8 +44,21 @@ public class AntwoordSjabloonCatalogusTests
             => BerichtAntwoordGenerator.VerzetZonderDatumPlaceholders(Wedstrijd, ["2026-11-21", "2026-11-28"], true),
         AntwoordSjabloonSleutels.HerplanGewensteDatum
             => BerichtAntwoordGenerator.HerplanGewensteDatumPlaceholders(Wedstrijd, "2026-11-21", Beschikbaar()),
+        AntwoordSjabloonSleutels.HerplanWedstrijdOnduidelijk
+            => BerichtAntwoordGenerator.RoosterKandidatenPlaceholders(Kandidaten),
+        AntwoordSjabloonSleutels.HerplanKnvbPlantOpnieuw or AntwoordSjabloonSleutels.HerplanGeenVoorstellen
+            => BerichtAntwoordGenerator.RoosterWedstrijdPlaceholders(Wedstrijd, true),
+        AntwoordSjabloonSleutels.HerplanVoorstellen
+            => BerichtAntwoordGenerator.RoosterVoorstellenPlaceholders(Wedstrijd, Voorstellen, true),
         _ => null,
     };
+
+    private static readonly RoosterAntwoordKandidaat[] Kandidaten =
+        [new("2026-12-05", "10:00", false, "Gast"), new("2026-12-05", "14:00", true, "Andere Gast")];
+
+    private static readonly RoosterAntwoordVoorstel[] Voorstellen =
+        [new("2027-01-23", "Veld 1", "10:00", false, ["tegenstander", "melden-bij-knvb"], true),
+         new("2027-01-30", null, null, true, ["tegenstander", "thuisclub"], false)];
 
     [Fact]
     public void Catalogus_HeeftPrecies_DeSleutelsVanAntwoordSjabloonSleutels_ZonderDubbelen()
@@ -55,7 +68,7 @@ public class AntwoordSjabloonCatalogusTests
         var sleutels = AntwoordSjabloonCatalogus.Alle.Select(i => i.Sleutel).ToList();
 
         sleutels.Should().BeEquivalentTo(constanten);
-        sleutels.Should().OnlyHaveUniqueItems().And.HaveCount(12);
+        sleutels.Should().OnlyHaveUniqueItems().And.HaveCount(16);
         sleutels.Should().OnlyContain(s => s.All(c => char.IsAsciiLetterLower(c) || c == '_'));
     }
 

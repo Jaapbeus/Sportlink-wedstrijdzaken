@@ -17,7 +17,7 @@ public sealed record TeamRoosterUitkomst(
 /// Tier-onafhankelijke control flow van het teamrooster (#2032): gegevens ophalen via <see cref="ITeamRoosterPoort"/>,
 /// de kern in <c>Planner.Shared</c> laten rekenen en de veldcheck alleen aanroepen voor vrije thuisdagen.
 /// </summary>
-public static class TeamRoosterOrkestratie
+public static partial class TeamRoosterOrkestratie
 {
     public const int StandaardVeldAantal = 8;
     public const int MaxVeldAantal = 12;

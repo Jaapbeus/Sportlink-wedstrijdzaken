@@ -56,6 +56,24 @@ public static class TemplateAntwoordBouwer
 
     private static readonly Tak[] HerplanTakken =
     {
+        new(Vlag("wedstrijdVerduidelijking"), (j, bron) =>
+        {
+            var kandidaten = j["kandidaten"]?.ToObject<List<RoosterAntwoordKandidaat>>() ?? [];
+            return MetRoosterAsync(bron, AntwoordSjabloonSleutels.HerplanWedstrijdOnduidelijk,
+                BerichtAntwoordGenerator.RoosterKandidatenPlaceholders(kandidaten));
+        }),
+        new(Vlag("knvbPlantOpnieuw"), (j, bron) => MetRoosterWedstrijdAsync(
+            bron, j, AntwoordSjabloonSleutels.HerplanKnvbPlantOpnieuw,
+            (w, bijlage) => BerichtAntwoordGenerator.RoosterWedstrijdPlaceholders(w, bijlage))),
+        new(Vlag("roosterVoorstellen"), (j, bron) =>
+        {
+            var voorstellen = j["voorstellen"]?.ToObject<List<RoosterAntwoordVoorstel>>() ?? [];
+            return MetRoosterWedstrijdAsync(bron, j, AntwoordSjabloonSleutels.HerplanVoorstellen,
+                (w, bijlage) => BerichtAntwoordGenerator.RoosterVoorstellenPlaceholders(w, voorstellen, bijlage));
+        }),
+        new(Vlag("roosterGeenVoorstellen"), (j, bron) => MetRoosterWedstrijdAsync(
+            bron, j, AntwoordSjabloonSleutels.HerplanGeenVoorstellen,
+            (w, bijlage) => BerichtAntwoordGenerator.RoosterWedstrijdPlaceholders(w, bijlage))),
         new(Vlag("herplanTeLaat"), (j, bron) =>
         {
             var deadlineDagen = j["deadlineDagen"]?.ToObject<int>() ?? 8;
@@ -116,6 +134,10 @@ public static class TemplateAntwoordBouwer
         var json = JObject.Parse(plannerResponseJson);
         // Validatie vóór takkeuze en sjabloonophaling, zoals de oude BouwTemplateAntwoord (Codex #1644, P2).
         bron.ValideerWedstrijd(json["wedstrijd"]);
+        // #2032: het reviewblok en de aanvulling bij een gewenste datum komen uit het plannerresponse.
+        bron.Classificatie.TeamroosterVerwijzing = json["roosterVerwijzing"]?.ToString();
+        bron.Classificatie.RoosterAanvulling = BerichtAntwoordGenerator.RoosterAanvullingTekst(
+            json["roosterAantekening"]?.ToObject<RoosterAantekening>());
         var tak = HerplanTakken.FirstOrDefault(t => t.Geldt(json));
         if (tak != null) return await tak.Bouw(json, bron);
 
@@ -143,6 +165,19 @@ public static class TemplateAntwoordBouwer
         return wedstrijd == null
             ? standaard()
             : await MetSjabloonAsync(bron, sleutel, placeholders(wedstrijd), standaard, gecontroleerdDagdeel);
+    }
+
+    /// <summary>Databasesjabloon of, zonder override, de catalogustekst met dezelfde placeholders (#2032).</summary>
+    private static async Task<(string onderwerp, string body)> MetRoosterAsync(
+        ITemplateAntwoordBron bron, string sleutel, IDictionary<string, string> placeholders)
+        => await bron.ProbeerSjabloonAsync(sleutel, placeholders) ?? bron.StandaardSjabloonAntwoord(sleutel, placeholders);
+
+    private static Task<(string onderwerp, string body)> MetRoosterWedstrijdAsync(
+        ITemplateAntwoordBron bron, JObject json, string sleutel,
+        Func<IAntwoordWedstrijd?, bool, IDictionary<string, string>> placeholders)
+    {
+        var wedstrijd = json["wedstrijd"]?.ToObject<RoosterAntwoordWedstrijd>();
+        return MetRoosterAsync(bron, sleutel, placeholders(wedstrijd, bron.Classificatie.VoegKnvbPdfBijlageToe));
     }
 
     private static Func<JObject, bool> Vlag(string naam) => json => json[naam]?.ToObject<bool>() == true;

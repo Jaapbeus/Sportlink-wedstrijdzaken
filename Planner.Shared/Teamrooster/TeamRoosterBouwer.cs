@@ -57,7 +57,8 @@ public static class TeamRoosterBouwer
             w.Wedstrijdcode == code && w.Status is WedstrijdStatus.Gepland or WedstrijdStatus.Afgelast);
     }
 
-    private static KnvbWedstrijdContext MaakContext(TeamRoosterInvoer invoer, RoosterWedstrijd gekozen) => new(
+    /// <summary>De KNVB-context van de gekozen wedstrijd; ook voor een oordeel over een datum buiten het raster (e-mail, #2032).</summary>
+    public static KnvbWedstrijdContext MaakContext(TeamRoosterInvoer invoer, RoosterWedstrijd gekozen) => new(
         gekozen.Status == WedstrijdStatus.Afgelast ? Situatie.Inhalen : Situatie.Verplaatsen,
         gekozen.Soort, gekozen.Datum, gekozen.ThuisUit, invoer.Categorie, invoer.CategorieIsStandaard,
         invoer.LeeftijdsCategorie, gekozen.Competitie, gekozen.Klasse, invoer.Spoor,

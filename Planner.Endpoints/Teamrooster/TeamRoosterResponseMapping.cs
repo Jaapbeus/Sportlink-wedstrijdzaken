@@ -122,15 +122,7 @@ public static class TeamRoosterResponseMapping
         IsInhaaldag = k.IsInhaaldag,
     };
 
-    private static List<string> Akkoord(AkkoordNodig akkoord)
-    {
-        var lijst = new List<string>();
-        if (akkoord.HasFlag(AkkoordNodig.Tegenstander)) lijst.Add("tegenstander");
-        if (akkoord.HasFlag(AkkoordNodig.Knvb)) lijst.Add("knvb");
-        if (akkoord.HasFlag(AkkoordNodig.ThuisclubVeldEnTijd)) lijst.Add("thuisclub");
-        if (akkoord.HasFlag(AkkoordNodig.MeldenBijKnvb)) lijst.Add("melden-bij-knvb");
-        return lijst;
-    }
+    private static List<string> Akkoord(AkkoordNodig akkoord) => Planner.Shared.Email.RoosterAntwoordJson.Akkoord(akkoord);
 
     private static TeamRoosterSnipperdagDto Snipperdag(SnipperdagUitkomst s) => new()
     {
