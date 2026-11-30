@@ -2450,7 +2450,7 @@ components:
               type: boolean
             reviewModusActief:
               type: boolean
-              description: De algemene reviewmodus (`EmailReviewMode`, omgevingsbreed) staat aan; het eindoordeel is dan altijd Review
+              description: Of de reviewmodus voor de geselecteerde club aan staat. Met reviewmodus aan krijgen antwoorden die het reply-beleid zou versturen het eindoordeel Review.
         trace:
           type: object
           description: |
