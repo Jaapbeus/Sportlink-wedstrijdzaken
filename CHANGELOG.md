@@ -19,6 +19,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ## [Unreleased]
 
 ### Changed
+- De bewaartermijn van het mutatie-auditlog (365 dagen, per club instelbaar) is door de eigenaar bevestigd als definitief beleid; de DPO-besluiten over de relatiecode-prefill in `docs/SPORTLINK-WEB-EXTENSION.md` §8 zijn daarmee vastgelegd. Alleen documentatie en een commentaarwijziging, geen gedragswijziging (#2033).
 - De SQL Server-integratietests van de teambegeleiding-import (`TeambegeleidingImportRequestLimitTests`) draaien nu ook in de CI-stap tegen de wegwerpdatabase, zodat ze niet meer alleen lokaal worden gecontroleerd (#2034).
 
 ## [3.20.1.0] — 2026-11-30

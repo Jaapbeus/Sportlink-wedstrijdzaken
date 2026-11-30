@@ -43,8 +43,8 @@ public class SportlinkMatchInfoDto
     // gebruiker terwijl wijzigen die rol vereist.
     public bool MagWijzigen { get; set; }
 
-    // #1340 (VOORSTEL — DPO-vraag nog niet bevestigd door de eigenaar, zie
-    // docs/SPORTLINK-WEB-EXTENSION.md): relatiecode van de huidige official per positie, alleen
+    // #1340 (DPO-vraag beslist door de eigenaar, besluit 2026-11-12, #1869, zie
+    // docs/SPORTLINK-WEB-EXTENSION.md §8): relatiecode van de huidige official per positie, alleen
     // gevuld als Sportlink al een official had toegewezen. De server nult deze drie velden altijd
     // naar null als ScheidsrechterFeatureToegestaan hierboven false is (SportlinkRolFeature.
     // VoegToestemmingenToe) — dus géén extra client-side gate nodig, maar wél nooit weglaten.
