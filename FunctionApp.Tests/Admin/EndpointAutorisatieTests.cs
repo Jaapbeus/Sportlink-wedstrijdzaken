@@ -83,7 +83,7 @@ public class EndpointAutorisatieTests
 
     /// <summary>
     /// #2032: teamkenmerken (categorie A/B, snipperdag) wijzigen of lezen mag alleen de beheerder of de rol
-    /// Wedstrijdzaken, via <see cref="AdminEndpoint.ExecuteWedstrijdzakenOfAdminAsync"/>.
+    /// Wedstrijdzaken, via <see cref="SportlinkFunction.Sportlink.SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync"/>.
     /// </summary>
     public static IEnumerable<object[]> TeamKenmerkEndpoints() =>
         VindAlleHttpEndpoints().Where(e => e.Route.StartsWith("beheer/teams/", StringComparison.Ordinal)

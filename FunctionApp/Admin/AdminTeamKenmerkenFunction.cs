@@ -6,12 +6,13 @@ using Planner.Endpoints.Teamrooster;
 using Planner.Shared;
 using Planner.Shared.Teamrooster;
 using SportlinkFunction.Planner;
+using SportlinkFunction.Sportlink;
 
 namespace SportlinkFunction.Admin;
 
 /// <summary>
 /// Teamkenmerken voor het teamrooster (#2032): KNVB-categorie en "snipperdag gebruikt" per team. Alleen beheerder of
-/// Wedstrijdzaken (<see cref="AdminEndpoint.ExecuteWedstrijdzakenOfAdminAsync"/>); het seizoen is dat van vandaag
+/// Wedstrijdzaken (<see cref="SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync"/>); het seizoen is dat van vandaag
 /// (Nederlandse datum). De tegenhanger op de Postgres-tier heeft dezelfde routes.
 /// </summary>
 public static class AdminTeamKenmerkenFunction
@@ -22,7 +23,7 @@ public static class AdminTeamKenmerkenFunction
         FunctionContext context)
     {
         var log = context.GetLogger("AdminTeamKenmerkenGet");
-        return AdminEndpoint.ExecuteWedstrijdzakenOfAdminAsync(req, log, "teamkenmerken ophalen",
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkenmerken ophalen",
             async clubCode =>
             {
                 var cs = SystemUtilities.DatabaseConfig.ConnectionString;
@@ -36,7 +37,7 @@ public static class AdminTeamKenmerkenFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/categorie")] HttpRequest req,
         int teamId,
         FunctionContext context) =>
-        AdminEndpoint.ExecuteWedstrijdzakenOfAdminAsync(req, context.GetLogger("AdminTeamKenmerkenCategoriePut"), "teamcategorie opslaan",
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("AdminTeamKenmerkenCategoriePut"), "teamcategorie opslaan",
             clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamCategorieAanvraag>(req, async verzoek =>
             {
                 var fout = TeamKenmerkEndpointCore.ControleerCategorie(verzoek, out var categorie);
@@ -54,7 +55,7 @@ public static class AdminTeamKenmerkenFunction
         FunctionContext context)
     {
         var log = context.GetLogger("AdminTeamKenmerkenSnipperdagPut");
-        return AdminEndpoint.ExecuteWedstrijdzakenOfAdminAsync(req, log, "snipperdag opslaan",
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "snipperdag opslaan",
             clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamSnipperdagAanvraag>(req, async verzoek =>
             {
                 var fout = TeamKenmerkEndpointCore.ControleerSnipperdag(verzoek, out var gebruikt);
