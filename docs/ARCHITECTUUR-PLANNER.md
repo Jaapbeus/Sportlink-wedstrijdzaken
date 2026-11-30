@@ -1077,8 +1077,10 @@ precies die som is `DuurMinuten`, en de starttijd schuift met het inloopdeel mee
   niets kiest (`SportlinkPublicMatchIdKoppeling.VindEenduidigeMatch`). Die wedstrijden stonden daardoor blijvend dubbel in de
   Planning, ook na elke synchronisatie. Binnen één nummer beslist daarom, in deze volgorde en telkens alleen als het kenmerk
   binnen wat nog over is aan beide kanten precies één keer voorkomt: (1) veld én aanvangstijd gelijk; (2) alleen het veld
-  gelijk (Sportlink schuift de starttijd van een blok met het inloopdeel mee); (3) blijft er precies één regel en precies één
-  blok over, dan horen die bij elkaar. Veld en tijd zijn geen sleutel maar een onderscheid bínnen de sleutel
+  gelijk (de tijd in onze kopie kan achterlopen); (3) blijft er precies één regel en precies één blok over, dan horen die
+  bij elkaar. De tijd is de aftraptijd van Sportlink (`SportlinkVeldplannerBlok.AanvangsTijd`), niet het blokbegin: dat
+  schuift met het inloopdeel naar voren en zou bij twee wedstrijden op hetzelfde veld nooit passen. Velden worden vergeleken
+  met `VeldNormalisatie.Normaliseer`, zoals de veldresolver doet: "veld 1-2" is niet "veld 12". Veld en tijd zijn geen sleutel maar een onderscheid bínnen de sleutel
   (`EigenSleutel.Veld` / `AanvangsTijd`); een naam speelt nooit mee. Is het niet eenduidig (zelfde veld en zelfde tijd, of bij
   meer dan één rest geen enkele overeenkomst), dan koppelt er niets en blijft de afwijking zichtbaar. De koppeling vult de
   PublicMatchId-cache niet: acties die een `PublicMatchId` nodig hebben blijven voor zulke wedstrijden van de cache afhangen.

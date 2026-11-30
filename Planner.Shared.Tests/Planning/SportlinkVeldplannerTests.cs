@@ -31,7 +31,7 @@ public class SportlinkVeldplannerTests
         var blokken = SportlinkVeldplannerParser.Parse(Json);
 
         blokken.Should().HaveCount(4, "een item zonder veld wordt overgeslagen");
-        blokken[0].Should().Be(new SportlinkVeldplannerBlok("Thuis O11-1 - Uit O11-1", "veld 2 B", "09:00", 0.5m, 75, "M1"));
+        blokken[0].Should().Be(new SportlinkVeldplannerBlok("Thuis O11-1 - Uit O11-1", "veld 2 B", "09:00", 0.5m, 75, "M1", AanvangsTijd: "09:00"));
     }
 
     [Fact]
@@ -51,6 +51,7 @@ public class SportlinkVeldplannerTests
         blok.Veld.Should().Be("veld 3 A1");
         blok.Veldafmeting.Should().Be(0.25m);
         blok.StartTijd.Should().Be("19:30", "het inloopdeel hoort bij het blok");
+        blok.AanvangsTijd.Should().Be("19:35", "de aftraptijd zelf blijft bewaard voor de koppeling (#2012)");
         blok.DuurMinuten.Should().Be(35, "5 inloop + 20 speelduur + 10 pauze");
     }
 
@@ -163,7 +164,7 @@ public class SportlinkVeldplannerTests
     [Fact]
     public void Koppel_RondeDrie_VeldGelijkMaarStarttijdVerschoven_KoppeltOpVeld()
     {
-        // Sportlink schuift de starttijd van een blok met het inloopdeel mee.
+        // De tijd in onze kopie loopt achter op Sportlink; het veld is binnen het nummer nog wel eenduidig.
         var res = SportlinkVeldplannerKoppeling.Koppel(
             new[] { EigenOp(19, "veld 1"), EigenOp(19, "Veld 3") },
             new[] { BlokOp("M1", 19, "veld 1", "11:45"), BlokOp("M3", 19, "veld 3", "11:45") });
@@ -171,6 +172,43 @@ public class SportlinkVeldplannerTests
         res[0].PublicMatchId.Should().Be("M1");
         res[1].PublicMatchId.Should().Be("M3");
     }
+
+    /// <summary>
+    /// De hele keten van parser tot koppeling (review #2013): Sportlink trekt het inloopdeel van het blokbegin af, onze
+    /// regel kent de aftraptijd. Vergeleken wordt aftrap met aftrap, anders koppelt met inloop geen van beide.
+    /// </summary>
+    [Fact]
+    public void Koppel_RondeDrie_ZelfdeNummerEnVeldMetInloop_KoppeltOpDeAftraptijdVanSportlink()
+    {
+        const string json = """
+            { "ScheduledMatches": [
+              { "PublicMatchId": "M-laat", "StartTimeAsString": "11:30", "Duration": 60, "StartUpInterval": 15,
+                "Field": { "FieldName": "veld 1", "FieldSize": 1 },
+                "Teams": { "Home": { "TeamName": "toernooi" }, "Away": { "TeamName": "toernooi" } } },
+              { "PublicMatchId": "M-vroeg", "StartTimeAsString": "09:30", "Duration": 60, "StartUpInterval": 15,
+                "Field": { "FieldName": "veld 1", "FieldSize": 1 },
+                "Teams": { "Home": { "TeamName": "toernooi" }, "Away": { "TeamName": "toernooi" } } }
+            ] }
+            """;
+        var blokken = SportlinkVeldplannerParser.Parse(json).Select(b => b with { ExternalMatchId = 19 }).ToList();
+        blokken.Select(b => (b.StartTijd, b.AanvangsTijd)).Should().BeEquivalentTo(
+            new[] { ("11:15", "11:30"), ("09:15", "09:30") }, "het blok begint bij de inloop, de aftrap blijft bewaard");
+
+        var res = SportlinkVeldplannerKoppeling.Koppel(
+            new[] { EigenOp(19, "veld 1", "09:30"), EigenOp(19, "veld 1", "11:30") }, blokken);
+
+        res.Should().HaveCount(2);
+        res[0].PublicMatchId.Should().Be("M-vroeg");
+        res[1].PublicMatchId.Should().Be("M-laat");
+        res[0].StartTijd.Should().Be("09:15", "de weergave houdt het blokbegin van Sportlink");
+    }
+
+    /// <summary>Review #2013: zonder leestekens zou "veld 1-2" gelijk zijn aan "veld 12" en verdween een echte afwijking.</summary>
+    [Fact]
+    public void Koppel_RondeDrie_VeldnaamMetAnderLeesteken_IsEenAnderVeld()
+        => SportlinkVeldplannerKoppeling.Koppel(
+                new[] { EigenOp(19, "veld 1-2"), EigenOp(19, "veld 3") }, new[] { BlokOp("M12", 19, "veld 12") })
+            .Should().BeEmpty("\"veld 1-2\" is niet \"veld 12\"; het blok hoort bij geen van beide regels");
 
     [Fact]
     public void Koppel_RondeDrie_EenVerplaatstInSportlink_DeOverblijvendeHorenBijElkaar()

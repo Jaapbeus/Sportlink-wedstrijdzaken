@@ -75,12 +75,14 @@ public static class SportlinkVeldplannerKoppeling
     /// keer voor, dan is dat de koppeling (ronde 2). Komt het vaker voor (#2012), dan beslissen veld en aanvangstijd, in
     /// deze volgorde en telkens alleen als het kenmerk binnen wat nog over is aan beide kanten precies één keer voorkomt:
     /// <list type="number">
-    /// <item>veld én aanvangstijd gelijk;</item>
-    /// <item>alleen het veld gelijk (Sportlink schuift de starttijd van een blok met het inloopdeel mee);</item>
+    /// <item>veld én aanvangstijd gelijk — de aftraptijd van het blok (<see cref="SportlinkVeldplannerBlok.AanvangsTijd"/>),
+    /// niet het blokbegin, want dat schuift met het inloopdeel naar voren;</item>
+    /// <item>alleen het veld gelijk (de tijd in onze kopie kan achterlopen op Sportlink);</item>
     /// <item>blijft er precies één regel en precies één blok over, dan horen die bij elkaar.</item>
     /// </list>
-    /// Veld en tijd zijn hier geen sleutel maar een onderscheid bínnen de sleutel; een naam speelt nooit mee. Is het niet
-    /// eenduidig, dan koppelt er niets en blijft de afwijking zichtbaar.
+    /// Veld en tijd zijn hier geen sleutel maar een onderscheid bínnen de sleutel; een naam speelt nooit mee. Velden
+    /// worden vergeleken zoals de veldresolver dat doet (<see cref="VeldNormalisatie"/>): "veld 1-2" is niet "veld 12".
+    /// Is het niet eenduidig, dan koppelt er niets en blijft de afwijking zichtbaar.
     /// </summary>
     private static List<(int Eigen, int Blok)> KoppelBinnenNummer(
         IReadOnlyList<EigenSleutel> eigen, IReadOnlyList<SportlinkVeldplannerBlok> blokken,
@@ -92,7 +94,8 @@ public static class SportlinkVeldplannerKoppeling
         if (eigenRest.Count > 1 || blokRest.Count > 1)
         {
             KoppelOpKenmerk(eigenRest, blokRest, paren,
-                i => VeldEnTijd(eigen[i].Veld, eigen[i].AanvangsTijd), j => VeldEnTijd(blokken[j].Veld, blokken[j].StartTijd));
+                i => VeldEnTijd(eigen[i].Veld, eigen[i].AanvangsTijd),
+                j => VeldEnTijd(blokken[j].Veld, blokken[j].AanvangsTijd ?? blokken[j].StartTijd));
             KoppelOpKenmerk(eigenRest, blokRest, paren, i => VeldKenmerk(eigen[i].Veld), j => VeldKenmerk(blokken[j].Veld));
         }
         if (eigenRest.Count == 1 && blokRest.Count == 1) paren.Add((eigenRest[0], blokRest[0]));
@@ -122,7 +125,8 @@ public static class SportlinkVeldplannerKoppeling
 
     private static string? VeldKenmerk(string? veld)
     {
-        var genormaliseerd = Normaliseer(veld);
+        // Niet de naamnormalisatie hieronder: die gooit spaties en leestekens weg, en dan is "veld 1-2" gelijk aan "veld 12".
+        var genormaliseerd = VeldNormalisatie.Normaliseer(veld);
         return genormaliseerd.Length == 0 ? null : genormaliseerd;
     }
 
