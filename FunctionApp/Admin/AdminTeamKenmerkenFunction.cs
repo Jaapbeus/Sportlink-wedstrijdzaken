@@ -15,7 +15,7 @@ namespace SportlinkFunction.Admin;
 /// Wedstrijdzaken (<see cref="SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync"/>); het seizoen is dat van vandaag
 /// (Nederlandse datum). De tegenhanger op de Postgres-tier heeft dezelfde routes.
 /// </summary>
-public static class AdminTeamKenmerkenEndpoints
+public static class AdminTeamKenmerkenFunction
 {
     [Function("AdminTeamKenmerkenGet")]
     public static Task<IActionResult> Get(
