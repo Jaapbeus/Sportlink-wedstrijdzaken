@@ -406,6 +406,8 @@ public partial class Instellingen : ClubSelectorPageBase
                 ["UseRealtimeApi"] = s.UseRealtimeApi ? "1" : "0",
                 ["KnvbPdfBijlageIngeschakeld"] = s.KnvbPdfBijlageIngeschakeld ? "1" : "0",
                 ["KnvbStandaardRegio"] = s.KnvbStandaardRegio,
+                ["Speeldag"] = s.Speeldag ?? "zaterdag",
+                ["DoordeweeksToegestaan"] = s.DoordeweeksToegestaan ? "1" : "0",
                 ["PdfExportIngeschakeld"] = s.PdfExportIngeschakeld ? "1" : "0",
                 ["ZekerheidspoortActief"] = s.ZekerheidspoortActief ? "1" : "0",
             }

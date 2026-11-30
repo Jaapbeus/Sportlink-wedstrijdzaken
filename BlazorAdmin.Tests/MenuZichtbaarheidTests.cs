@@ -53,3 +53,22 @@ public class MenuZichtbaarheidTests
         z.MagEen(MenuKeys.Thema, MenuKeys.Teamaliassen).Should().BeFalse();
     }
 }
+
+/// <summary>#2032: de twee nieuwe menusleutels zijn letterlijke kopieën van <c>Planner.Shared.Autorisatie.MenuFeatureKeys</c>.</summary>
+public class MenuKeysTeamroosterTests
+{
+    [Fact]
+    public void NieuweSleutels_HebbenDeAfgesprokenWaarden()
+    {
+        MenuKeys.Teamrooster.Should().Be("menu.teamrooster");
+        MenuKeys.Teamkenmerken.Should().Be("menu.instellingen.teamkenmerken");
+    }
+
+    [Fact]
+    public void NietAdmin_ZietTeamroosterAlleenMetDeSleutel()
+    {
+        new MenuZichtbaarheid(false, [MenuKeys.Teamrooster]).Mag(MenuKeys.Teamrooster).Should().BeTrue();
+        new MenuZichtbaarheid(false, [MenuKeys.Teamrooster]).Mag(MenuKeys.Teamkenmerken).Should().BeFalse();
+        new MenuZichtbaarheid(true, null).Mag(MenuKeys.Teamkenmerken).Should().BeTrue();
+    }
+}

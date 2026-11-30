@@ -1,0 +1,319 @@
+@page "/teamrooster"
+@inherits ClubSelectorPageBase
+@* Alle logica staat in Teamrooster.razor.cs (#2032). Het teamrooster is een vooranalyse vóór de bestaande
+   beschikbaarheidscheck; het vervangt die niet. *@
+
+<PageTitle>Teamrooster — Admin</PageTitle>
+
+<h1>Teamrooster</h1>
+<p class="text-muted">
+    Kies een team en een wedstrijd om te zien op welke speeldagen een nieuwe datum denkbaar is: eerst de
+    bezetting van het team, dan het veld en de KNVB-regels. Dit is een vooranalyse; de beschikbaarheidscheck
+    blijft daarna gewoon nodig.
+</p>
+
+@if (_teamsLaden)
+{
+    <p><span class="spinner-border spinner-border-sm"></span> Teams laden…</p>
+}
+else if (_teamsFout != null)
+{
+    <div class="alert alert-danger">@_teamsFout</div>
+}
+else
+{
+    <div class="row g-3 mb-3">
+        <div class="col-md-4">
+            <label class="form-label" for="teamZoek">Team zoeken</label>
+            <input id="teamZoek" class="form-control mb-2" type="search" placeholder="Zoek op teamnaam"
+                   @bind="TeamZoek" @bind:event="oninput" />
+            <label class="form-label" for="teamKeuze">Team</label>
+            <select id="teamKeuze" class="form-select" @onchange="OnTeamGekozenAsync">
+                <option value="">— Kies een team —</option>
+                @foreach (var t in TeamOpties)
+                {
+                    <option value="@t.TeamId" selected="@(t.TeamId == _teamId)">@t.Teamnaam</option>
+                }
+            </select>
+        </div>
+        @if (_teamId.HasValue && _keuzes.Count > 0)
+        {
+            <div class="col-md-8">
+                <label class="form-label" for="wedstrijdKeuze">Wedstrijd</label>
+                <select id="wedstrijdKeuze" class="form-select" @onchange="OnWedstrijdGekozenAsync">
+                    <option value="">— Kies een wedstrijd —</option>
+                    @foreach (var k in _keuzes)
+                    {
+                        <option value="@k.Wedstrijdcode" selected="@(k.Wedstrijdcode == _wedstrijdcode)">@k.Label</option>
+                    }
+                </select>
+            </div>
+        }
+    </div>
+}
+
+@if (_laden)
+{
+    <p><span class="spinner-border spinner-border-sm"></span> Teamrooster laden…</p>
+}
+else if (_fout != null)
+{
+    <div class="alert alert-danger">@_fout</div>
+}
+else if (_antwoord != null)
+{
+    <section class="teamrooster-kop card mb-3" aria-label="Kopgegevens">
+        <div class="card-body">
+            <h2 class="h5 card-title">@_antwoord.Team <span class="text-muted">· seizoen @_antwoord.Seizoen</span></h2>
+            <dl class="teamrooster-kop-lijst mb-2">
+                <dt>Categorie</dt>
+                <dd>@TeamroosterWeergave.CategorieTekst(_antwoord.Categorie, _antwoord.CategorieIsStandaard)</dd>
+                <dt>Spoor</dt>
+                <dd>@(string.IsNullOrWhiteSpace(_antwoord.Spoor) ? "Onbekend" : _antwoord.Spoor)</dd>
+                <dt>Fase</dt>
+                <dd>@TeamroosterWeergave.FaseTekst(_antwoord.Fase, _antwoord.Reeks)</dd>
+                <dt>Situatie</dt>
+                <dd>@TeamroosterWeergave.SituatieTekst(_antwoord.Situatie)</dd>
+                <dt>Wie beslist</dt>
+                <dd>@TeamroosterWeergave.WieBeslistTekst(_antwoord.WieBeslist)</dd>
+                <dt>KNVB-kalender</dt>
+                <dd>@TeamroosterWeergave.KalenderStatusTekst(_antwoord.Kalenderstatus)</dd>
+                <dt>Gegevens bijgewerkt</dt>
+                <dd>@TeamroosterWeergave.BijgewerktTekst(_antwoord.DekkingBijgewerktOp)</dd>
+                @if (_gekozen != null)
+                {
+                    <dt>Wijzigingsverzoek</dt>
+                    <dd><span class="@MarkeringKlasse(_gekozenControle)">@WijzigingsverzoekMarkering.Tekst(_gekozenControle)</span></dd>
+                }
+            </dl>
+
+            @if (!string.IsNullOrWhiteSpace(_antwoord.Melding))
+            {
+                <div class="alert alert-warning teamrooster-melding mb-2" role="alert">@_antwoord.Melding</div>
+            }
+            @if (!string.IsNullOrWhiteSpace(_antwoord.AanvangstijdAanwijzing))
+            {
+                <div class="alert alert-info mb-2">@_antwoord.AanvangstijdAanwijzing</div>
+            }
+
+            @if (_antwoord.Snipperdag != null)
+            {
+                <div class="teamrooster-snipperdag">
+                    <strong>Snipperdag:</strong> @_antwoord.Snipperdag.Melding
+                    @if (!string.IsNullOrWhiteSpace(_antwoord.Snipperdag.AanvraagDeadline))
+                    {
+                        <span class="text-muted"> Aanvragen kan tot en met @TeamroosterWeergave.DatumTekst(_antwoord.Snipperdag.AanvraagDeadline).</span>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(_antwoord.Snipperdag.SeizoensGrens))
+                    {
+                        <span class="text-muted"> Seizoensgrens: @TeamroosterWeergave.DatumTekst(_antwoord.Snipperdag.SeizoensGrens).</span>
+                    }
+                    @if (_antwoord.TeamId.HasValue)
+                    {
+                        <div class="form-check mt-1" @key="_snipperdagSleutel">
+                            <input class="form-check-input" type="checkbox" id="snipperdagGebruikt"
+                                   checked="@_antwoord.Snipperdag.Gebruikt" disabled="@_snipperdagBezig"
+                                   @onchange="OnSnipperdagGewijzigdAsync" />
+                            <label class="form-check-label" for="snipperdagGebruikt">Snipperdag gebruikt dit seizoen</label>
+                        </div>
+                    }
+                    @if (_snipperdagFout != null)
+                    {
+                        <div class="text-danger small mt-1" role="alert">@_snipperdagFout</div>
+                    }
+                </div>
+            }
+        </div>
+    </section>
+
+    @if (_antwoord.AfgelastZonderNieuweDatum.Count > 0)
+    {
+        <h2 class="h5">Afgelast, nog geen nieuwe datum</h2>
+        <ul class="list-group mb-3">
+            @foreach (var w in _antwoord.AfgelastZonderNieuweDatum)
+            {
+                var controle = WijzigingsverzoekMarkering.Bepaal(_verzoeken, w.Wedstrijdcode);
+                <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                    <span>@TeamroosterWeergave.KeuzeTekst(w)</span>
+                    <span class="@MarkeringKlasse(controle)">@WijzigingsverzoekMarkering.Tekst(controle)</span>
+                    @if (w.Wedstrijdcode.HasValue)
+                    {
+                        <button type="button" class="btn btn-sm btn-outline-primary ms-auto"
+                                @onclick="() => KiesWedstrijdAsync(w.Wedstrijdcode)">Kies deze wedstrijd</button>
+                    }
+                </li>
+            }
+        </ul>
+    }
+
+    @if (_antwoord.Gestaakt.Count > 0)
+    {
+        <h2 class="h5">Gestaakt, wacht op besluit</h2>
+        <ul class="list-group mb-3">
+            @foreach (var w in _antwoord.Gestaakt)
+            {
+                var controle = WijzigingsverzoekMarkering.Bepaal(_verzoeken, w.Wedstrijdcode);
+                <li class="list-group-item d-flex flex-wrap align-items-center gap-2">
+                    <span>@TeamroosterWeergave.KeuzeTekst(w)</span>
+                    <span class="@MarkeringKlasse(controle)">@WijzigingsverzoekMarkering.Tekst(controle)</span>
+                </li>
+            }
+        </ul>
+    }
+
+    <div class="d-flex flex-wrap align-items-center gap-3 mb-2">
+        @if (WedstrijdGekozen)
+        {
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="filterVoorstelbaar" @bind="_alleenVoorstelbaar" />
+                <label class="form-check-label" for="filterVoorstelbaar">Voorstelbaar voor deze wedstrijd</label>
+            </div>
+        }
+        <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="filterVrij" @bind="_alleenVrij" />
+            <label class="form-check-label" for="filterVrij">Alleen vrij</label>
+        </div>
+        <span class="text-muted small">@Rijen.Count van @_dagen.Count speeldagen</span>
+    </div>
+
+    @if (Rijen.Count == 0)
+    {
+        <p class="text-muted">Geen speeldagen met deze filters. Zet een filter uit om alle dagen met hun reden te zien.</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-sm align-middle teamrooster-raster">
+                <thead>
+                    <tr>
+                        <th>Datum</th>
+                        <th>Status</th>
+                        <th>Wedstrijden</th>
+                        @if (WedstrijdGekozen)
+                        {
+                            <th>Veld</th>
+                            <th>KNVB</th>
+                            <th>Akkoord nodig</th>
+                            <th>Voorstel</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var rij in Rijen)
+                    {
+                        var dag = rij.Dag;
+                        if (rij.FaseScheiding.HasValue)
+                        {
+                            <tr class="teamrooster-fase-scheiding">
+                                <td colspan="@AantalKolommen">Fase @rij.FaseScheiding begint</td>
+                            </tr>
+                        }
+                        <tr class="@RijKlasse(dag)">
+                            <td>
+                                @TeamroosterWeergave.DatumTekst(dag.Datum)
+                                @if (dag.Doordeweeks)
+                                {
+                                    <span class="badge teamrooster-badge-doordeweeks ms-1">Doordeweeks</span>
+                                }
+                                @if (IsGevraagdeDatum(dag))
+                                {
+                                    <span class="@MarkeringKlasse(VerzoekControle.InAanvraag) ms-1">in aanvraag</span>
+                                }
+                            </td>
+                            <td>
+                                <span class="@StatusKlasse(dag)">@TeamroosterWeergave.DagStatusTekst(dag)</span>
+                                @if (!string.IsNullOrWhiteSpace(dag.StatusReden))
+                                {
+                                    <div class="small text-muted">@dag.StatusReden</div>
+                                }
+                            </td>
+                            <td>
+                                @foreach (var w in dag.Wedstrijden)
+                                {
+                                    <div>@TeamroosterWeergave.WedstrijdTekst(w)</div>
+                                }
+                                @if (dag.HeeftOefenwedstrijd)
+                                {
+                                    <div class="small text-muted">Oefenwedstrijd telt als vrij, met een notitie.</div>
+                                }
+                            </td>
+                            @if (WedstrijdGekozen)
+                            {
+                                var veld = TeamroosterWeergave.VeldTekst(dag.Veld);
+                                <td>
+                                    <div>@veld.Hoofd</div>
+                                    @foreach (var notitie in veld.Notities)
+                                    {
+                                        <div class="small text-muted">@notitie</div>
+                                    }
+                                </td>
+                                <td>
+                                    @if (dag.Knvb != null)
+                                    {
+                                        <div><span class="@KnvbKlasse(dag.Knvb)">@TeamroosterWeergave.KnvbOordeelTekst(dag.Knvb.Oordeel)</span>
+                                            @if (dag.Knvb.IsInhaaldag)
+                                            {
+                                                <span class="badge teamrooster-badge-doordeweeks ms-1">Inhaaldag</span>
+                                            }
+                                        </div>
+                                        @if (!string.IsNullOrWhiteSpace(dag.Knvb.Reden))
+                                        {
+                                            <div class="small text-muted">@dag.Knvb.Reden</div>
+                                        }
+                                        @if (!string.IsNullOrWhiteSpace(dag.Knvb.UitersteDatum))
+                                        {
+                                            <div class="small text-muted">Uiterlijk @TeamroosterWeergave.DatumTekst(dag.Knvb.UitersteDatum)</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">–</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (dag.Knvb is { AkkoordNodig.Count: > 0 })
+                                    {
+                                        foreach (var akkoord in dag.Knvb.AkkoordNodig)
+                                        {
+                                            <div>@TeamroosterWeergave.AkkoordTekst(akkoord)</div>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">–</span>
+                                    }
+                                </td>
+                                <td>
+                                    @if (dag.Voorstelbaar)
+                                    {
+                                        <span class="teamrooster-voorstelbaar">Voorstelbaar@(dag.Rang.HasValue ? $" (nr. {dag.Rang})" : "")</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-muted">Niet voorstelbaar</span>
+                                        @if (!string.IsNullOrWhiteSpace(dag.NietVoorstelbaarReden))
+                                        {
+                                            <div class="small text-muted">@dag.NietVoorstelbaarReden</div>
+                                        }
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+
+    @if (_antwoord.VeldNogTeControleren.Count > 0)
+    {
+        <button type="button" class="btn btn-outline-primary" disabled="@_meerLaden" @onclick="MeerVeldenAsync">
+            @(_meerLaden ? "Velden controleren…" : "Meer velden controleren")
+        </button>
+        <span class="text-muted small ms-2">Nog @_antwoord.VeldNogTeControleren.Count dag(en) zonder veldcontrole.</span>
+        @if (_meerFout != null)
+        {
+            <div class="text-danger small mt-1" role="alert">@_meerFout</div>
+        }
+    }
+}

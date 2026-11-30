@@ -1,0 +1,90 @@
+using AwesomeAssertions;
+using BlazorAdmin.Models;
+using BlazorAdmin.Services;
+using Xunit;
+
+namespace BlazorAdmin.Tests;
+
+/// <summary>#2032: bewerkstand van de pagina "Teamkenmerken".</summary>
+public class TeamkenmerkRijTests
+{
+    private static TeamkenmerkRij Rij(string? categorie = null, bool snipper = false) =>
+        new(new TeamKenmerkDto { TeamId = 7, Teamnaam = "ALLSTARS JO11-1", Categorie = categorie, SnipperdagGebruikt = snipper });
+
+    [Fact]
+    public void NieuweRij_IsNietGewijzigd_EnLeegToontAlsBStandaard()
+    {
+        var rij = Rij();
+
+        rij.IsGewijzigd.Should().BeFalse();
+        TeamkenmerkRij.CategorieLabel(rij.Categorie).Should().Be("B (standaard)");
+        rij.CategorieVoorOpslaan.Should().BeNull();
+    }
+
+    [Fact]
+    public void WijzigingenWordenApartHerkend()
+    {
+        var rij = Rij("B");
+        rij.Categorie = "A";
+        rij.CategorieGewijzigd.Should().BeTrue();
+        rij.SnipperdagGewijzigd.Should().BeFalse();
+        rij.CategorieVoorOpslaan.Should().Be("A");
+
+        rij.SnipperdagGebruikt = true;
+        rij.SnipperdagGewijzigd.Should().BeTrue();
+    }
+
+    [Fact]
+    public void LeegNaarB_IsEenWijziging_Want_HetVeldWordtDanExpliciet()
+    {
+        var rij = Rij(null);
+        rij.Categorie = "B";
+
+        rij.CategorieGewijzigd.Should().BeTrue();
+    }
+
+    [Fact]
+    public void Herstel_ZetDeOpgeslagenWaardenTerug()
+    {
+        var rij = Rij("A", snipper: true);
+        rij.Categorie = "";
+        rij.SnipperdagGebruikt = false;
+
+        rij.Herstel();
+
+        rij.Categorie.Should().Be("A");
+        rij.SnipperdagGebruikt.Should().BeTrue();
+        rij.IsGewijzigd.Should().BeFalse();
+    }
+
+    [Fact]
+    public void MarkeerOpgeslagen_NeemtDeGekozenWaardenOver()
+    {
+        var rij = Rij("B");
+        rij.Categorie = "A";
+        rij.SnipperdagGebruikt = true;
+
+        rij.MarkeerOpgeslagen(true, true);
+
+        rij.IsGewijzigd.Should().BeFalse();
+        rij.Opgeslagen.Categorie.Should().Be("A");
+    }
+
+    [Theory]
+    [InlineData(403, null, "Alleen een beheerder of wedstrijdzaken mag categorie en snipperdag wijzigen.")]
+    [InlineData(500, "Kapot", "Kapot")]
+    [InlineData(500, null, "Opslaan mislukt.")]
+    public void FoutTekst_GeeftDeRolboodschapBij403(int status, string? serverFout, string verwacht)
+    {
+        TeamkenmerkRij.FoutTekst(status, serverFout).Should().Be(verwacht);
+    }
+
+    [Theory]
+    [InlineData("a", "A")]
+    [InlineData("C", "")]
+    [InlineData(null, "")]
+    public void Normaliseer_KentAlleenAEnB(string? invoer, string verwacht)
+    {
+        TeamkenmerkRij.Normaliseer(invoer).Should().Be(verwacht);
+    }
+}

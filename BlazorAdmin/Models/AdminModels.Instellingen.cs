@@ -26,6 +26,10 @@ public class AppSettingsDto
     public bool UseRealtimeApi { get; set; } = true;
     public bool KnvbPdfBijlageIngeschakeld { get; set; } = true;
     public string? KnvbStandaardRegio { get; set; }
+    /// <summary>#2032: speeldag van de club, "zaterdag" of "zondag".</summary>
+    public string? Speeldag { get; set; } = "zaterdag";
+    /// <summary>#2032: mogen doordeweekse data op het teamrooster verschijnen.</summary>
+    public bool DoordeweeksToegestaan { get; set; }
     public bool SportlinkExtensionEnabled { get; set; }
     public bool SportlinkDryRun { get; set; } = true;
     /// <summary>#1437: clubinstelling Spelactiviteit voor nieuwe oefenwedstrijden (omschrijving of IdTag uit Sportlinks lijst).</summary>

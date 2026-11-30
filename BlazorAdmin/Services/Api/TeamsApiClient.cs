@@ -21,6 +21,18 @@ public sealed class TeamsApiClient
     public async Task<ApiResult<TeamHerstelDto>> HerstelTeamlijstAsync()
         => await _t.PostAsync<TeamHerstelDto>("api/beheer/teams/herstel", new { });
 
+    // ── Teamkenmerken (#2032): categorie A/B en "snipperdag gebruikt", alleen beheerder of wedstrijdzaken ──
+
+    public async Task<ApiResult<List<TeamKenmerkDto>>> GetTeamKenmerkenAsync()
+        => await _t.GetAsync<List<TeamKenmerkDto>>("api/beheer/teams/kenmerken");
+
+    /// <param name="categorie"><c>A</c>, <c>B</c> of <c>null</c> (leeg telt als B, "standaard").</param>
+    public async Task<ApiResult<object>> ZetTeamCategorieAsync(int teamId, string? categorie)
+        => await _t.PutAsync<object>($"api/beheer/teams/{teamId}/categorie", new { categorie });
+
+    public async Task<ApiResult<object>> ZetTeamSnipperdagAsync(int teamId, bool gebruikt)
+        => await _t.PutAsync<object>($"api/beheer/teams/{teamId}/snipperdag", new { gebruikt });
+
     // ── Voorkeurstijden ──
 
     public async Task<ApiResult<List<VoorkeurTijdDto>>> GetVoorkeurTijdenAsync(string? team = null)

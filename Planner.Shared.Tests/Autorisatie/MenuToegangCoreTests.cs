@@ -76,6 +76,18 @@ public class MenuToegangCoreTests
         MenuFeatureKeys.StandaardAan.Should().NotContain(k => k.StartsWith("menu.instellingen."));
     }
 
+    [Fact]
+    public void Teamrooster_IsStandaardAan_EnTeamkenmerkenNiet()
+    {
+        MenuFeatureKeys.Teamrooster.Should().Be("menu.teamrooster");
+        MenuFeatureKeys.InstellingenTeamkenmerken.Should().Be("menu.instellingen.teamkenmerken");
+        MenuFeatureKeys.Alle.Should().Contain([MenuFeatureKeys.Teamrooster, MenuFeatureKeys.InstellingenTeamkenmerken]);
+        MenuFeatureKeys.StandaardAan.Should().Contain(MenuFeatureKeys.Teamrooster);
+        MenuFeatureKeys.StandaardAan.Should().NotContain(MenuFeatureKeys.InstellingenTeamkenmerken);
+        MenuFeatureKeys.AlleenAdmin.Should().NotContain([MenuFeatureKeys.Teamrooster, MenuFeatureKeys.InstellingenTeamkenmerken]);
+        MenuFeatureKeys.Alle.Should().OnlyHaveUniqueItems();
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

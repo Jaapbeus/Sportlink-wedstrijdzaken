@@ -21,7 +21,7 @@ public partial class NavMenu : IDisposable
     private static readonly IReadOnlyDictionary<string, string[]> GroepRoutes = new Dictionary<string, string[]>
     {
         [GroepDebug] = ["email-tester", "leermomenten", "feedback", "email-log"],
-        [GroepWz] = ["instellingen/speeltijden", "instellingen/velden", "voorkeurstijden"],
+        [GroepWz] = ["instellingen/speeltijden", "instellingen/velden", "voorkeurstijden", "instellingen/teamkenmerken"],
         [GroepAdmin] = ["instellingen", "sportlink-extension-settings", "instellingen/teambegeleiding-import",
             "email-templates", "sportlink-rol-instellingen", "teamaliassen", "instellingen/thema"],
     };
@@ -43,7 +43,7 @@ public partial class NavMenu : IDisposable
     private MenuZichtbaarheid Zichtbaar => new(Auth.IsAdmin, MenuStand.Sleutels);
 
     private bool ToonWzInstellingen =>
-        Zichtbaar.MagEen(MenuKeys.Speeltijden, MenuKeys.Velden, MenuKeys.Voorkeurstijden);
+        Zichtbaar.MagEen(MenuKeys.Speeltijden, MenuKeys.Velden, MenuKeys.Voorkeurstijden, MenuKeys.Teamkenmerken);
 
     // "Rechten per rol" telt mee voor een beheerder; de overige items volgen de matrix.
     private bool ToonAdmin =>
