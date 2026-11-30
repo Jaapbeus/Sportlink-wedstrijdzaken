@@ -1,9 +1,9 @@
 using AwesomeAssertions;
 using Planner.Shared.Knvb;
 using Xunit;
-using static Planner.Shared.Tests.Knvb.KnvbTestData;
+using static Planner.Shared.Tests.KnvbRegels.KnvbTestData;
 
-namespace Planner.Shared.Tests.Knvb;
+namespace Planner.Shared.Tests.KnvbRegels;
 
 public class SpoorPeriodenTests
 {

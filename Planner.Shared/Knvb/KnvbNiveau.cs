@@ -13,7 +13,7 @@ internal readonly record struct LeeftijdInfo(LeeftijdGroep Groep, int? Leeftijd,
 
     public static LeeftijdInfo Parse(string? leeftijdsCategorie, string? klasse, string? competitie)
     {
-        var sleutel = LeeftijdNormalisatie.Normaliseer(leeftijdsCategorie);
+        var sleutel = SleutelUitCompetitie(competitie) ?? LeeftijdNormalisatie.Normaliseer(leeftijdsCategorie);
         var tekst = $"{klasse} {competitie}";
         var o23Tekst = tekst.Contains("O23", StringComparison.OrdinalIgnoreCase);
         if (sleutel == "1-99") return new(LeeftijdGroep.Mannen, null, o23Tekst);
@@ -26,10 +26,35 @@ internal readonly record struct LeeftijdInfo(LeeftijdGroep Groep, int? Leeftijd,
         }
         return new(LeeftijdGroep.Onbekend, null, false);
     }
+
+    /// <summary>
+    /// Leest de groep uit de competitienaam ("Onder 12 ...", "MO17 (2e fase)", "Mannen ...", "Vrouwen ..."); die
+    /// is betrouwbaarder dan de leeftijdscategorie (een MO20-team staat daar als "Senioren Vrouwen"). Een leeg
+    /// resultaat betekent: terugvallen op de leeftijdscategorie.
+    /// </summary>
+    private static string? SleutelUitCompetitie(string? competitie)
+    {
+        var woorden = (competitie ?? "").Split([' ', '(', ')'], StringSplitOptions.RemoveEmptyEntries);
+        var meiden = woorden.Any(w => w.Equals("Meiden", StringComparison.OrdinalIgnoreCase));
+        for (var i = 0; i < woorden.Length; i++)
+        {
+            var woord = woorden[i];
+            if (woord.Equals("Onder", StringComparison.OrdinalIgnoreCase) && i + 1 < woorden.Length
+                && int.TryParse(woorden[i + 1], out var leeftijd))
+                return LeeftijdNormalisatie.Normaliseer($"Onder {leeftijd}" + (meiden ? " Meiden" : ""));
+            if (woord.Length > 2 && (woord.StartsWith("MO", StringComparison.OrdinalIgnoreCase)
+                    || woord.StartsWith("JO", StringComparison.OrdinalIgnoreCase))
+                && int.TryParse(woord.AsSpan(2), out _))
+                return LeeftijdNormalisatie.Normaliseer(woord.ToUpperInvariant());
+        }
+        if (woorden.Any(w => w.Equals("Mannen", StringComparison.OrdinalIgnoreCase))) return "1-99";
+        if (woorden.Any(w => w.Equals("Vrouwen", StringComparison.OrdinalIgnoreCase))) return "VR";
+        return null;
+    }
 }
 
 /// <summary>Niveau-indeling voor de regels van categorie A.</summary>
-internal enum KnvbNiveau
+public enum KnvbNiveau
 {
     Onbekend,
     JeugdDivisie,
@@ -43,7 +68,7 @@ internal enum KnvbNiveau
     Vrouwen2E
 }
 
-internal static class KnvbNiveaus
+public static class KnvbNiveaus
 {
     public static KnvbNiveau Bepaal(string? klasse, string? competitie, string? leeftijdsCategorie)
     {

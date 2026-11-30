@@ -47,6 +47,7 @@ internal static class KnvbSnipperdagRegel
     public static string? AanvangstijdAanwijzing(KnvbWedstrijdContext c, DateOnly vandaag)
     {
         ArgumentNullException.ThrowIfNull(c);
+        if (c.Soort == WedstrijdSoort.Oefenwedstrijd) return null;
         if (c.OorspronkelijkeDatum.DayNumber - vandaag.DayNumber < 8) return null;
         if (c.Categorie == TeamCategorie.A)
         {

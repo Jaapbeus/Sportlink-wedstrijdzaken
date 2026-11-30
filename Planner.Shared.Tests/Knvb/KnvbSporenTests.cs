@@ -2,7 +2,7 @@ using AwesomeAssertions;
 using Planner.Shared.Knvb;
 using Xunit;
 
-namespace Planner.Shared.Tests.Knvb;
+namespace Planner.Shared.Tests.KnvbRegels;
 
 public class KnvbSporenTests
 {
@@ -12,8 +12,14 @@ public class KnvbSporenTests
     [InlineData("MO12", TeamCategorie.B, null, null, "pupillen")]
     [InlineData("MO15", TeamCategorie.B, null, null, "meiden")]
     [InlineData("JO15 Meiden", TeamCategorie.B, null, null, "meiden")]
-    [InlineData("MO20", TeamCategorie.A, null, null, "meiden")]
+    [InlineData("MO20", TeamCategorie.A, null, null, "meiden-a")]
     [InlineData("JO15", TeamCategorie.A, null, null, "junioren-a")]
+    [InlineData("JO15", TeamCategorie.A, "Onder 15 Divisie", null, "junioren-a-divisie")]
+    [InlineData("JO15", TeamCategorie.A, "Onder 15 (2e fase A-cat)", "Eerste Divisie", "junioren-a-divisie")]
+    [InlineData("JO15", TeamCategorie.A, "Onder 15 (2e fase A-cat)", "Hoofdklasse (2e fase A-cat)", "junioren-a")]
+    [InlineData("JO15", TeamCategorie.B, "Onder 15 Divisie", null, "junioren-b")]
+    [InlineData("JO9", TeamCategorie.A, null, null, "pupillen")]
+    [InlineData("MO15", TeamCategorie.B, null, null, "meiden")]
     [InlineData("JO19", TeamCategorie.B, null, null, "junioren-b")]
     [InlineData("Senioren", TeamCategorie.B, null, null, "senioren-b")]
     [InlineData("Senioren", TeamCategorie.A, null, null, "senioren-a")]

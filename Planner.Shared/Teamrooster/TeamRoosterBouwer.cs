@@ -30,6 +30,7 @@ public static class TeamRoosterBouwer
             Speeldag = invoer.Speeldag,
             Categorie = invoer.Categorie,
             CategorieIsStandaard = invoer.CategorieIsStandaard,
+            CategorieBron = invoer.CategorieBron,
             Spoor = invoer.Spoor,
             Regio = invoer.Regio,
             KalenderStatus = status,

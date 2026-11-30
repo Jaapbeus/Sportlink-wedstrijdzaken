@@ -71,6 +71,9 @@ public sealed record TeamRoosterInvoer
     public required SeizoenPeriode Seizoen { get; init; }
     public DayOfWeek Speeldag { get; init; } = DayOfWeek.Saturday;
 
+    /// <summary>Waar de categorie vandaan komt (handmatig, Sportlink of standaard B).</summary>
+    public CategorieBron CategorieBron { get; init; } = CategorieBron.Standaard;
+
     /// <summary>Nederlandse kalenderdatum van vandaag.</summary>
     public required DateOnly Vandaag { get; init; }
     public required DateTimeOffset NuUtc { get; init; }
@@ -107,6 +110,7 @@ public sealed record TeamRoosterResultaat
     public DayOfWeek Speeldag { get; init; }
     public TeamCategorie Categorie { get; init; }
     public bool CategorieIsStandaard { get; init; }
+    public CategorieBron CategorieBron { get; init; } = CategorieBron.Standaard;
     public string? Spoor { get; init; }
     public string? Regio { get; init; }
     public KalenderStatus KalenderStatus { get; init; }

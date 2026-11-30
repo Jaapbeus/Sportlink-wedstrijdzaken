@@ -1,7 +1,7 @@
 using Planner.Shared.Knvb;
 using Planner.Shared.Teamrooster;
 
-namespace Planner.Shared.Tests.Knvb;
+namespace Planner.Shared.Tests.KnvbRegels;
 
 /// <summary>Vaste testgegevens voor de KNVB-regels: vaste datums, nooit de klok.</summary>
 internal static class KnvbTestData

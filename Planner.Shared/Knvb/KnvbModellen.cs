@@ -10,6 +10,9 @@ namespace Planner.Shared.Knvb;
 /// <summary>KNVB-verplaatsingscategorie van een team. Een leeg veld in de database telt als B.</summary>
 public enum TeamCategorie { A, B }
 
+/// <summary>Waar de categorie A/B van een team vandaan komt.</summary>
+public enum CategorieBron { Standaard, Sportlink, Handmatig }
+
 /// <summary>Wat voor dag een datum is voor één spoor van de speeldagenkalender.</summary>
 public enum KalenderDagtype { Competitie, Beker, Inhaal, InhaalOfBeker, Vrij, Nacompetitie }
 

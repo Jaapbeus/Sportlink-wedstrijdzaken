@@ -15,10 +15,16 @@ public static class KnvbSporen
         if (info.IsPupil) return "pupillen";
         return info.Groep switch
         {
-            LeeftijdGroep.Jongens when info.Leeftijd is >= 13 and <= 19 => $"junioren-{letter}",
-            LeeftijdGroep.Meiden when info.Leeftijd is >= 13 and <= 20 => "meiden",
+            LeeftijdGroep.Jongens when info.Leeftijd is >= 13 and <= 19 => Junioren(categorie, letter, competitie, klasse),
+            LeeftijdGroep.Meiden when info.Leeftijd is >= 13 and <= 20 => categorie == TeamCategorie.A ? "meiden-a" : "meiden",
             LeeftijdGroep.Mannen or LeeftijdGroep.Vrouwen => $"senioren-{letter}",
             _ => null
         };
     }
+
+    /// <summary>Categorie A met "divisie" in de naam: jeugddivisie zonder fasen; anders het districtsspoor in fasen.</summary>
+    private static string Junioren(TeamCategorie categorie, string letter, string? competitie, string? klasse)
+        => categorie == TeamCategorie.A && $"{competitie} {klasse}".Contains("divisie", StringComparison.OrdinalIgnoreCase)
+            ? "junioren-a-divisie"
+            : $"junioren-{letter}";
 }
