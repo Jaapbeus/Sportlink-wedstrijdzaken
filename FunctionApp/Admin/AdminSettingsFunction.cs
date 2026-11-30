@@ -72,7 +72,7 @@ public static class AdminSettingsFunction
                         [CoordinatorFunctie], [PlannerEmailAdres], [HerplanDeadlineDagen],
                         [BufferMinuten], [EmailVoetnoot], [AccommodatiePlaats],
                         [AccommodatieLatitude], [AccommodatieLongitude],
-                        [KnvbPdfBijlageIngeschakeld], [KnvbStandaardRegio], [SportlinkExtensionEnabled], [SportlinkDryRun],
+                        [KnvbPdfBijlageIngeschakeld], [KnvbStandaardRegio], [Speeldag], [DoordeweeksToegestaan], [SportlinkExtensionEnabled], [SportlinkDryRun],
                         [SportlinkSpelactiviteit], [PdfExportIngeschakeld], [ZekerheidspoortActief],
                         CONVERT(VARCHAR(5), [OptimalisatieAanvang]) AS [OptimalisatieAanvang]
                     FROM [dbo].[AppSettings]

@@ -1,3 +1,7 @@
+using Microsoft.Extensions.Logging.Abstractions;
+using Planner.Shared;
+using Planner.Shared.Teamrooster;
+
 namespace SportlinkFunction.Planner;
 
 /// <summary>
@@ -12,9 +16,13 @@ internal static class TeamScheduleService
         if (!await PlannerDataAccess.TeamExistsAsync(team, clubCode))
             return null;
 
-        var seizoenEinde = await PlannerDataAccess.GetSeasonEndDateAsync(clubCode)
-            ?? DateOnly.FromDateTime(DateTime.Today.AddMonths(3));
-        var vandaag     = DateOnly.FromDateTime(DateTime.Today);
+        // #2032: "vandaag" is de Nederlandse datum en het seizoeneinde dat van het seizoen waarin vandaag valt
+        // (niet het laatste einde uit de seizoentabel).
+        var vandaag     = NederlandseBedrijfsKlok.Vandaag();
+        var seizoenen   = await new SqlServerTeamRoosterPoort(
+            SystemUtilities.DatabaseConfig.ConnectionString, clubCode, NullLogger.Instance).HaalSeizoenenOpAsync();
+        var seizoenEinde = Seizoenskeuze.Kies(seizoenen, vandaag)?.TotEnMet
+            ?? vandaag.AddMonths(3);
         var wedstrijden = await PlannerDataAccess.GetFutureMatchesForTeamAsync(team, vandaag, seizoenEinde, clubCode);
 
         var zaterdagen = new List<TeamScheduleZaterdag>();
