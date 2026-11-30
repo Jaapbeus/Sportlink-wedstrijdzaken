@@ -175,7 +175,7 @@ namespace SportlinkFunction
                 await AppSettings.LoadSettingsAsync(log);
             var clubCode = loadedClubCode ?? AppSettings.GetSetting("clubCode")
                 ?? throw new InvalidOperationException("Vereiste instelling 'clubCode' ontbreekt in dbo.AppSettings.");
-            await using var stagingLease = await SqlServerSyncStagingLease.TryAcquireAsync()
+            await using var stagingLease = await SqlServerSyncStagingLease.TryAcquireAsync(log: log)
                 ?? throw new SyncAlreadyRunningException();
             await SqlServerSeasonRollover.EnsureAsync(clubCode, SqlServerSeasonRollover.VandaagInNederland, log);
             var (from, to) = await buildWindow();

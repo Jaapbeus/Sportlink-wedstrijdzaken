@@ -52,7 +52,7 @@ internal static partial class PostgresSyncPipeline
         PostgresSyncStagingLease? acquiredLease = null)
     {
         await using var ownedLease = acquiredLease is null
-            ? await PostgresSyncStagingLease.TryAcquireAsync(connectionString) ?? throw new SyncAlreadyRunningException()
+            ? await PostgresSyncStagingLease.TryAcquireAsync(connectionString, log: log) ?? throw new SyncAlreadyRunningException()
             : null;
 
         var uitkomst = new SyncUitkomst();
