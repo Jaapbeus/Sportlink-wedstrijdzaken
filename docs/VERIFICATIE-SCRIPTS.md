@@ -838,6 +838,108 @@ docker run --rm -v "$PWD":/w -w /w mcr.microsoft.com/dotnet/sdk:9.0 \
 
 ---
 
+## Opstartcontrole van de Functions-host (`scripts/ci/check-host-opstart.sh`, #2015)
+
+Build, unittests en integratietests kunnen groen zijn terwijl de app niet opstart: bij Dependabot-PR
+#2008 (`Microsoft.Azure.Functions.Worker.Extensions.Storage.Queues` 5.5.6) stierf een host ouder dan
+4.1055 bij het opstarten op `Could not load file or assembly 'System.Memory.Data, Version=10.0.0.3'`
+en indexeerde hij 0 functies, zonder dat één CI-job iets zag. Dit script start de gebouwde
+`FunctionApp.Postgres` echt (`func start --no-build`) en faalt als hij niet opkomt of niet opblijft.
+Hergebruikt uit #851/#909: de aanpak "host puur via omgevingsvariabelen, geen `local.settings.json`".
+
+```bash
+# Lokaal: eigen wegwerp-Postgres en eigen Azurite op EIGEN poorten (nooit de gedeelde debugomgeving),
+# vrije hostpoort. De Azurite-ontwikkelsleutel is de publieke standaardsleutel uit de Azurite-
+# documentatie (README van Azure/Azurite, "Default Storage Account"); zet hem zelf in AZURITE_SLEUTEL.
+export HOST_OPSTART_PG_POORT=<pg-poort> HOST_OPSTART_PG_DATABASE=<db> HOST_OPSTART_PG_GEBRUIKER=<user>
+export HOST_OPSTART_PG_WACHTWOORD="$PG_WACHTWOORD"            # bv. openssl rand -hex 16
+export HOST_OPSTART_AZURITE_BLOB_POORT=<blob> HOST_OPSTART_AZURITE_QUEUE_POORT=<queue> HOST_OPSTART_AZURITE_TABLE_POORT=<table>
+export HOST_OPSTART_AZURITE_SLEUTEL="$AZURITE_SLEUTEL"
+unset POSTGRES_CONNECTION_STRING AzureWebJobsStorage           # een geërfde reeks wordt geweigerd
+bash scripts/ci/check-host-opstart.sh --valideer-verbindingen  # alleen de controle van de onderdelen
+dotnet build FunctionApp.Postgres/FunctionApp.Postgres.csproj -c Release
+bash scripts/ci/check-host-opstart.sh FunctionApp.Postgres/bin/Release/net10.0 <host-poort>
+bash scripts/ci/check-host-opstart.test.sh    # zelftest met een nep-host, zonder echte host
+```
+
+Geslaagd betekent alles tegelijk: `/api/health` HTTP 200 binnen de deadline met `version` gelijk aan
+`<Version>` in `FunctionApp.Postgres.csproj`; na `HOST_OPSTART_NAWACHT` (standaard 8 s) leeft het
+hostproces nog en geeft `/api/health` opnieuw 200 met die versie; het hostlog kondigt minstens
+`HOST_OPSTART_MIN_FUNCTIES` (standaard 80) functies aan, waaronder een `queueTrigger`- en een HTTP-functie,
+en meldt `PostgresFetchAndStoreApiData` en `ProcessIncomingEmails` als disabled zonder dat ze draaien; en
+het log bevat geen `Could not load file or assembly`, `TypeLoadException`, `MissingMethodException`,
+`A host error has occurred`, `Error indexing method`, `failed indexing`, `function is in error`
+(functie in foutstatus, ook gebruikt door `Test-PostgresTier.ps1`), `was unable to start.` of
+`Retrying to start listener for function` (listener die niet startte). Exit 0 geslaagd, 1 controle
+gefaald, 2 aanroep of voorwaarde onjuist (de host is dan niet gestart).
+
+**Grenzen van deze rooktest.** Hij ziet alleen wat bij het opstarten en binnen de nawacht gebeurt. Een
+functie die stil uit het overzicht verdwijnt terwijl het aantal boven de ondergrens blijft, of een listener
+die pas na de nawacht faalt, valt erbuiten. `HOST_OPSTART_TIMEOUT` (standaard 150 s) is een harde
+deadline voor de wachtfase op health, ook per verzoek; het script meldt de gemeten duur van die fase. De
+hele opdracht duurt daarnaast nog de voorbereiding (kopie van de uitvoermap), de nawacht, ten hoogste 5 s
+voor het tweede health-verzoek en ten hoogste 10 s voor het stoppen van de host. De hoststart wordt niet
+herhaald.
+
+**Bestemmingen: gebouwd, niet gevalideerd.** Het script accepteert geen verbindingsreeks van de aanroeper
+(`POSTGRES_CONNECTION_STRING` of `AzureWebJobsStorage` in de omgeving: exit 2). Het bouwt zelf één
+canonieke reeks per dienst met een letterlijk `127.0.0.1` (`scripts/ci/lib/host-opstart-verbindingen.sh`):
+`Host=127.0.0.1;Port=…;Database=…;Username=…;Password=…` en, voor eigen Azurite-poorten,
+`AccountName=devstoreaccount1` met de sleutel en expliciete `BlobEndpoint`/`QueueEndpoint`/`TableEndpoint`
+op `http://127.0.0.1:<poort>/devstoreaccount1`, zonder `DefaultEndpointsProtocol` (dus geen afgeleide
+eindpunten). Elk onderdeel wordt per tekenklasse gecontroleerd, zodat geen invoer een scheidingsteken of
+tweede sleutel kan toevoegen: poorten numeriek 1-65535, database en gebruiker `[A-Za-z0-9_]`,
+wachtwoord `[A-Za-z0-9._~+/-]`, sleutel base64. Deze vorm staat vast in
+`scripts/ci/lib/host-opstart-canoniek.verwacht.txt`: de zelftest eist dat `--toon-canoniek` exact dat
+bestand geeft, en `FunctionApp.Postgres.Tests/HostOpstartCanoniekeBestemmingenTests.cs` bouwt er de echte
+clients uit (Npgsql via `PostgresDatabaseConfig`, `QueueServiceClient`/`TableServiceClient` en
+`OpslagVerbinding`) en eist 127.0.0.1 met de verwachte poort per dienst, zonder verbinding. Een blobclient
+zit niet in de app; die dienst gebruikt alleen de host, met het eindpunt uit dezelfde reeks.
+
+De standaardpoorten zijn op een ontwikkelmachine die van de gedeelde debugomgeving: Postgres 5432 en
+Azurite 10000-10002 (waarvan de queue-listener berichten uit de gedeelde wachtrij zou afhandelen). Zonder
+Azurite-poorten gebruikt het script de standaardpoorten met `UseDevelopmentStorage=true`. Beide mogen
+alleen onder GitHub Actions (`GITHUB_ACTIONS=true`, eigen services van de job) of met
+`HOST_OPSTART_STANDAARD_POSTGRES_IS_EIGEN=true` resp. `HOST_OPSTART_STANDAARD_AZURITE_IS_EIGEN=true`.
+Verder weigert het script `AllowExternalIntegrations=true`, een gezette `WEBSITE_SITE_NAME` en een
+hostpoort die al in gebruik is.
+
+**Offline en zonder geheimen.** De host start met `env -i` en een minimale omgeving:
+`AllowExternalIntegrations=false` en `LOCAL_AUTH_BYPASS=false` (samen met een ontbrekende
+`WEBSITE_SITE_NAME` maakt dat `EgressGuard.ExternalIntegrationsAllowed()` onwaar), geen Sportlink-, Graph- of
+AI-instellingen, een eigen lege `HOME`, en `AZURE_FUNCTIONS_ENVIRONMENT`/`DOTNET_ENVIRONMENT` vast op
+`Development` (de standaard van `func start`). Hij start vanuit een tijdelijke **kopie** van de uitvoermap;
+lokale configuratie wordt tijdens het kopiëren overgeslagen (`tar --exclude`, op elke diepte) en staat dus
+op geen enkel moment in de app-map: `local.settings.json` (Core Tools leest die uit zijn werkmap, en de
+csproj kopieert hem naar de uitvoer), `appsettings*.json` (de worker gebruikt
+`FunctionsApplication.CreateBuilder`, een `HostApplicationBuilder` met de standaardbronnen: `appsettings.json`
+en `appsettings.<omgeving>.json` uit de werkmap, met `AZURE_FUNCTIONS_ENVIRONMENT` als omgeving),
+`secrets.json`, `.env*` en `*.user`. Een harde controle daarna weigert als er toch iets staat, en een
+getrackt `FunctionApp.Postgres/appsettings*.json` laat het script weigeren tot de uitsluiting bewust is
+aangepast. Het origineel blijft onaangeroerd. In de kopie vindt Core Tools ook geen csproj in de
+bovenliggende mappen om user secrets te laden (het hostlog meldt "Skipping user secrets file
+configuration"); het project heeft ook geen `UserSecretsId`. De poortproef en beide health-verzoeken gaan
+direct naar 127.0.0.1: `curl -q` (geen `.curlrc`), `--noproxy '*'` en zonder proxyvariabelen, zonder
+redirects. De sync- en e-mailtimer staan uit via de app setting `AzureWebJobs_<naam>_Disabled=true` (de
+underscorevorm van `AzureWebJobs.<naam>.Disabled`; de WebJobs-SDK leest beide) met een schema van elke
+5 seconden, zodat een niet-werkende uitschakeling binnen de nawacht zichtbaar wordt. De overige timers
+hebben vaste schema's en zijn offline onschadelijk: de Sportlink-timers stoppen op `EgressGuard`, de
+databasemonitor heeft zonder Graph-configuratie geen mailservice, de opruimtimers werken op de
+wegwerpdatabase. Het script print nooit omgevingsvariabelen of connectionstrings (`--toon-canoniek` gebruikt
+vaste plaatshouders); het logfragment bij falen wordt van wachtwoord- en sleutelwaarden ontdaan.
+
+Een health-antwoord telt alleen als het verzoek volledig slaagt (curl-exit 0) én het hele antwoord geldig JSON is met een tekstveld `version`; een overdracht die na de headers afbreekt is geen antwoord, ook niet als de statuscode al 200 was (vereist `python3`). Poorten worden vóór elke controle genormaliseerd naar hun decimale waarde (`05432` is `5432`), en diezelfde waarde gaat de verbinding in: zo kan een voorloopnul de weigering van de gedeelde standaardpoorten niet omzeilen.
+
+**CI.** Stappen aan het eind van de job `fresh-db-postgres` in `build.yml`, dus onderdeel van de
+verzamelcheck `Build FunctionApp + BlazorAdmin`: Core Tools exact `4.17.0` als officieel release-archief,
+gecontroleerd tegen een vastgepinde SHA-256 (de versie bepaalt de hostversie, 4.1055.300; verhoog pin en
+hash samen met de extensieversies), Azurite `3.38.0` op digest vastgepind, een eigen database
+`sportlink_ci_hostcheck` (nooit gedeeld met de testsuites of de app), dan het script met de
+Postgres-onderdelen en zonder Azurite-poorten. De zelftest `check-host-opstart.test.sh` draait in
+`repo-guards`, de .NET-test in de gewone teststap van `FunctionApp.Postgres.Tests`. Beide scripts staan in
+het regelregister van [ARCHITECTUUR-CODEKWALITEIT.md](ARCHITECTUUR-CODEKWALITEIT.md). De SQL Server-tier
+valt buiten deze controle.
+
 ## CI-databaseguards (`scripts/ci/check-rls-enabled.sh`, `check-splinter-lints.sh`, #1220)
 
 Deze twee draaien in de job `fresh-db-postgres` van `build.yml`, ná het toepassen van de migraties.
