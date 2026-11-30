@@ -63,6 +63,12 @@ public class VeldbezettingItemDto
     public bool NietInSportlink { get; set; }
     /// <summary>"Sportlink" als de regel uit de veldplanner komt (#1582).</summary>
     public string? Bron { get; set; }
+    /// <summary>Het wedstrijdnummer is die dag niet eenduidig en de regel heeft geen geverifieerd Sportlink-ID: de knoppen die dat ID
+    /// opzoeken (Toon, zoekende Open in Sportlink) zijn niet betrouwbaar en worden niet getoond (#2022).</summary>
+    public bool NummerDubbel { get; set; }
+    /// <summary>Alleen bij <see cref="NummerDubbel"/> en een regel die aan een Sportlink-blok gekoppeld is: het ID van dat blok,
+    /// waarmee Open in Sportlink direct kan openen (#2022).</summary>
+    public string? SportlinkDeeplinkId { get; set; }
 }
 
 /// <summary>Of de Sportlink-veldplanner voor deze dag echt is geraadpleegd (#1774). Bij <c>Geraadpleegd = false</c>

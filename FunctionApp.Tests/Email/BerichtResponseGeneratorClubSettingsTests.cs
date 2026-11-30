@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using SportlinkFunction;
 using SportlinkFunction.Email;
 using Xunit;
 
@@ -18,8 +19,14 @@ namespace FunctionApp.Tests.Email;
 /// te tonen — dat is precies de regressie die #677 beschreef (de echte club lekt in een
 /// AllStars-dry-run).
 /// </summary>
-public class BerichtResponseGeneratorClubSettingsTests
+public class BerichtResponseGeneratorClubSettingsTests : IDisposable
 {
+    // #2017: de "kanarie" werkt alleen bij een lege procesbrede instellingencache. Maak die zelf leeg in plaats
+    // van te vertrouwen op de testvolgorde (een eerdere klasse kan de cache via de database gevuld hebben).
+    public BerichtResponseGeneratorClubSettingsTests() => SystemUtilities.AppSettings.ResetForTests();
+
+    public void Dispose() => SystemUtilities.AppSettings.ResetForTests();
+
     private static InkomendBericht MaakEmail() => new()
     {
         MessageId = "dry-run-test",

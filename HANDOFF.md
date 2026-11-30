@@ -1,3 +1,62 @@
+# HANDOFF — #2017 wisselende uitval van clubcode-tests (stand 2026-11-30)
+
+PR #2026 is na twee Codex-reviewrondes zonder bevindingen samengevoegd naar `develop`; issue #2017 wacht op de release.
+
+Orchestratorsessie claude-code-995f9c45, implementer Claude Code, reviewer Codex. Branch `feature/#2017-clubcode-tests-gedeelde-toestand`, worktree `.claude/worktrees/2017-995f9c45`. Modelroutering: zoekwerk met Haiku, reproductie, meting en implementatie met Sonnet, verificatie en publicatie door de orchestrator; geen escalatie naar een zwaarder model nodig.
+
+**Oorzaak (gemeten, niet het vermoeden uit het issue):** de drie importtests van de teambegeleiding (`TeambegeleidingImportRequestLimitTests`) roepen het echte endpoint aan. Dat laadt via `AdminEndpoint.ExecuteAsync` en `WaitForDatabaseAsync` alle instellingen uit de database in de procesbrede statische cache, nog voordat de aanvraag wordt bekeken, en de klasse ruimde die cache niet op. Testklassen draaien serieel, maar in een volgorde die per run verschilt. Een test die een lege cache verwacht faalde dus alleen als hij na deze klasse draaide en vóór de eerstvolgende klasse die de cache leegmaakt. Van gelijktijdig draaiende tests is geen sprake.
+
+**Bewijs:** nulmeting 2 van 6 volledige runs met SQL-verbinding met uitval, 0 zonder verbinding. Met een tijdelijke, niet-gecommitte meting op elke schrijf- en leegmaakactie van de cache: per run precies drie databaseladingen, alle drie uit deze klasse. Gerichte runs met alleen deze klasse en de getroffen klassen: uitval dan en slechts dan als de getroffen klasse erna draaide (8 van 8).
+
+**Oplossing (alleen tests en CHANGELOG):** beide `TeambegeleidingImportRequestLimitTests`-klassen (SQL Server en Postgres) maken de cache leeg vóór en na elke test. De vijf SQL Server-klassen die een lege cache verwachten (`ClubScopeTests`, `EmailTemplateServiceTests`, `BerichtResponseGeneratorClubSettingsTests`, `EmailAiVeldEnAutomatischeAfzenderTests`, `MultiDatumAfsluitzinTests`) maken hem zelf leeg. De Postgres-tegenhanger van de pipeline-test deed dat al.
+
+**Uitgevoerd:** build van beide testprojecten; tien opeenvolgende volledige runs van `FunctionApp.Tests` met SQL-verbinding zonder uitval (1234 geslaagd, 4 overgeslagen, 0 gefaald per run; in zeven van de tien draaide minstens één getroffen klasse na de importtests); volledige run zonder verbinding (1113 geslaagd, 125 overgeslagen); `FunctionApp.Postgres.Tests` zonder database (918 geslaagd, 307 overgeslagen). Mutatieproef op de gerichte runs: alleen de opruiming in de importtests volstaat, alleen het leegmaken in de getroffen klassen volstaat, en zonder beide komt de uitval terug. De vier overgeslagen tests zijn `SportlinkFixtureSyncIntegrationTests`, die vast op overslaan staan.
+
+**Niet uitgevoerd (telt niet als geslaagd):** de Postgres-importtests zijn lokaal niet tegen een database gedraaid; dat de cache daar gevuld achterbleef is gelezen in de code, niet gemeten. De job "PostDeployment op verse Postgres-database" draait ze wel. `Test-App.ps1`, de debugcyclus en de browsercontrole zijn niet gedaan: de wijziging raakt geen app-code en de gedeelde debugomgeving is niet gereserveerd.
+
+**Waarom CI dit nooit toonde:** de gewone teststap draait zonder SQL-verbinding en de SQL Server-stap draait alleen een vaste lijst klassen. De getroffen tests en de verbinding komen in CI dus nooit samen.
+
+**Eigenaarsbesluiten van 2026-11-30 (survey, antwoord 1A, 2A, 3A):**
+1. De testconventie voor de instellingencache is vastgelegd in `docs/DEVELOPER-SETUP.md` §7.3, zonder automatische controle (#2027).
+2. De integratietests die de cache vullen vóór hun `try`-blok blijven zoals ze zijn (voorbeelden: `SqlServerSyncStagingLeaseIntegrationTests`, `TeamContactDoorstuurPersistentieIntegrationTests`, en op Postgres de `InitializeAsync` van twee `BerichtPipeline…IntegrationTests`).
+3. Voor de Postgres-tier is het CI-bewijs voldoende; er komt geen aparte lokale meting.
+
+---
+
+# HANDOFF — triage #2002, #2003, #2005 (eindstand 2026-11-30)
+
+Orchestratorsessie claude-code-1b0c41af. Modelroutering: fact-check per issue met Haiku (drie parallelle read-only agents), implementatie met Sonnet, verificatie en publicatie door de orchestrator.
+
+| Issue | Uitkomst | Stand |
+|---|---|---|
+| #2002 | Geen defect: het patroonbestand is bewust gitignored en beide hooks blokkeren zonder geldig bestand | Gesloten als "not planned", onderbouwing op het issue |
+| #2003 | Geen defect in de repository: lokale git-configuratie reist nooit mee met een kloon; setup, verificatie en signalering bestaan al | Gesloten als "not planned", onderbouwing op het issue |
+| #2005 | Echt defect: een mislukte vrijgave van de sync-vergrendeling verving de uitkomst van een afgeronde run, op beide tiers | Samengevoegd naar `develop` via PR #2010 (merge-SHA `be377d8c0aad6a345bc5642a8c87ae417947835b`, versie 3.20.0.1); het issue wacht op de release |
+
+**Afloop #2005 (PR #2010):** drie reviewrondes door Codex. Ronde 1 gaf vier bevindingen (1× P2, 3× P3), ronde 2 aanvaardde de productiewijziging en gaf vier bevindingen over de testcode (1× P2, 3× P3); beide zijn verwerkt. Ronde 3 gaf één P3-advies over de opruiming van een falende test, vastgelegd als vervolgissue #2014. Omdat er daarmee geen schone review op de head was en de rondelimiet was bereikt, ging de PR naar fase eigenaarsbesluit. De eigenaar gaf de implementer toestemming om #2010 naar `develop` samen te voegen. Op de uiteindelijke head waren alle controles groen. Binnen de PR-diff was sinds ronde 3 alleen `HANDOFF.md` gewijzigd. De merge volgde op 30 november 2026. De controles op `develop` voor de mergecommit zijn geslaagd, inclusief de Security Gate. De wijziging komt live met de eerstvolgende release.
+
+**Uitgevoerd voor #2005:** build van beide tiers; de Postgres-integratietests van de lease in een eigen wegwerpdatabase (bestaande tests plus de nieuwe, de nieuwe vijf keer achter elkaar); de nieuwe SQL Server-test in een eigen wegwerpcontainer (rood vóór de fix, groen erna, op beide tiers); de debugcyclus offline tegen een wegwerpdatabase met GO van `Test-DebugGo.ps1` (services, versie 3.20.0.1, health, zeven schermen in een echte browser), tweemaal.
+
+**Niet uitgevoerd voor #2005 (telt niet als geslaagd):** de bestaande SQL Server-integratietests van de lease (ze vragen het volledige SQL Server-schema); `Test-App.ps1` is na het bijwerken van de lokale database wel gedraaid, maar niet geslaagd: 35 geslaagd, 2 overgeslagen, 1 fout (de feedback-smoke vraagt GitHub-credentials, los van deze wijziging); de lokale CSP-controle op de Release-publicatie (BlazorAdmin is op het versienummer na ongewijzigd). De gewijzigde code zelf is lokaal alleen via de integratietests te raken: buiten productie slaat de synchronisatie zichzelf over.
+
+**Lokale omgeving:** de gedeelde lokale Postgres-database is op 2026-11-30 bijgewerkt (migraties 044 t/m 056, eigenaarsbesluit); `Test-DebugGo.ps1` geeft daarna GO met health ok.
+
+**CI en de databasetests:** de jobs "PostDeployment op verse database" en "PostDeployment op verse Postgres-database" draaien de leasetests van beide tiers wel, inclusief de nieuwe; alleen de gewone compilejob slaat ze over.
+
+**Eigenaarsbesluiten van 2026-11-30:**
+1. De geplande CISO/DPO-scan draait in een verse kloon en meldt daardoor steeds dezelfde twee punten (#211, #239, #371, #514, #2002, #2003). Besluit: de scanopdracht blijft ongewijzigd; herhalingen worden gesloten met verwijzing naar #2002 en #2003.
+2. Tijdelijke databasefouten tijdens een run. Besluit: geen herhaalpoging binnen de run; de volgende geplande run vangt het op en elke gedeeltelijk mislukte run blijft een automatisch issue opleveren.
+3. Besluit van de eigenaar voor de e-mailverwerking: inschakelen met controle vooraf via "App instellingen", sectie "E-mailantwoorden". De verouderde documentatie wordt gevolgd in #2011.
+4. Samenvoegen van PR #2010 na ronde 3. Besluit: de implementer voegt samen zodra alle controles groen zijn, alleen voor deze PR en alleen naar `develop`; het P3-advies blijft vervolgwerk (#2014).
+
+**Parallel werk:** PR #2013 (#2012, andere Claude Code-sessie) claimde ook versie 3.20.0.1 en wijzigt ook CHANGELOG en de drie csproj's. PR #2010 is als eerste samengevoegd; #2013 neemt daarmee 3.20.0.2 (gemeld op die PR). `develop` kreeg tijdens de review Dependabot-updates, waaronder Microsoft.Data.SqlClient 8.0.0; PR #2010 is daarmee bijgewerkt vóór het samenvoegen en de leasetests van beide tiers zijn op die stand in CI geslaagd.
+
+**Nog open na dit werk:** de release (door de eigenaar gestart) brengt de fix van #2005 live; #2011 (verouderde documentatie over de e-mailschakelaars) en #2014 (opruiming in de leasetests) zijn vastgelegd en aan niemand toegewezen.
+
+**Bewust niet opgepakt:** `scripts/dev/Start-Debug.ps1` controleert alleen het patroonbestand en niet `core.hooksPath`; `Test-App.ps1` dekt dat in dezelfde cyclus af.
+
+---
+
 # HANDOFF — #1774 Planning: stille terugval op de databasekopie (stand 2026-10-22)
 
 Branch `feature/#1774-planning-sportlink-status` (worktree `.claude/worktrees/1774-fable`, versie 3.15.0.1), implementer Claude Code, reviewer Codex.

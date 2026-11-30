@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using SportlinkFunction;
 using SportlinkFunction.Email;
 using Xunit;
 
@@ -22,8 +23,14 @@ namespace FunctionApp.Tests.Email;
 /// cache-tak zit vóór de database, dus een gecachte template die tóch bij een andere club opduikt
 /// is aantoonbaar een cachelek en niet een DB-treffer.
 /// </summary>
-public class EmailTemplateServiceTests
+public class EmailTemplateServiceTests : IDisposable
 {
+    // #2017: RequireClubCode-tests gaan uit van een lege procesbrede instellingencache. Maak die zelf leeg in
+    // plaats van te vertrouwen op de testvolgorde (een eerdere klasse kan de cache via de database gevuld hebben).
+    public EmailTemplateServiceTests() => SystemUtilities.AppSettings.ResetForTests();
+
+    public void Dispose() => SystemUtilities.AppSettings.ResetForTests();
+
     // Neutrale placeholders: nooit de naam of code van een echte club in tests.
     private const string PrimaireClub = "TESTCLUB-PRIMAIR";
     private const string DemoClub = "ALLSTARS";

@@ -224,6 +224,59 @@ public class VeldplannerOverlayCoreTests
         ControleerLogcontract(logger);
     }
 
+    /// <summary>
+    /// #2022: de knoppenbeperking loopt via <c>SamenvoegAsync</c> naar de regel. Twee eigen regels met hetzelfde wedstrijdnummer op de
+    /// dag, waarvan één aan een blok gekoppeld is: die krijgt het ID van dat blok, de andere niets.
+    /// </summary>
+    [Fact]
+    public async Task SamenvoegAsync_DubbelWedstrijdnummer_GeeftDeKnoppenbeperkingDoor()
+    {
+        var mock = new Mock<ISportlinkClubClient>();
+        mock.Setup(c => c.GetClubMatchPickListsAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SportlinkClubResponse<SportlinkClubMatchPickLists>(SportlinkClubCallStatus.Ok,
+                new SportlinkClubMatchPickLists(Array.Empty<SportlinkPickListItem>(),
+                    new[] { new SportlinkPickListItem("F-30", Naam("F-30")) }), null, 200));
+        mock.Setup(c => c.GetVeldplannerAsync(It.IsAny<string>(), "F-30", It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SportlinkClubResponse<IReadOnlyList<SportlinkVeldplannerBlok>>(SportlinkClubCallStatus.Ok,
+                new[] { new SportlinkVeldplannerBlok("t - t", "veld 1", "12:00", 1m, 90, "M-1", 19, "12:00") }, null, 200));
+
+        var antwoord = await VeldplannerOverlayCore.SamenvoegAsync<Beperkt>(
+            new[] { new Beperkt("t - t", "12:00", "veld 1", 19), new Beperkt("t - t", "12:00", "veld 2", 19) },
+            "CLUB", () => SportlinkTimerStatus.MagDraaien, () => (mock.Object, null), "Rol", Naam("F-30"), new DateOnly(2030, 9, 7),
+            NullLogger.Instance,
+            sleutel: r => new EigenSleutel(null, r.Nummer, r.Veld, r.Tijd),
+            overschrijf: (r, b) => r with { Veld = b.Veld },
+            nieuw: b => new Beperkt(b.Label, b.StartTijd, b.Veld, null),
+            nietInSportlink: r => r,
+            sorteerTijd: r => r.Tijd,
+            metKnoppen: (r, k) => r with { Dubbel = k.NummerDubbel, DeeplinkId = k.DeeplinkPublicMatchId });
+
+        antwoord.Wedstrijden.Single(r => r.Veld == "veld 1").Should().Match<Beperkt>(r => r.Dubbel && r.DeeplinkId == "M-1");
+        antwoord.Wedstrijden.Single(r => r.Veld == "veld 2").Should().Match<Beperkt>(r => r.Dubbel && r.DeeplinkId == null);
+    }
+
+    /// <summary>#2022 (review ronde 1): bij een onbereikbare veldplanner worden dubbele nummers uit de eigen regels toch beperkt.</summary>
+    [Fact]
+    public async Task SamenvoegAsync_SportlinkOnbereikbaar_BeperktDubbeleNummersUitDeEigenRegels()
+    {
+        var antwoord = await VeldplannerOverlayCore.SamenvoegAsync<Beperkt>(
+            new[] { new Beperkt("t - t", "12:00", "veld 1", 19), new Beperkt("t - t", "12:00", "veld 2", 19), new Beperkt("A - B", "10:00", "veld 4", 77) },
+            "CLUB", () => SportlinkTimerStatus.MagDraaien, () => (Client("F-31", status: SportlinkClubCallStatus.NetwerkFout).Object, null),
+            "Rol", Naam("F-31"), new DateOnly(2030, 9, 14), NullLogger.Instance,
+            sleutel: r => new EigenSleutel(null, r.Nummer, r.Veld, r.Tijd),
+            overschrijf: (r, b) => r,
+            nieuw: b => new Beperkt(b.Label, b.StartTijd, b.Veld, null),
+            nietInSportlink: r => r,
+            sorteerTijd: r => r.Tijd,
+            metKnoppen: (r, k) => r with { Dubbel = k.NummerDubbel, DeeplinkId = k.DeeplinkPublicMatchId });
+
+        antwoord.Sportlink.Geraadpleegd.Should().BeFalse("de terugval blijft zichtbaar (#1774)");
+        antwoord.Wedstrijden.Select(r => (r.Veld, r.Dubbel, r.DeeplinkId)).Should().Equal(
+            ("veld 1", true, null), ("veld 2", true, null), ("veld 4", false, null));
+    }
+
+    private sealed record Beperkt(string Wedstrijd, string? Tijd, string? Veld, long? Nummer, bool Dubbel = false, string? DeeplinkId = null);
+
     /// <summary>Codex-review #1917: een mislukte opslag logt alleen het type, ook met een binnenste uitzondering.</summary>
     [Fact]
     public async Task SamenvoegAsync_OpslagFout_LogtGeenUitzonderingsobject()

@@ -1029,6 +1029,15 @@ hetzelfde park) komt als eigen regel in het antwoord (`wedstrijdCode` is dan `nu
 Sportlink niet kent blijft staan met `nietInSportlink: true`. `tegenstander` is de andere kant van `wedstrijd` ten opzichte van
 `teamNaam`. De drie velden `tegenstander`, `nietInSportlink` en `bron` zijn nieuw; de rest van de vorm is ongewijzigd.
 
+**Sportlink-knoppen bij een dubbel wedstrijdnummer (#2022):** twee velden per regel, beide optioneel voor een oudere client.
+`nummerDubbel` (bool, standaard `false`) is `true` als het wedstrijdnummer die dag vaker voorkomt (bij de eigen regels of bij de
+blokken van de veldplanner) en de regel geen geverifieerd Sportlink-ID heeft: de knoppen *Toon* en de zoekende *Open in Sportlink*
+kunnen dan niet slagen, en het ID dat die route levert wordt ook voor schrijfacties gebruikt. `sportlinkDeeplinkId` is alleen gevuld
+bij `nummerDubbel` en een regel die aan een Sportlink-blok gekoppeld is: het ID van dat blok, waarmee alleen *Open in Sportlink*
+(alleen lezen, nieuw tabblad) mag openen. Is de Sportlink-veldplanner niet te raadplegen (terugval), dan wordt `nummerDubbel` toch gezet voor
+dubbele nummers bij de eigen regels, zonder `sportlinkDeeplinkId`. Het eigen `PublicMatchId` en het wedstrijdnummer staan nog steeds niet
+in het antwoord.
+
 **Autorisatie (#1400):** `Admin/User` (`AdminEndpoint.ExecuteAuthenticatedAsync`) — dit is het enige
 endpoint in dit bestand dat niet uitsluitend admin vereist, want de Planning-pagina moet voor elke
 ingelogde gebruiker zichtbaar zijn.

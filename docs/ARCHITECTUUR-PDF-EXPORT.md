@@ -43,7 +43,8 @@ veld bevat.
 QuestPDF is **niet** open source in OSI-zin. Het is *source-available* en dubbel gelicentieerd:
 een gratis Community License en betaalde Professional/Enterprise-licenties. Beoordeeld op de tekst
 die in het NuGet-pakket zelf zit (`LICENSE.md` in `QuestPDF 2026.9.1`, License Selection Guide en
-Community License **versie 3.0, ingangsdatum 6 juli 2026**; samenvatting op
+Community License **versie 3.0, ingangsdatum 6 juli 2026**; bij de bump naar `2026.9.2` op
+30 november 2026 opnieuw gelezen: het bestand is byte-identiek; samenvatting op
 <https://www.questpdf.com/license/> en <https://www.questpdf.com/pricing>).
 
 **Wie de Community License mag gebruiken** (een van de zeven categorieën):
@@ -103,9 +104,9 @@ Het pakket levert per platform twee native bibliotheken mee:
 
 | Platform (RID) | Bestanden | Grootte |
 |---|---|---|
-| `linux-x64` (productie: Linux, Flex Consumption) | `libQuestPdfSkia.so`, `libqpdf.so` | 8,1 MB + 3,3 MB |
-| `linux-arm64`, `linux-musl-x64`, `osx-x64`, `osx-arm64`, `win-x64`, `win-x86`, `win-arm64` | idem per platform | 9–12 MB per platform |
-| *(alle platforms)* | `QuestPDF.dll` + het meegeleverde lettertype `QuestPDF.Fonts.Lato.br` | 0,7 MB + 3,0 MB |
+| `linux-x64` (productie: Linux, Flex Consumption) | `libquestpdf_skia.so`, `libquestpdf_qpdf.so` | 8,1 MB + 3,4 MB |
+| `linux-arm64`, `linux-musl-x64`, `osx-x64`, `osx-arm64`, `win-x64`, `win-x86`, `win-arm64` | idem per platform (`.dylib` op macOS, `questpdf_skia.dll` + `questpdf_qpdf.dll` op Windows) | 9–13 MB per platform |
+| *(alle platforms)* | `QuestPDF.dll` + het meegeleverde lettertype `questpdf_fonts_lato.br` | 0,7 MB + 3,0 MB |
 
 Dat veranderde het besluit niet — het risico van de afgewezen headless-Chromium-aanpak (honderden
 MB, een eigen browserproces, geheugendruk) treedt hier niet op — maar het moest wel bewezen worden
@@ -120,7 +121,7 @@ op het productieplatform in plaats van aangenomen. Bewijs (2 oktober 2026, `Ques
 - **Geen systeemfonts nodig.** Dezelfde probe in `mcr.microsoft.com/dotnet/runtime:9.0`, dat geen
   `/usr/share/fonts` heeft: identieke uitkomst, byte voor byte even groot. De generator zet
   `UseSystemFonts = false` en gebruikt uitsluitend het meegeleverde Lato.
-- **Geen extra systeembibliotheken.** `ldd libQuestPdfSkia.so` toont alleen `libc`, `libstdc++`,
+- **Geen extra systeembibliotheken.** `ldd` op de Skia-bibliotheek (toen nog `libQuestPdfSkia.so`; sinds 2026.9.2 `libquestpdf_skia.so`, niet opnieuw gemeten) toont alleen `libc`, `libstdc++`,
   `libm`, `libgcc_s` en `libpthread` — geen fontconfig of freetype van het besturingssysteem.
 - **Let op de datering.** Bovenstaand bewijs is geleverd op het .NET 9-image van vóór de overstap op Flex Consumption en .NET 10 (v3.10.0.0/v3.11.0.0). Een herhaling op het huidige productie-image (`dotnet-isolated 10.0`) is niet vastgelegd; draai de probe opnieuw bij elke wijziging van runtime of QuestPDF-versie.
 - **De unittests draaien op Linux x64:** `Planner.Shared.Tests` (`Deel`) in
@@ -141,14 +142,14 @@ Een `dotnet publish` zonder runtime-identifier neemt de native bibliotheken van 
 mee in het deploypakket. Sinds #1473 publiceert `deploy.yml` daarom RID-specifiek:
 `dotnet publish -c Release -r linux-x64 --self-contained false` (framework-dependent; Flex Consumption
 levert de .NET-runtime). De RID staat bewust **niet** in de csproj, zodat lokaal `func start` op
-macOS arm64/Windows ongewijzigd werkt. Gemeten (uitgepakt / zip):
+macOS arm64/Windows ongewijzigd werkt. Gemeten (uitgepakt / zip; opnieuw gemeten op 30 november 2026 met QuestPDF 2026.9.2):
 
 | Tier | Zonder `-r` | Met `-r linux-x64 --self-contained false` |
 |---|---|---|
-| Postgres (`FunctionApp.Postgres`) | 158 MB / 59 MB | 86 MB / 27 MB |
-| SQL Server (`FunctionApp`) | 163 MB / 61 MB | 88 MB / 28 MB |
+| Postgres (`FunctionApp.Postgres`) | 162 MB / 60 MB | 89 MB / 28 MB |
+| SQL Server (`FunctionApp`) | 166 MB / 61 MB | 92 MB / 29 MB |
 
-In de RID-specifieke uitvoer staan `libQuestPdfSkia.so` en `libqpdf.so` voor linux-x64 in de root, de
+In de RID-specifieke uitvoer staan `libquestpdf_skia.so` en `libquestpdf_qpdf.so` voor linux-x64 in de root, de
 overige platforms zijn weg, en `.azurefunctions/` en `functions.metadata` zijn aanwezig. Draai de
 runtime-probe uit paragraaf 3 opnieuw als de RID of het productie-image wijzigt.
 

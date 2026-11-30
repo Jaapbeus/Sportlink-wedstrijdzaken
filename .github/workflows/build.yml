@@ -131,6 +131,14 @@ jobs:
       # contains only aggregates.
       - name: Health deploy predicates — self test
         run: bash scripts/dev/test-health-deploy-predicate.sh
+      # #2015: de zelftest van de opstartcontrole van de Functions-host, met een nep-`func` (python3 op
+      # een vrije loopbackpoort) in plaats van een echte host. Bewijst dat check-host-opstart.sh rood
+      # wordt op een laadfout, een functie in foutstatus, een listener die niet start, een uitgevoerde
+      # uitgeschakelde timer, een host die na zijn eerste antwoord stopt of te traag antwoordt; dat het
+      # onveilige onderdelen weigert zonder de host te starten; dat de host geen lokale configuratie ziet;
+      # en dat .curlrc/proxy de health-client niet omleiden. De echte hoststart zit in fresh-db-postgres.
+      - name: Host-opstartcontrole — zelf getest
+        run: bash scripts/ci/check-host-opstart.test.sh
       # #1266: de drie Postgres-coverage-guards hieronder kijken maar EEN kant op — staat elk SQL
       # Server-object ook in Postgres. Ze zijn geschreven toen SQL Server de leidende tier was.
       # Bij de cutover draaiden de rollen om, maar de richting van de guards niet; sindsdien groeide
@@ -1479,3 +1487,100 @@ jobs:
             exit 1
           fi
           echo "Testisolatie bevestigd: sportlink_ci heeft nog de volledige gemigreerde vorm."
+
+      # ──────────────────────────────────────────────────────────────────────
+      # #2015: de gebouwde Postgres-Function App echt STARTEN.
+      #
+      # Geen enkele job startte de Functions-host. Dependabot-PR #2008 (Storage.Queues 5.5.6) liet
+      # daardoor alle checks groen, terwijl een host ouder dan 4.1055 bij het opstarten stierf op
+      # `Could not load file or assembly 'System.Memory.Data, Version=10.0.0.3'` en 0 functies
+      # indexeerde. De stappen hieronder starten de host (func start --no-build) tegen een eigen,
+      # gemigreerde database en Azurite, en laten de job falen als /api/health geen 200 met de
+      # csproj-versie geeft, de functielijst leeg is of het hostlog een laadfout bevat. Omdat dit
+      # een stap van fresh-db-postgres is, telt het mee in de verzamelcheck `Build FunctionApp +
+      # BlazorAdmin` (needs: fresh-db-postgres). Triggers: de workflow heeft geen paths-filter en
+      # triggert op elke pull_request, dus ook een PR die alleen Directory.Packages.props wijzigt (#1202).
+      #
+      # Offline en zonder secrets: check-host-opstart.sh bouwt beide verbindingsreeksen zelf met
+      # 127.0.0.1 uit gevalideerde poorten en namen, start de host met `env -i` en een minimale
+      # omgeving (AllowExternalIntegrations=false, geen Sportlink-/Graph-/AI-instellingen, geen
+      # WEBSITE_SITE_NAME) vanuit een kopie van de uitvoermap zonder lokale configuratie, schakelt de
+      # sync- en e-mailtimer uit (AzureWebJobs_<naam>_Disabled) en controleert dat ze niet draaien.
+      # Alles draait op de gratis GitHub-runner; er komt geen Azure-resource bij. Het script wordt in
+      # repo-guards zelf getest (check-host-opstart.test.sh).
+      #
+      # De versie van Core Tools BEPAALT de hostversie (4.17.0 draagt host 4.1055.300). Die staat hier
+      # bewust exact vast: een nieuwere NuGet-extensie die een nieuwere host vraagt dan de pin
+      # meelevert, moet hier rood worden in de PR, niet pas na de release. Verhoog de pin samen met
+      # de extensieversies én de SHA-256 hieronder; nooit `latest`.
+      # ──────────────────────────────────────────────────────────────────────
+      # Het officiële release-archief, gecontroleerd tegen een vastgepinde SHA-256 (faalt dicht). Het
+      # npm-pakket haalt hetzelfde archief op (lib/install.js, van cdn.functions.azure.com) zonder
+      # hashcontrole. Herkomst van de hash: het .sha2-bestand bij release 4.17.0 van
+      # Azure/azure-functions-core-tools, gelijk aan de asset-digest die GitHub voor
+      # Azure.Functions.Cli.linux-x64.4.17.0.zip toont (vastgelegd 2026-11-30).
+      - name: Azure Functions Core Tools installeren (vastgepind + SHA-256, bepaalt de hostversie, #2015)
+        env:
+          CORE_TOOLS_VERSIE: "4.17.0"
+          CORE_TOOLS_SHA256: "39a83314502804bcfb70b5a9f280ae9a1afe7fe6a6c33386a05087a2c424ecd3"
+          FUNCTIONS_CORE_TOOLS_TELEMETRY_OPTOUT: "1"
+        run: |
+          set -euo pipefail
+          doel="$RUNNER_TEMP/core-tools"
+          archief="$RUNNER_TEMP/core-tools.zip"
+          curl -fsSL --retry 3 -o "$archief" \
+            "https://github.com/Azure/azure-functions-core-tools/releases/download/${CORE_TOOLS_VERSIE}/Azure.Functions.Cli.linux-x64.${CORE_TOOLS_VERSIE}.zip"
+          echo "${CORE_TOOLS_SHA256}  ${archief}" | sha256sum -c -
+          mkdir -p "$doel"
+          unzip -q "$archief" -d "$doel"
+          rm -f "$archief"
+          chmod 755 "$doel/func"
+          for f in "$doel/in-proc8/func" "$doel/in-proc6/func"; do [ ! -f "$f" ] || chmod 755 "$f"; done
+          "$doel/func" --version | grep -qxF "$CORE_TOOLS_VERSIE" \
+            || { echo "::error::func --version is niet ${CORE_TOOLS_VERSIE}."; exit 1; }
+          echo "$doel" >> "$GITHUB_PATH"
+
+      # Azurite op digest vastgepind (tag 3.38.0; digest van de multi-arch index, opgehaald met
+      # `docker buildx imagetools inspect mcr.microsoft.com/azure-storage/azurite:3.38.0` op 2026-11-30).
+      # De standaardpoorten 10000-10002 zijn hier van deze container alleen; daarom mag de host in CI de
+      # korte vorm UseDevelopmentStorage=true gebruiken (het script accepteert die alleen onder Actions).
+      - name: Azurite starten voor de hostcontrole (#2015)
+        run: |
+          set -euo pipefail
+          docker run -d --name azurite-hostcheck \
+            -p 127.0.0.1:10000:10000 -p 127.0.0.1:10001:10001 -p 127.0.0.1:10002:10002 \
+            mcr.microsoft.com/azure-storage/azurite:3.38.0@sha256:c26024d62bf4a5b88a40968afd217234c00e1fc9a4790dc6105d1ca7979f6eec \
+            azurite --blobHost 0.0.0.0 --queueHost 0.0.0.0 --tableHost 0.0.0.0 --skipApiVersionCheck
+          for i in $(seq 1 30); do
+            if curl -s -o /dev/null -m 2 http://127.0.0.1:10001/; then echo "Azurite bereikbaar."; exit 0; fi
+            sleep 1
+          done
+          docker logs azurite-hostcheck || true
+          echo "::error::Azurite werd niet bereikbaar."
+          exit 1
+
+      # Een EIGEN database: de twee testsuites hierboven en de app delen nooit een database (#925).
+      - name: Eigen database voor de hostcontrole aanmaken en migreren (#2015)
+        run: |
+          set -euo pipefail
+          PGPASSWORD=ci-wegwerpwachtwoord-niet-geheim psql -h localhost -U ci_postgres -d sportlink_ci \
+            -v ON_ERROR_STOP=1 -c "CREATE DATABASE sportlink_ci_hostcheck;"
+          export POSTGRES_CONNECTION_STRING="Host=localhost;Port=5432;Username=ci_postgres;Password=ci-wegwerpwachtwoord-niet-geheim;Database=sportlink_ci_hostcheck"
+          dotnet run --project Database.Postgres.Cli/Database.Postgres.Cli.csproj --configuration Release -- Database.Postgres/migrations
+          dotnet run --project Database.Postgres.Cli/Database.Postgres.Cli.csproj --configuration Release -- --ensure-his-tables
+
+      # Het script bouwt de verbindingsreeksen zelf uit losse, gevalideerde onderdelen (altijd 127.0.0.1).
+      # Geen Azurite-poorten = de standaardpoorten van de eigen container hierboven, dus de korte vorm
+      # UseDevelopmentStorage=true (alleen onder Actions toegestaan). De job zet POSTGRES_CONNECTION_STRING
+      # voor de testsuites; het script weigert een geërfde reeks, vandaar env -u.
+      - name: Functions-host starten en /api/health toetsen (#2015)
+        env:
+          HOST_OPSTART_PG_POORT: "5432"
+          HOST_OPSTART_PG_DATABASE: sportlink_ci_hostcheck
+          HOST_OPSTART_PG_GEBRUIKER: ci_postgres
+          HOST_OPSTART_PG_WACHTWOORD: ci-wegwerpwachtwoord-niet-geheim
+        run: |
+          set -euo pipefail
+          dotnet build FunctionApp.Postgres/FunctionApp.Postgres.csproj --configuration Release
+          env -u POSTGRES_CONNECTION_STRING -u AzureWebJobsStorage \
+            bash scripts/ci/check-host-opstart.sh FunctionApp.Postgres/bin/Release/net10.0 7071

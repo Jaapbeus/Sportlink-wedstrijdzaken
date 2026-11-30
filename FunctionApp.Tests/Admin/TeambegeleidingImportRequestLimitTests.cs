@@ -9,13 +9,20 @@ using Microsoft.Extensions.DependencyInjection;
 using Moq;
 using Newtonsoft.Json;
 using Planner.Endpoints.Http;
+using SportlinkFunction;
 using SportlinkFunction.Admin;
 using Xunit;
 
 namespace FunctionApp.Tests.Admin;
 
-public class TeambegeleidingImportRequestLimitTests
+public class TeambegeleidingImportRequestLimitTests : IDisposable
 {
+    // #2017: Import laadt via AdminEndpoint.ExecuteAsync de instellingen uit de database in de procesbrede
+    // cache, nog voordat de body wordt gecontroleerd. Ruim die cache op zodat andere testklassen hem niet gevuld erven.
+    public TeambegeleidingImportRequestLimitTests() => SystemUtilities.AppSettings.ResetForTests();
+
+    public void Dispose() => SystemUtilities.AppSettings.ResetForTests();
+
     [SqlServerFact]
     public async Task CsvExactlyFiveMiB_ReachesParserAndReturnsBadRequest()
     {

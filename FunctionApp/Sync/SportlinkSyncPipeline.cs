@@ -46,7 +46,7 @@ internal static class SportlinkSyncPipeline
             throw new InvalidOperationException("Vereiste instelling 'clubCode' ontbreekt in dbo.AppSettings — sync kan niet doorgaan zonder ClubCode.");
 
         await using var ownedLease = acquiredLease is null
-            ? await SqlServerSyncStagingLease.TryAcquireAsync() ?? throw new SyncAlreadyRunningException()
+            ? await SqlServerSyncStagingLease.TryAcquireAsync(log: log) ?? throw new SyncAlreadyRunningException()
             : null;
 
         if (acquiredLease is null)

@@ -1692,6 +1692,25 @@ toegewezen (zie `ENTRA-AUTH-BEHEER.md`).
 
 ## 20. E-mail tester (`/email-tester`)
 
+### E-mailverwerking per club
+
+1. Open **Admin → App instellingen** en kies bovenin de club. Voor automatische verwerking kiest u
+   de primaire club van deze installatie. De e-mailtester volgt de geselecteerde club.
+2. Ga naar **E-mailantwoorden**. Zet **Inkomende e-mail automatisch verwerken** aan om verwerking
+   te starten of uit om deze te stoppen.
+3. Laat **Antwoorden eerst laten beoordelen** aan om voorgestelde antwoorden in het e-maillog te
+   bewaren voor beoordeling. Vul **Review-ontvanger (optioneel)** in als de beoordelaar de
+   voorstellen ook per e-mail moet ontvangen.
+4. Klik op **Opslaan**. Als u de reviewmodus uitzet, vraagt de app om de wijziging te bevestigen
+   met **Ja, reviewmodus uitschakelen**.
+
+Bij een nog niet geïnitialiseerde clubrij blijft verwerking uit en review aan. De rij wordt
+geïnitialiseerd zodra u een wijziging onder **E-mailantwoorden** opslaat of de
+[eenmalige import](EMAIL-VERWERKING.md#eenmalige-overname-van-bestaande-privéwaarden-1977) voor
+die club slaagt. De automatische verwerking gebruikt de mailbox die voor de installatie is ingericht.
+
+### Classificatie proberen
+
 Voert de AI-classificatie van een binnenkomend bericht uit als **dry-run** — er wordt niets
 verzonden en niets in de e-maillog vastgelegd. Handig om te controleren hoe de AI een nieuw of
 grensgeval van een bericht zou classificeren vóórdat het echt binnenkomt, of om een
@@ -1714,7 +1733,7 @@ wat er bij een échte mail met deze inhoud zou gebeuren:
 | **Wordt automatisch verstuurd** | Alle beslissingen zijn zeker; het voorbeeld-antwoord is wat de afzender zou krijgen |
 | **Gaat naar Review — er wordt géén antwoord verstuurd** | Het oordeel is onzeker en de zekerheidspoort staat aan; het voorbeeld-antwoord is een *concept dat alleen bij review zichtbaar is* |
 | **Wordt automatisch verstuurd — maar het oordeel is onzeker** (rood) | Het oordeel is onzeker, maar de zekerheidspoort staat uit (Instellingen): het antwoord gaat dan toch naar de afzender |
-| **Gaat naar Review** (door de reviewmodus) | De algemene reviewmodus (`EmailReviewMode`, geldt voor de hele omgeving) staat aan: elk antwoord wordt ter beoordeling bewaard en gaat nooit naar de afzender, ook niet bij een zeker oordeel |
+| **Gaat naar Review** (door de reviewmodus) | **Antwoorden eerst laten beoordelen** staat aan voor de gekozen club. Ook een zeker antwoord wordt ter beoordeling bewaard en gaat niet naar de afzender |
 | **Handmatige planning — er wordt geen automatisch antwoord verstuurd** | Het reply-beleid zwijgt bewust: de wedstrijd kan op de gevraagde datum worden ingepland en u plant en antwoordt zelf. De mail krijgt het label *Handmatige planning*, ook met de reviewmodus aan; de poort speelt geen rol (#1608) |
 
 De trace
@@ -1744,13 +1763,13 @@ Is het systeem niet zeker van een antwoord — het eigen team is niet herkend, m
 er is via de tegenstander geen wedstrijd gevonden, of het antwoord zou de afzender om het team of de datum
 vragen — dan gaat er **geen automatisch antwoord naar de afzender**. De mail krijgt in het e-maillog de status
 **Review**, in Outlook het label *Geen AI antwoord* en staat als gelezen; het voorgestelde antwoord wordt 30 dagen
-bewaard. Is een review-ontvanger ingesteld (`EmailReviewRecipient`), dan krijgt die het voorstel met bovenaan de
+bewaard. Is voor de club een **Review-ontvanger (optioneel)** ingevuld, dan krijgt die het voorstel met bovenaan de
 waarschuwing dat het niet naar de afzender is gegaan. Open de **Trace** bij het bericht: de stap *Zekerheidspoort*
 toont waarom het is tegengehouden. Handel de mail zelf af, of koppel een alias (zie hieronder) zodat dezelfde mail
 voortaan wel automatisch wordt beantwoord.
 
 **Zonder review-ontvanger is de mail alleen hier terug te vinden.** Een tegengehouden mail staat als gelezen in de
-inbox. Is er geen `EmailReviewRecipient` ingesteld, dan ziet u hem alleen in de teller **Wacht op beoordeling
+inbox. Bij een leeg reviewadres ziet u hem in het e-maillog, in de teller **Wacht op beoordeling
 (Review)** op Instellingen (kaart *Email verwerking*; telt alle Review-berichten, ook van vóór de laatste 24 uur,
 met een knop naar de berichten en hun trace) en aan het Outlook-label *Geen AI antwoord*. Loop die teller dus
 regelmatig na, of stel een review-ontvanger in.

@@ -111,7 +111,7 @@ Dekt **Windows** en **macOS (Apple Silicon)**. Sla het platform over dat niet va
   https://dotnet.microsoft.com/download/dotnet) regelt dit zelf, maar is een grafische installer
   per versie — voor scriptbare installatie van twee versies naast elkaar is `dotnet-install.sh` de
   aangewezen weg.
-- [ ] **Azure Functions Core Tools v4**
+- [ ] **Azure Functions Core Tools v4, minimaal 4.17.0** (host ≥ 4.1055; controleer met `func --version`, zie sectie 2 en de troubleshooting)
   ```powershell
   # Windows
   npm install -g azure-functions-core-tools@4 --unsafe-perm true
@@ -157,7 +157,7 @@ Dekt **Windows** en **macOS (Apple Silicon)**. Sla het platform over dat niet va
 ```powershell
 dotnet --list-runtimes   # moet 'Microsoft.NETCore.App 10.x.x' EN 'Microsoft.AspNetCore.App 10.x.x' bevatten (#1174)
 dotnet --version         # moet 10.x.x zijn (SDK)
-func --version           # moet 4.x.x zijn
+func --version           # moet 4.17.0 of nieuwer zijn (host ≥ 4.1055); oudere 4.x start de host niet
 azurite --version        # moet aanwezig zijn
 node --version           # moet LTS zijn
 ```
@@ -167,12 +167,24 @@ node --version           # moet LTS zijn
 ```powershell
 # Windows
 npm install -g azure-functions-core-tools@4 --unsafe-perm true
-func --version  # verwacht: 4.x.x
+func --version  # verwacht: 4.17.0 of nieuwer
 ```
 ```bash
 # macOS — zie sectie 1 voor de aanbevolen Homebrew-installatie en de arm64-kanttekening
 brew tap azure/functions && brew install azure-functions-core-tools@4
 func --version
+```
+
+**Te oude versie bijwerken** (sinds `Microsoft.Azure.Functions.Worker.Extensions.Storage.Queues` 5.5.6
+start de Functions-host alleen met Core Tools 4.17.0 of nieuwer):
+
+```powershell
+# Windows
+npm install -g azure-functions-core-tools@4 --unsafe-perm true
+```
+```bash
+# macOS
+brew update && brew upgrade azure-functions-core-tools@4
 ```
 
 ---
@@ -1154,6 +1166,17 @@ idempotentie (`PostgresSyncFixtureIntegrationTests`, het acceptatiecriterium van
 e-mailpersistentie en dedup (`PostgresEmailPersistenceIntegrationTests`, acceptatiecriterium 3 van
 issue 889) en de teamcanonicalisatie (`TeamCanonicalisatieIntegrationTests`, §28).
 
+### 7.3 Tests en de gedeelde instellingencache (#2017, #2027)
+
+De instellingencache is een procesbrede statische cache: `SystemUtilities.AppSettings` op de SQL Server-tier en `PostgresAppSettings` op de Postgres-tier. Testklassen draaien één voor één, maar in een volgorde die per run verandert. Een test mag daarom nooit rekenen op wat eerder is gedraaid.
+
+1. Een test die de cache vult (met `SetForTests(...)`, of door een endpoint aan te roepen dat bij een databaseverbinding alle instellingen laadt) maakt de cache in zijn eigen opruiming weer leeg met `ResetForTests()`.
+2. Een test die een lege cache verwacht, maakt de cache eerst zelf leeg.
+
+De gebruikelijke vorm is een constructor en een `Dispose` die beide `ResetForTests()` aanroepen; xUnit maakt per test een nieuwe instantie van de klasse. Zie `FunctionApp.Tests/Admin/TeambegeleidingImportRequestLimitTests.cs` en `FunctionApp.Tests/Planner/ClubScopeTests.cs`.
+
+Deze conventie wordt niet automatisch gecontroleerd (onbewaakt). Een overtreding valt op als een test alleen in sommige runs van de volledige suite faalt. Bij #2017 gebeurde dat alleen met een databaseverbinding, omdat de cache daar via een endpoint uit de database werd gevuld. Met `SetForTests(...)` kan hetzelfde ook zonder database optreden: die schrijft rechtstreeks in het geheugen.
+
 ---
 
 ## 8. Projectstructuur
@@ -1515,6 +1538,15 @@ winget install Microsoft.DotNet.SDK.10
 > .NET 10 voor de FunctionApps draait uitsluitend op het Flex Consumption Plan (epic #1063); op het
 > oude Linux Consumption Plan geeft het een 503. Op Apple Silicon: faalt `func start` al bij de eerste run, controleer dan eerst de
 > arm64-kanttekening bij Azure Functions Core Tools in sectie 1 voordat je verder zoekt.
+
+### Host start niet — `Could not load file or assembly 'System.Memory.Data, Version=10.0.0.3'`
+
+**Oorzaak:** te oude Azure Functions Core Tools. Sinds `Microsoft.Azure.Functions.Worker.Extensions.Storage.Queues`
+5.5.6 vereist de host Core Tools 4.17.0 of nieuwer (host ≥ 4.1055); oudere hosts falen bij het opstarten met
+deze melding.
+
+**Oplossing:** controleer met `func --version` en werk bij zoals in sectie 2
+(`brew update && brew upgrade azure-functions-core-tools@4` op macOS, `npm install -g azure-functions-core-tools@4 --unsafe-perm true` op Windows).
 
 ### "Cannot connect to database"
 

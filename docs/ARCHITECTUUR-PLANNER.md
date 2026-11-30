@@ -883,10 +883,11 @@ Audit trail en conversatie-tracking voor alle verwerkte emails.
 | `GraphClientSecret` | Client secret (encrypted at rest in App Settings) |
 | `GraphMailbox` | Coordinator mailbox adres |
 | `OpenAiApiKey` | OpenAI API key (encrypted at rest in App Settings) |
-| `EmailProcessorEnabled` | Kill-switch (`true`/`false`) |
-| `EmailReviewMode` | `true` = antwoorden naar review-mailbox (Fase 1) |
-| `EmailReviewRecipient` | Review-mailbox adres (Fase 1) |
 | `EMAIL_POLL_SCHEDULE` | CRON-expressie; sjabloonwaarde `0 */10 * * * *` (elke 10 minuten; kostenschatting: `MONITORING.md`, Flex-tegoed) |
+
+De schakelaars voor verwerking en review en het optionele reviewadres staan per club in
+**Admin → App instellingen → E-mailantwoorden**. De timer leest de instellingen van de primaire
+club en de e-mailtester die van de geselecteerde club. Zie [E-mailverwerking](EMAIL-VERWERKING.md).
 
 ### Kostenanalyse (maandelijks)
 
@@ -1068,9 +1069,33 @@ precies die som is `DuurMinuten`, en de starttijd schuift met het inloopdeel mee
 - **Koppeling op sleutel, nooit op naam (#1915).** Een teamnaam is geen identiteit: Sportlink noemt een club in de dataservice
   anders dan in de veldplanner, en elke nieuwe afwijking gaf een dubbele regel. Ronde 1 koppelt op `PublicMatchId`, het ID dat
   Sportlink aan elk blok geeft en dat onze eigen regel uit de geverifieerde cache kent (`verifiedpublicmatchid`). Ronde 2, voor
-  wat overbleef, koppelt op het bondswedstrijdnummer (`his.matches.wedstrijdnummer` = `ExternalMatchId`), alleen als dat nummer
-  aan beide kanten precies één keer voorkomt (bij een clubwedstrijd is het vaak 1). Elk blok koppelt aan hooguit één regel; wat
-  niet koppelt blijft zichtbaar als afwijking (*Niet in Sportlink* / *Alleen in Sportlink*).
+  wat overbleef, koppelt op het bondswedstrijdnummer (`his.matches.wedstrijdnummer` = `ExternalMatchId`), als dat nummer
+  aan beide kanten precies één keer voorkomt. Elk blok koppelt aan hooguit één regel; wat niet eenduidig koppelt blijft
+  zichtbaar als afwijking (*Niet in Sportlink* / *Alleen in Sportlink*).
+- **Ronde 3: hetzelfde wedstrijdnummer vaker op één dag (#2012).** Het nummer van een clubwedstrijd kiest de club zelf en hoeft
+  niet uniek te zijn: een toernooi dat per veld als aparte wedstrijd is ingevoerd draagt vaak op elk veld hetzelfde nummer.
+  Ronde 2 sloeg zo'n nummer over en ronde 1 kan het niet opvangen, omdat de PublicMatchId-cache bij een dubbel nummer bewust
+  niets kiest (`SportlinkPublicMatchIdKoppeling.VindEenduidigeMatch`). Die wedstrijden stonden daardoor blijvend dubbel in de
+  Planning, ook na elke synchronisatie. Binnen één nummer beslist daarom, in deze volgorde en telkens alleen als het kenmerk
+  binnen wat nog over is aan beide kanten precies één keer voorkomt: (1) veld én aanvangstijd gelijk; (2) alleen het veld
+  gelijk (de tijd in onze kopie kan achterlopen); (3) blijft er precies één regel en precies één blok over, dan horen die
+  bij elkaar. De tijd is de aftraptijd van Sportlink (`SportlinkVeldplannerBlok.AanvangsTijd`), niet het blokbegin: dat
+  schuift met het inloopdeel naar voren en zou bij twee wedstrijden op hetzelfde veld nooit passen. Velden worden vergeleken
+  met `VeldNormalisatie.Normaliseer`, zoals de veldresolver doet: "veld 1-2" is niet "veld 12". Veld en tijd zijn geen sleutel maar een onderscheid bínnen de sleutel
+  (`EigenSleutel.Veld` / `AanvangsTijd`); een naam speelt nooit mee. Is het niet eenduidig (zelfde veld en zelfde tijd, of bij
+  meer dan één rest geen enkele overeenkomst), dan koppelt er niets en blijft de afwijking zichtbaar. De koppeling vult de
+  PublicMatchId-cache niet: acties die een `PublicMatchId` nodig hebben blijven voor zulke wedstrijden van de cache afhangen.
+- **Sportlink-knoppen bij een dubbel nummer (#2022).** De knoppen *Toon* en *Open in Sportlink* werken op de eigen wedstrijdcode en
+  laten het endpoint het `PublicMatchId` zoeken (cache, anders het dagoverzicht van Sportlink). Bij een dubbel nummer kiest
+  `VindEenduidigeMatch` niets, en hetzelfde pad levert het ID ook aan de schrijfacties van het paneel (kleedkamers, veld, officials,
+  wijzigingsverzoek): een ID dat op veld en tijd gegokt is hoort daar nooit terecht te komen. `SportlinkKnoppenRegel`
+  (`Planner.Shared/Planning/`) markeert daarom een eigen regel als `NummerDubbel` als haar nummer die dag vaker voorkomt (bij de
+  eigen regels of bij de blokken) én zij geen geverifieerd `PublicMatchId` heeft; een geverifieerd ID werkt via de cache zoals altijd.
+  De Planning verbergt dan *Toon* en de zoekende knop. Is de regel aan een Sportlink-blok gekoppeld, dan staat het ID van dat blok in
+  `SportlinkDeeplinkId` en houdt de regel alleen *Open in Sportlink* (alleen lezen, nieuw tabblad, `SportlinkKnoppenWeergave`); een
+  regel zonder blok toont geen knoppen. Het schrijfpad ziet dat ID nooit. Is Sportlink onbereikbaar (terugval), dan zijn er geen
+  blokken: de dubbele nummers uit de eigen regels worden dan toch beperkt (alleen bepaalbaar uit onze eigen regels, zonder
+  deeplink), en geen regel wordt als *Niet in Sportlink* gemarkeerd. Veld optimalisatie gebruikt een ander model en is niet aangepast.
 - **De tabel `sportlinkveldplannerblok` (#1915)** is een afgeleide kopie van de veldplanner, met `PublicMatchId` als sleutel per
   club en een hash (`VeldplannerBlokHash`) over label, veld, starttijd, afmeting en duur. Bij elke planningsaanvraag wordt per
   sleutel de hash vergeleken en alleen het verschil geschreven (toevoegen, wijzigen, verwijderen); Sportlink blijft leidend.

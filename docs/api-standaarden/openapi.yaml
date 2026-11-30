@@ -34,7 +34,7 @@ info:
     `/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.
 
     Alle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.
-  version: 3.20.0.0
+  version: 3.20.1.0
   contact:
     name: Sportlink Wedstrijdzaken
     url: https://github.com/jaapbeus/Sportlink-wedstrijdzaken
@@ -2450,7 +2450,7 @@ components:
               type: boolean
             reviewModusActief:
               type: boolean
-              description: De algemene reviewmodus (`EmailReviewMode`, omgevingsbreed) staat aan; het eindoordeel is dan altijd Review
+              description: Of de reviewmodus voor de geselecteerde club aan staat. Met reviewmodus aan krijgen antwoorden die het reply-beleid zou versturen het eindoordeel Review.
         trace:
           type: object
           description: |
@@ -3738,6 +3738,13 @@ components:
           type: string
           nullable: true
           description: "`Sportlink` als veld, tijd en duur uit de veldplanner komen of de regel alleen daar staat (#1582)"
+        nummerDubbel:
+          type: boolean
+          description: "Het wedstrijdnummer komt die dag vaker voor en de regel heeft geen geverifieerd Sportlink-ID: de knoppen die dat ID opzoeken zijn niet betrouwbaar en horen niet getoond te worden (#2022). Ontbreekt in een antwoord van een oudere server (= `false`)."
+        sportlinkDeeplinkId:
+          type: string
+          nullable: true
+          description: "Alleen bij `nummerDubbel` en een regel die aan een Sportlink-veldplannerblok gekoppeld is: het ID van dat blok, waarmee alleen *Open in Sportlink* (alleen lezen) mag openen (#2022)"
 
     AutoPlanResponse:
       type: object

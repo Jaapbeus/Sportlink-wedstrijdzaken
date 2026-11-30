@@ -23,7 +23,7 @@ namespace SportlinkFunction.Planner
             List<VeldbezettingItem> items, FunctionContext context, DateOnly datum, string clubCode, ILogger log)
             => VeldplannerOverlayCore.SamenvoegAsync<VeldbezettingItem>(
                     items, clubCode, context, SystemUtilities.AppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, datum, log,
-                    sleutel: w => new EigenSleutel(w.PublicMatchId, w.Wedstrijdnummer),
+                    sleutel: w => new EigenSleutel(w.PublicMatchId, w.Wedstrijdnummer, w.Veld, w.AanvangsTijd),
                     overschrijf: (w, b) =>
                     {
                         w.AanvangsTijd = b.StartTijd;
@@ -36,7 +36,14 @@ namespace SportlinkFunction.Planner
                     nieuw: NieuweRegel,
                     nietInSportlink: w => { w.NietInSportlink = true; return w; },
                     sorteerTijd: w => w.AanvangsTijd,
-                    store: new SqlServerVeldplannerBlokStore(SystemUtilities.DatabaseConfig.ConnectionString));
+                    store: new SqlServerVeldplannerBlokStore(SystemUtilities.DatabaseConfig.ConnectionString),
+                    metKnoppen: (w, k) =>
+                    {
+                        if (!k.NummerDubbel) return w;
+                        w.NummerDubbel = true;
+                        w.SportlinkDeeplinkId = k.DeeplinkPublicMatchId;
+                        return w;
+                    });
 
             private static VeldbezettingItem NieuweRegel(SportlinkVeldplannerBlok b)
         {
