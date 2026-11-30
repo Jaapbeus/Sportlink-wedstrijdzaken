@@ -38,7 +38,7 @@ Rollen per taak: Software Architect (structuur/eenvoud), Solution Architect (Fun
 
 Beide mogen implementeren en reviewen; per taak precies één implementer, de ander reviewt onafhankelijk (ook voor werkinstructies, skills, automatiseringen).
 
-1. **Inventariseer vóór iedere wijziging**: branch, HEAD, werkboomstatus, `git worktree list --porcelain`, issues, open PR's; zoek open én gesloten issues vóór een nieuw issue. Bestaande wijzigingen zijn van de eigenaar: nooit resetten of opruimen.
+1. **Inventariseer vóór iedere wijziging**: branch, HEAD, werkboomstatus, `git worktree list --porcelain`, issues, open PR's; zoek open én gesloten issues vóór een nieuw issue. Bestaande wijzigingen zijn van hun eigenaar: nooit resetten of opruimen.
 2. **Leg de opdracht vast bij het issue**: implementer, unieke sessie, reviewer, fase (`implementatie`/`review`/`verwerking`/`eigenaarsbesluit`), scope, verwachte bestanden, branch, absoluut worktreepad, afhankelijkheden.
 De eigenaar wijst de implementer aan; neem geen toegewezen taak over (een directe opdracht aan een agent telt als toewijzing zolang geen claim botst).
 Elke implementatie, ook instructie-/docs-/CI-werk, heeft vooraf een issue met precies één `type:`-, `priority:`- en aantoonbaar `source:`-label (+ `discipline: architect` bij een architectuurbesluit); de PR verwijst sterk (`#nr`) ernaar.
@@ -50,7 +50,7 @@ Elke implementatie, ook instructie-/docs-/CI-werk, heeft vooraf een issue met pr
 Een ontbrekende tool of onuitgevoerde check is nooit geslaagd; rapporteer wat wel/niet draaide.
 Een onderzoeks- of reviewopdracht (leg probleem/impact, bewijs, stappen, acceptatiecriteria, risico's vast) is geen implementatieopdracht.
 **Merge en deployment vereisen aparte eigenaarsautorisatie**: opdracht, groene CI, review of `turn:`-label is geen toestemming; alleen een door de eigenaar gestarte `/release` of `/autonoom --release` autoriseert merges/deploy/tag binnen die procedure, plus de zelfmerge-regel hieronder.
-Werk na andere merges je branch bij vanaf de afgesproken basis en herhaal de verificatie.
+Werk na andere merges je branch bij op de afgesproken basis en herhaal de verificatie.
 
 **Review en `turn:`.** `turn: codex`/`claude-code`/`owner` = wie aan zet is volgens de vastgelegde fase/implementer/reviewer; een label alleen is geen toestemming om te implementeren. Hoogstens één `turn:` (remove+add in één operatie). Na een merge naar `develop`: `status: awaiting-release`, geen `turn:`.
 1. Implementer vraagt review: leg fase `review`, één gekoppelde open PR, implementer, reviewer en aangeboden head-SHA vast; wissel de beurt. Fasecomment-sjabloon: `CONTRIBUTING.md` (#2040). Geen pushes op die SHA tot teruggave of annulering. Een directe eigenaarsopdracht voor review mag ook.
