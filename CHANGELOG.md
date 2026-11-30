@@ -26,6 +26,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 - Vier clubcode-tests op SQL Server faalden wisselend, afhankelijk van de volgorde waarin testklassen draaiden: de importtests van de teambegeleiding vulden de gedeelde instellingencache vanuit de database en lieten hem gevuld achter. Die tests ruimen de cache nu op (op beide databasetiers) en de tests die een lege cache verwachten maken hem zelf leeg (#2017).
 
 ### Changed
+- De testconventie voor de gedeelde instellingencache staat in `docs/DEVELOPER-SETUP.md` §7.3: een test die de cache vult ruimt hem na afloop weer op, en een test die een lege cache verwacht maakt hem eerst leeg. De regel wordt niet automatisch gecontroleerd (#2027).
 - CI start de gebouwde Postgres-Function App nu echt (Core Tools 4.17.0, Azurite, eigen gemigreerde database, offline) en faalt als `/api/health` geen 200 met de csproj-versie geeft, de functielijst leeg is of het hostlog een laadfout bevat; zo wordt een extensie die een nieuwere host vraagt in de PR zichtbaar (#2015).
 - De beheerdershandleiding en installatie-instructies verwijzen naar **App instellingen → E-mailantwoorden** voor het beheren van de e-mailverwerking en review per club (#2011).
 - `HANDOFF.md` beschrijft de eindstand van de triage van 30 november 2026: de fix voor de sync-vergrendeling is samengevoegd en wacht op de release (#2020).

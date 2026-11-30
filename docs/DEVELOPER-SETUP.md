@@ -1168,6 +1168,19 @@ issue 889) en de teamcanonicalisatie (`TeamCanonicalisatieIntegrationTests`, §2
 
 ---
 
+### 7.3 Tests en de gedeelde instellingencache (#2017, #2027)
+
+De instellingencache is een procesbrede statische cache: `SystemUtilities.AppSettings` op de SQL Server-tier en `PostgresAppSettings` op de Postgres-tier. Testklassen draaien één voor één, maar in een volgorde die per run verandert. Een test mag daarom nooit rekenen op wat eerder is gedraaid.
+
+1. Een test die de cache vult (met `SetForTests(...)`, of door een endpoint aan te roepen dat bij een databaseverbinding alle instellingen laadt) maakt de cache in zijn eigen opruiming weer leeg met `ResetForTests()`.
+2. Een test die een lege cache verwacht, maakt de cache eerst zelf leeg.
+
+De gebruikelijke vorm is een constructor en een `Dispose` die beide `ResetForTests()` aanroepen; xUnit maakt per test een nieuwe instantie van de klasse. Zie `FunctionApp.Tests/Admin/TeambegeleidingImportRequestLimitTests.cs` en `FunctionApp.Tests/Planner/ClubScopeTests.cs`.
+
+Deze conventie wordt niet automatisch gecontroleerd (onbewaakt). Een overtreding valt op als een test alleen in sommige runs van de volledige suite faalt, en alleen wanneer er een databaseverbinding is.
+
+---
+
 ## 8. Projectstructuur
 
 ```
