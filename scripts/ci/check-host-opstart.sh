@@ -31,6 +31,7 @@
 #
 # WAT HET TOETST (alles moet slagen)
 #   1. /api/health geeft HTTP 200 binnen de deadline, met `version` gelijk aan <Version> van de csproj;
+#      het verzoek moet volledig slagen (curl-exit 0) en het hele antwoord moet geldig JSON zijn;
 #   2. na HOST_OPSTART_NAWACHT leeft het hostproces nog en geeft /api/health opnieuw 200 met die versie;
 #   3. het hostlog kondigt minstens HOST_OPSTART_MIN_FUNCTIES functies aan, waaronder een
 #      queueTrigger- en een HTTP-functie, en meldt de twee uitgeschakelde timers als disabled;
@@ -139,8 +140,24 @@ evalueer_health() {
     echo "/api/health gaf HTTP $code, verwacht 200."
     fout=1
   fi
+  # Het VOLLEDIGE antwoord moet geldig JSON zijn (een object met een tekstveld "version"): een
+  # afgebroken of onvolledig antwoord mag niet als geldig tellen omdat er toevallig een versie in staat.
   gevonden=""
-  [ -f "$json" ] && gevonden="$(sed -n 's/.*"version" *: *"\([^"]*\)".*/\1/p' "$json" | head -1)"
+  if [ ! -f "$json" ]; then
+    echo "/api/health gaf geen (volledig) antwoord."
+    fout=1
+  elif ! gevonden="$(python3 -I -c '
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    d = json.load(f)
+v = d.get("version") if isinstance(d, dict) else None
+if not isinstance(v, str):
+    sys.exit(3)
+print(v)' "$json" 2>/dev/null)"; then
+    echo "/api/health gaf geen volledig, geldig JSON-antwoord met een versie."
+    gevonden=""
+    fout=1
+  fi
   if [ "$gevonden" != "$verwacht" ]; then
     echo "Versie in /api/health is '$gevonden', verwacht '$verwacht' (csproj)."
     fout=1
@@ -204,12 +221,13 @@ uitvoer="$1"
 poort="$2"
 repo_root="$(cd "$script_dir/../.." && pwd)"
 
-hv_is_poort "$poort" || { echo "::error::Poort '$poort' is geen geldig poortnummer." >&2; exit 2; }
+poort="$(hv_norm_poort "$poort")" || { echo "::error::De opgegeven hostpoort is geen geldig poortnummer." >&2; exit 2; }
 [ -f "$uitvoer/host.json" ] || { echo "::error::$uitvoer bevat geen host.json: geef de build-uitvoermap van FunctionApp.Postgres op." >&2; exit 2; }
 valideer_invoer || exit 2
 
 command -v func >/dev/null 2>&1 || { echo "::error::Azure Functions Core Tools (func) ontbreekt op PATH." >&2; exit 2; }
 command -v curl >/dev/null 2>&1 || { echo "::error::curl ontbreekt." >&2; exit 2; }
+command -v python3 >/dev/null 2>&1 || { echo "::error::python3 ontbreekt (nodig om het health-antwoord als JSON te beoordelen)." >&2; exit 2; }
 
 # Een getrackt appsettings-bestand zou een bewust productieonderdeel zijn dat de kopie weglaat:
 # dan moet deze controle eerst worden aangepast in plaats van stil zonder te draaien.
@@ -302,8 +320,16 @@ set +m
 
 # Eén health-verzoek, begrensd tot $1 seconden; zet $code.
 vraag_health() {
-  code="$(curl_lokaal -m "$1" -o "$health_json" -w '%{http_code}' "http://127.0.0.1:$poort/api/health" 2>/dev/null || true)"
-  [ -n "$code" ] || code="000"
+  local curl_rc=0
+  rm -f "$health_json"
+  code="$(curl_lokaal -m "$1" -o "$health_json" -w '%{http_code}' "http://127.0.0.1:$poort/api/health" 2>/dev/null)" || curl_rc=$?
+  # Een mislukte of afgebroken overdracht is geen antwoord, ook niet als de headers al 200 meldden:
+  # curl geeft dan de statuscode WEL terug maar eindigt met een fout (bijv. 18, onvolledige overdracht).
+  if [ "$curl_rc" -ne 0 ] || [ -z "$code" ]; then
+    [ "$curl_rc" -eq 0 ] || [ "$code" = "000" ] || [ -z "$code" ] || echo "Health-verzoek afgebroken (curl-exit $curl_rc na HTTP $code): telt niet als antwoord."
+    code="000"
+    rm -f "$health_json"
+  fi
 }
 
 # Wachtfase op /api/health met een echte deadline: ook een traag antwoord telt mee.

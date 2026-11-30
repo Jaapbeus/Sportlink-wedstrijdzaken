@@ -22,10 +22,18 @@
 
 HV_AZURITE_ACCOUNT="devstoreaccount1"
 
-hv_is_poort() {
+# Normaliseert een poort naar zijn decimale waarde (05432 -> 5432) en print die; exit 1 als het geen
+# poort is. ELKE vergelijking (gereserveerde poorten) en ELKE verbinding gebruikt de genormaliseerde
+# waarde: een client leest `Port=05432` als 5432, dus een tekstvergelijking op de ruwe invoer zou de
+# weigering van de gedeelde standaardpoort omzeilen.
+hv_norm_poort() {
   case "$1" in ''|*[!0-9]*) return 1 ;; esac
-  [ "${#1}" -le 5 ] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
+  [ "${#1}" -le 10 ] || return 1
+  local n=$((10#$1))
+  [ "$n" -ge 1 ] && [ "$n" -le 65535 ] || return 1
+  printf '%s' "$n"
 }
+hv_is_poort() { hv_norm_poort "$1" >/dev/null; }
 
 # Database- en gebruikersnaam: een eenvoudige identifier, zonder quoting in elke vorm.
 hv_is_naam() {
@@ -89,8 +97,7 @@ lees_bestemmingen() {
     echo "${m}POSTGRES_CONNECTION_STRING/AzureWebJobsStorage van de aanroeper worden niet meer geaccepteerd: de controle bouwt ze zelf uit HOST_OPSTART_PG_POORT/_DATABASE/_GEBRUIKER/_WACHTWOORD en HOST_OPSTART_AZURITE_BLOB_POORT/_QUEUE_POORT/_TABLE_POORT/_SLEUTEL. Haal ze uit de omgeving (env -u): geweigerd." >&2
     return 2
   fi
-  pg_poort="${HOST_OPSTART_PG_POORT:-}"
-  hv_is_poort "$pg_poort" || { echo "${m}HOST_OPSTART_PG_POORT ontbreekt of is geen poortnummer: geweigerd." >&2; return 2; }
+  pg_poort="$(hv_norm_poort "${HOST_OPSTART_PG_POORT:-}")" || { echo "${m}HOST_OPSTART_PG_POORT ontbreekt of is geen poortnummer: geweigerd." >&2; return 2; }
   hv_is_naam "${HOST_OPSTART_PG_DATABASE:-}" || { echo "${m}HOST_OPSTART_PG_DATABASE ontbreekt of bevat andere tekens dan [A-Za-z0-9_]: geweigerd." >&2; return 2; }
   hv_is_naam "${HOST_OPSTART_PG_GEBRUIKER:-}" || { echo "${m}HOST_OPSTART_PG_GEBRUIKER ontbreekt of bevat andere tekens dan [A-Za-z0-9_]: geweigerd." >&2; return 2; }
   hv_is_wachtwoord "${HOST_OPSTART_PG_WACHTWOORD:-}" || { echo "${m}HOST_OPSTART_PG_WACHTWOORD ontbreekt of bevat andere tekens dan [A-Za-z0-9._~+/-]: geweigerd." >&2; return 2; }
@@ -105,6 +112,7 @@ lees_bestemmingen() {
   if [ -z "$blob$queue$table" ]; then
     blob=10000; queue=10001; table=10002
   fi
+  blob="$(hv_norm_poort "$blob")" && queue="$(hv_norm_poort "$queue")" && table="$(hv_norm_poort "$table")" || blob=""
   for p in "$blob" "$queue" "$table"; do
     hv_is_poort "$p" || { echo "${m}HOST_OPSTART_AZURITE_BLOB_POORT/_QUEUE_POORT/_TABLE_POORT: geef alle drie als poortnummer, of geen: geweigerd." >&2; return 2; }
     case "$p" in 10000|10001|10002)

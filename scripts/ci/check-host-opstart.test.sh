@@ -121,6 +121,10 @@ verwacht 0 "health 200 met juiste versie is groen" "$BASH" "$SCRIPT" --evalueer-
 verwacht 1 "health met andere versie is rood" "$BASH" "$SCRIPT" --evalueer-health 200 "$tmp/health.json" 3.21.0.0
 verwacht 1 "health HTTP 503 is rood" "$BASH" "$SCRIPT" --evalueer-health 503 "$tmp/health.json" 3.20.0.0
 verwacht 1 "health HTTP 000 (geen antwoord) is rood" "$BASH" "$SCRIPT" --evalueer-health 000 "$tmp/leeg.log" 3.20.0.0
+printf '{"status":"healthy","version":"3.20.0.0"' > "$tmp/health-afgebroken.json"
+verwacht 1 "health 200 met afgebroken JSON (versie staat erin) is rood" "$BASH" "$SCRIPT" --evalueer-health 200 "$tmp/health-afgebroken.json" 3.20.0.0
+printf '["3.20.0.0"]' > "$tmp/health-geen-object.json"
+verwacht 1 "health 200 met JSON zonder versieveld is rood" "$BASH" "$SCRIPT" --evalueer-health 200 "$tmp/health-geen-object.json" 3.20.0.0
 
 # De canonieke vorm mag niet stil afwijken van het bestand dat de .NET-test met de echte clients toetst.
 "$BASH" "$SCRIPT" --toon-canoniek > "$tmp/canoniek.txt" 2>&1
@@ -152,7 +156,11 @@ class H(http.server.BaseHTTPRequestHandler):
         staat["n"] += 1
         goed = self.path == "/api/health" and staat["n"] <= int(cfg.get("antwoorden", "1000"))
         body = json.dumps({"status": "healthy", "version": cfg["versie"]}).encode()
-        self.send_response(200 if goed else 503); self.end_headers(); self.wfile.write(body); self.wfile.flush()
+        self.send_response(200 if goed else 503)
+        if cfg.get("onvolledig") == "1":
+            # Headers melden meer bytes dan er komen: de overdracht breekt af NA de 200 en na de versie.
+            self.send_header("Content-Length", str(len(body) + 64))
+        self.end_headers(); self.wfile.write(body); self.wfile.flush()
         if goed and cfg.get("stop_na_eerste") == "1":
             os._exit(0)
 s = http.server.HTTPServer(("127.0.0.1", port), H)
@@ -252,10 +260,13 @@ weiger "wachtwoord met aanhalingsteken" "HOST_OPSTART_PG_WACHTWOORD=a\"b"
 weiger "wachtwoord met spatie" "HOST_OPSTART_PG_WACHTWOORD=a b"
 weiger "wachtwoord met komma" "HOST_OPSTART_PG_WACHTWOORD=a,b"
 weiger "Postgres 5432 buiten Actions zonder opt-in" HOST_OPSTART_PG_POORT=5432
+weiger "Postgres 05432 (voorloopnul) buiten Actions zonder opt-in" HOST_OPSTART_PG_POORT=05432
+weiger "Postgres 0005432 (voorloopnullen) buiten Actions zonder opt-in" HOST_OPSTART_PG_POORT=0005432
 weiger "maar één Azurite-poort" HOST_OPSTART_AZURITE_QUEUE_POORT= HOST_OPSTART_AZURITE_TABLE_POORT=
 weiger "Azurite-poort met tweede sleutel" "HOST_OPSTART_AZURITE_QUEUE_POORT=21001;QueueEndpoint=https://opslag.voorbeeld.test"
 weiger "Azurite-standaardpoorten buiten Actions zonder opt-in" HOST_OPSTART_AZURITE_BLOB_POORT= HOST_OPSTART_AZURITE_QUEUE_POORT= HOST_OPSTART_AZURITE_TABLE_POORT= HOST_OPSTART_AZURITE_SLEUTEL=
 weiger "één standaardpoort tussen eigen poorten" HOST_OPSTART_AZURITE_QUEUE_POORT=10001
+weiger "Azurite-standaardpoort met voorloopnul tussen eigen poorten" HOST_OPSTART_AZURITE_QUEUE_POORT=010001
 weiger "eigen Azurite-poorten zonder sleutel" HOST_OPSTART_AZURITE_SLEUTEL=
 weiger "sleutel met scheidingsteken" "HOST_OPSTART_AZURITE_SLEUTEL=dGVzdA==;BlobEndpoint=https://opslag.voorbeeld.test"
 weiger "sleutel met '=' midden in" "HOST_OPSTART_AZURITE_SLEUTEL=dG=zdA=="
@@ -320,6 +331,21 @@ else faal "host die na de eerste 200 stopt (exit $rc)"; tail -6 "$tmp/uit.txt"; 
 kind="$(cat "$rec.kind" 2>/dev/null || true)"
 if [ -n "$kind" ] && ! kill -0 "$kind" 2>/dev/null; then ok "kindproces van een al gestopte groepsleider is opgeruimd"
 else faal "kindproces ${kind:-?} leeft nog na de opruiming"; fi
+
+# 3b2. Onvolledige overdracht: de host meldt 200 en stuurt de juiste versie, maar breekt het antwoord
+# af (minder bytes dan aangekondigd). Dat is geen geldig antwoord: rood.
+maak_scenario onvolledig onvolledig=1
+draai onvolledig HOST_OPSTART_TIMEOUT=4
+rc=$?
+if [ "$rc" -eq 1 ] && grep -q 'Geen HTTP 200 van /api/health' "$tmp/uit.txt"; then ok "afgebroken health-antwoord (200 + versie, onvolledige overdracht) is rood"
+else faal "afgebroken health-antwoord (exit $rc)"; tail -6 "$tmp/uit.txt"; fi
+
+# 3b3. Een poort met voorloopnullen wordt genormaliseerd: de host krijgt dezelfde waarde die is gecontroleerd.
+maak_scenario voorloopnul
+draai voorloopnul HOST_OPSTART_PG_POORT=055532 HOST_OPSTART_AZURITE_QUEUE_POORT=021001
+rc=$?
+if [ "$rc" -eq 0 ] && [ "$(rec_veld '"Port=55532;" in d["env"]["POSTGRES_CONNECTION_STRING"] and "QueueEndpoint=http://127.0.0.1:21001/" in d["env"]["AzureWebJobsStorage"]')" = "True" ]; then ok "poorten met voorloopnul: host krijgt de genormaliseerde waarde"
+else faal "poorten met voorloopnul niet genormaliseerd doorgegeven (exit $rc)"; tail -4 "$tmp/uit.txt"; fi
 
 # 3c. Trage health-respons: de WACHTFASE (door het script zelf gemeten) blijft binnen de deadline.
 # Deadline 3 s: het eerste verzoek valt vaak vóór de nep-host luistert, het volgende (na 2 s) hangt en

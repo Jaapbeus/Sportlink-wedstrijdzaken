@@ -928,6 +928,8 @@ databasemonitor heeft zonder Graph-configuratie geen mailservice, de opruimtimer
 wegwerpdatabase. Het script print nooit omgevingsvariabelen of connectionstrings (`--toon-canoniek` gebruikt
 vaste plaatshouders); het logfragment bij falen wordt van wachtwoord- en sleutelwaarden ontdaan.
 
+Een health-antwoord telt alleen als het verzoek volledig slaagt (curl-exit 0) én het hele antwoord geldig JSON is met een tekstveld `version`; een overdracht die na de headers afbreekt is geen antwoord, ook niet als de statuscode al 200 was (vereist `python3`). Poorten worden vóór elke controle genormaliseerd naar hun decimale waarde (`05432` is `5432`), en diezelfde waarde gaat de verbinding in: zo kan een voorloopnul de weigering van de gedeelde standaardpoorten niet omzeilen.
+
 **CI.** Stappen aan het eind van de job `fresh-db-postgres` in `build.yml`, dus onderdeel van de
 verzamelcheck `Build FunctionApp + BlazorAdmin`: Core Tools exact `4.17.0` als officieel release-archief,
 gecontroleerd tegen een vastgepinde SHA-256 (de versie bepaalt de hostversie, 4.1055.300; verhoog pin en
