@@ -25,4 +25,20 @@ public class VeldbezettingItemContractTests
         json.Should().NotContain("M-NIET-TONEN");
         json.Should().Contain("\"WedstrijdCode\":1", "de bestaande velden blijven");
     }
+
+    /// <summary>#2022: de knoppenbeperking wel in het antwoord, het eigen PublicMatchId nog steeds niet.</summary>
+    [Fact]
+    public void KnoppenbeperkingStaatWelInHetApiAntwoord_HetEigenPublicMatchIdNiet()
+    {
+        var item = new VeldbezettingItem(
+            1, "A - B", "A", "B", "10:00", "veld 1", "regulier", "JO13", 75, 1m,
+            Wedstrijdnummer: 101066, PublicMatchId: "M-NIET-TONEN", NummerDubbel: true, SportlinkDeeplinkId: "M-BLOK");
+
+        var json = JsonSerializer.Serialize(item);
+
+        json.Should().Contain("\"NummerDubbel\":true");
+        json.Should().Contain("\"SportlinkDeeplinkId\":\"M-BLOK\"");
+        json.Should().NotContainEquivalentOf("PublicMatchId");
+        json.Should().NotContain("M-NIET-TONEN");
+    }
 }

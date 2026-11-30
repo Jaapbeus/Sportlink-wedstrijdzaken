@@ -157,6 +157,20 @@
                                         {
                                             <span class="text-muted" title="Geen wedstrijdcode bekend voor deze regel">—</span>
                                         }
+                                        else if (SportlinkKnoppenWeergave.Bepaal(item) == SportlinkKnoppenModus.Geen)
+                                        {
+                                            @* #2022: dubbel wedstrijdnummer en niet gekoppeld: geen knoppen die een ID moeten opzoeken. *@
+                                            <span class="text-muted" title="@SportlinkKnoppenWeergave.GeenKnoppenToelichting">—</span>
+                                        }
+                                        else if (SportlinkKnoppenWeergave.Bepaal(item) == SportlinkKnoppenModus.AlleenOpenen)
+                                        {
+                                            @* #2022: dubbel wedstrijdnummer, wel gekoppeld: alleen lezen, via het ID van het veldplanner-blok. *@
+                                            <button type="button" class="btn btn-sm btn-outline-primary"
+                                                    title="Open deze wedstrijd in Sportlink Club (nieuw tabblad)"
+                                                    @onclick="() => _sportlinkKolom.OpenInSportlinkMetIdAsync(item.SportlinkDeeplinkId!, JS)">
+                                                Open in Sportlink
+                                            </button>
+                                        }
                                         else
                                         {
                                             <button type="button" class="btn btn-sm btn-outline-secondary"
@@ -178,7 +192,8 @@
                                     </td>
                                 }
                             </tr>
-                            @if (_sportlinkExtensionEnabled && item.WedstrijdCode != null && _sportlinkKolom.IsUitgeklapt(item.WedstrijdCode.Value))
+                            @if (_sportlinkExtensionEnabled && item.WedstrijdCode != null && SportlinkKnoppenWeergave.Bepaal(item) == SportlinkKnoppenModus.Alle
+                                 && _sportlinkKolom.IsUitgeklapt(item.WedstrijdCode.Value))
                             {
                                 <tr @key="item.WedstrijdCode.Value">
                                     @* #1388: bg-light schakelt niet mee met het donkere thema; kaart-thema-bg
