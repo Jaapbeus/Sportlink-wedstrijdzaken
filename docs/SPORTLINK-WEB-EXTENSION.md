@@ -1070,7 +1070,7 @@ wordt dus niet gelogd.
 
 **BESLUIT:** het bestaande mutatie-auditlog mag de door de beheerder ingevoerde relatiecode van de
 officials-mutatie (#994) blijven vastleggen. De bewaartermijn van het auditlog is **365 dagen**
-(besluit eigenaar, 2026-11-12). Dat is de bestaande werking: het mutatie-auditlog wordt op beide
+(besluit eigenaar, 2026-11-12). De eigenaar heeft deze termijn op 2026-11-30 bevestigd als definitief beleid (#2033). Dat is de bestaande werking: het mutatie-auditlog wordt op beide
 tiers na 365 dagen opgeruimd, instelbaar per club via `sportlinkmutationauditbewaardagen` (zie
 hierboven). Er is geen koppeling aan de levenscyclus van de wedstrijddata. Er volgt geen codewijziging.
 
@@ -1081,4 +1081,4 @@ hierboven). Er is geen koppeling aan de levenscyclus van de wedstrijddata. Er vo
 | Rechtsgrond | Gerechtvaardigd belang (art. 6 lid 1 sub f) | Besluit eigenaar, 2026-11-12 (#1869) |
 | Bewaartermijn prefill | Geen aparte termijn, want niet bewaard | Besluit eigenaar, 2026-11-12 (#1869) |
 | Audit-logging (leespad #1340) | Gebeurt niet | Feitelijk vastgesteld |
-| Audit-logging (schrijfpad #994) | Auditlog mag de relatiecode bevatten, bewaartermijn 365 dagen (standaard, per club instelbaar) | Besluit eigenaar, 2026-11-12 (#1869) |
+| Audit-logging (schrijfpad #994) | Auditlog mag de relatiecode bevatten, bewaartermijn 365 dagen (standaard, per club instelbaar) | Besluit eigenaar, 2026-11-12 (#1869); bevestigd 2026-11-30 (#2033) |
