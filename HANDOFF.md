@@ -6,11 +6,13 @@ v3.20.1.0 staat live. `develop` en `main` hebben dezelfde inhoud. Oudere overdra
 
 | Issue | Stand | Wie aan zet |
 |---|---|---|
-| #2032 teamrooster (plan) | Planversie 3 met planreview van Codex. De verwerking loopt in een andere Claude Code-sessie. | Claude Code (andere sessie) |
+| #2032 teamrooster | Planversie 4 is goedgekeurd. De eigenaar gaf op 2026-11-30 het startsein voor de implementatie in één branch (`feature/#2032-teamrooster`). Die loopt in een andere Claude Code-sessie; de werkafspraken staan op het issue. | Claude Code (andere sessie), Codex reviewt |
 | #1964 Planning opruimen en bevriezen bij onbereikbaar Sportlink | Toegewezen op 2026-11-30. Stap 1: opruimen. Stap 2: eerst een uitgeschreven voorstel. Bouwen pas na akkoord van de eigenaar. | Codex (implementer, door de eigenaar te starten). Claude Code reviewt. |
-| #2033 bewaartermijn mutatie-auditlog als besluit in commentaar en documentatie | In uitvoering. | Claude Code. Codex reviewt. |
-| #2034 SQL Server-importtests teambegeleiding in de CI-filter | In uitvoering. Workflowwijziging: de eigenaar keurt de merge goed. | Claude Code. Codex reviewt. |
-| #2035 dit bestand opschonen | In uitvoering. | Claude Code. Codex reviewt. |
+| #2033 bewaartermijn mutatie-auditlog als besluit in commentaar en documentatie | Gemerged naar `develop` (PR #2036), wacht op de release. | Niemand |
+| #2034 SQL Server-importtests teambegeleiding in de CI-filter | PR #2037. Ronde 1 zonder bevindingen; na het inmergen van `develop` volgt ronde 2. Workflowwijziging: de eigenaar merget. | Codex (ronde 2), daarna de eigenaar |
+| #2035 dit bestand opschonen | PR #2038, in review. | Claude Code. Codex reviewt. |
+| #2039 themaguard faalt wisselend (SIGPIPE onder `pipefail`) | Vastgelegd, nog niet toegewezen. | Eigenaar wijst aan |
+| #2040 letterlijk sjabloon voor de fasecomment in de werkinstructies | PR #2041, in review. Werkinstructie: de eigenaar merget. | Codex, daarna de eigenaar |
 
 ## Eigenaarsbesluiten van 2026-11-30 (beslissurvey)
 
@@ -27,4 +29,5 @@ v3.20.1.0 staat live. `develop` en `main` hebben dezelfde inhoud. Oudere overdra
 ## Bekende beperkingen
 
 - Het commentaar in `Database/dbo/Tables/AppSettings.sql` en `Database/dbo/System Stored Procedures/sp_CleanupSportlinkMutationAudit.sql` noemt 365 dagen nog als uitgangspunt. Aanpassen is een schemawijziging. Dat gaat mee met een volgende schema-PR.
-- Tests met `PostgresFact` of `SqlServerFact` draaien in CI alleen in de jobs op een verse database, en alleen voor de klassen in hun filter. Bewijs voor andere klassen is lokaal.
+- SQL Server: tests met `SqlServerFact` in `FunctionApp.Tests` draaien in CI alleen in de job op een verse database en alleen voor de klassen in het filter van die stap. Bewijs voor andere SQL Server-klassen is lokaal.
+- Postgres: `FunctionApp.Postgres.Tests` en `Database.Postgres.Tests` draaien in de job op een verse Postgres-database volledig, zonder klassenfilter. De gewone compilejob slaat de databasetests over.
