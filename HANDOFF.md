@@ -8,7 +8,7 @@ Orchestratorsessie claude-code-1b0c41af. Modelroutering: fact-check per issue me
 | #2003 | Geen defect in de repository: lokale git-configuratie reist nooit mee met een kloon; setup, verificatie en signalering bestaan al | Gesloten als "not planned", onderbouwing op het issue |
 | #2005 | Echt defect: een mislukte vrijgave van de sync-vergrendeling verving de uitkomst van een afgeronde run, op beide tiers | Fix op branch `feature/#2005-staging-lease-dispose` (versie 3.20.0.1), implementer Claude Code, reviewer Codex |
 
-**Open voor #2005 (PR #2010):** review ronde 1 door Codex gaf vier bevindingen (1× P2, 3× P3) en is verwerkt; ronde 2 op de nieuwe head-SHA, daarna de zelfmerge-regel; de wijziging gaat mee met de eerstvolgende release.
+**Open voor #2005 (PR #2010):** review ronde 1 door Codex gaf vier bevindingen (1× P2, 3× P3) en is verwerkt; ronde 2 aanvaardde de productiewijziging en gaf vier bevindingen over de testcode (1× P2, 3× P3), ook verwerkt; ronde 3 is de laatste: bij een schone review volgt de zelfmerge-regel, anders fase eigenaarsbesluit; de wijziging gaat mee met de eerstvolgende release.
 
 **Uitgevoerd voor #2005:** build van beide tiers; de Postgres-integratietests van de lease in een eigen wegwerpdatabase (bestaande tests plus de nieuwe, de nieuwe vijf keer achter elkaar); de nieuwe SQL Server-test in een eigen wegwerpcontainer (rood vóór de fix, groen erna, op beide tiers); de debugcyclus offline tegen een wegwerpdatabase met GO van `Test-DebugGo.ps1` (services, versie 3.20.0.1, health, zeven schermen in een echte browser), tweemaal.
 
