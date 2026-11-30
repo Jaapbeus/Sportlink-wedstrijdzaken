@@ -1975,7 +1975,7 @@ klassen zitten in hetzelfde project en dus achter dezelfde connectiestring.
 groeide bij elke instellingswijziging. De tabel bevat op meerdere plekken persoonsgegevens:
 `gewijzigddoor` is een Entra-gebruikersnaam/UPN, en `oudewaarde`/`nieuwewaarde` kunnen
 e-mailadressen bevatten (bijvoorbeeld bij een wijziging van `GraphMailbox` of
-`EmailReviewRecipient`). De bewaartermijn-instelling `appsettingsauditbewaardagen` bestond eveneens
+het toenmalige reviewadres). De bewaartermijn-instelling `appsettingsauditbewaardagen` bestond eveneens
 al — maar op deze tier handelde niets er ooit naar. Rijen bleven dus onbeperkt staan, in strijd met
 AVG art. 5 lid 1 sub e (opslagbeperking).
 
@@ -3155,10 +3155,15 @@ als `PostgresEmailPersistenceIntegrationTests`. Pure logica (`ReplyPolicy`, de g
 `UitsluitingslijstCache` en de noodmail-throttle-tests) blijft fake-gebaseerd; de tieromhulsels en
 hun karakterisatie blijven per tier getest.
 
-**Vereist handmatige verificatie na deploy:** `EMAIL_POLL_SCHEDULE` en `EmailProcessorEnabled` als
-Function App-instelling op de productie-resource — die stonden er vóór de tier-cutover al voor de
-SQL Server-tier, maar zijn niet geverifieerd voor deze deploy (agents mogen App Settings niet zelf
-lezen/zetten, zie `ARCHITECTUUR.md` §8.6 en AGENTS.md, "Kostenbeleid").
+**Vereiste handmatige verificatie bij deze deploy:** `EMAIL_POLL_SCHEDULE` en de toenmalige
+schakelaar voor e-mailverwerking als Function App-instellingen op de productie-resource. Beide
+stonden er vóór de tier-cutover al voor de SQL Server-tier, maar zijn voor deze deploy niet
+geverifieerd (agents mogen App Settings niet zelf lezen/zetten, zie `ARCHITECTUUR.md` §8.6 en
+AGENTS.md, "Kostenbeleid").
+
+**Sinds #1977** leest de timer de verwerkingsschakelaar uit de instellingen van de primaire club.
+Zie [E-mailverwerking per club](BEHEERDER-HANDLEIDING.md#e-mailverwerking-per-club) voor de huidige
+beheerroute.
 
 ## 53. Een gewijzigd migratiebestand faalt nu in CI in plaats van pas in productie (#1062)
 

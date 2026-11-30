@@ -91,9 +91,7 @@ az functionapp config appsettings set \
     "AiModelName=<approved-model-id>" \
     "GitHubPat=<github-pat>" \
     "GitHubOwner=<github-username>" \
-    "GitHubRepo=<naam-van-jouw-fork>" \
-    "EmailProcessorEnabled=false" \
-    "EmailReviewMode=true"
+    "GitHubRepo=<naam-van-jouw-fork>"
 ```
 
 > **De connectiestring-instelling verschilt per databasetier (§2b). Neem er precies één op:**
@@ -107,7 +105,8 @@ az functionapp config appsettings set \
 > de app wel maar bereikt hij de database niet: `/api/health` geeft dan 503 met `"database":"unconfigured"`.
 > Maak de database eerst aan (§2b) en kom daarna terug voor deze stap.
 
-> Stel `EmailProcessorEnabled=true` pas in als je de e-mailverwerking wilt activeren. Begin met `false` tijdens de initiële setup.
+> Bij een nieuwe club staat de automatische e-mailverwerking standaard uit. Je stelt de verwerking
+> per club in via **Admin → App instellingen → E-mailantwoorden**.
 
 > **`GitHubRepo` is verplicht (#607).** Heb je de repo onder een andere naam geforkt, vul dan die naam
 > in. Ontbreekt de instelling, dan geeft de feedback-widget een duidelijke configuratiefout (503) —
@@ -403,9 +402,11 @@ Zie de actuele [Azure Functions-prijzen](https://azure.microsoft.com/en-us/prici
 voor het Flex-tegoed en de aparte opslag- en netwerkkosten. Stel een kostenbudget en meldingen in
 voordat je begint. Een budgetmelding is geen automatische stop op verbruik.
 
-Activeer `EmailProcessorEnabled=true` pas nadat de mailboxverwerking is getest. Begin met
-`EmailReviewMode=true` én een ingestelde `EmailReviewRecipient`, zodat antwoorden naar de
-beoordelaar gaan. Met de E-mailtester kun je eerst classificatie proberen zonder berichten te versturen.
+Test eerst de classificatie met de **E-mail tester**, die geen berichten verstuurt. Kies daarna
+in **Admin → App instellingen** de primaire club van de installatie. Zet onder **E-mailantwoorden**
+**Inkomende e-mail automatisch verwerken** aan, laat **Antwoorden eerst laten beoordelen** aan
+staan en vul **Review-ontvanger (optioneel)** in als de beoordelaar voorstellen per mail moet
+ontvangen. Klik op **Opslaan**. Zie de [beheerdershandleiding](docs/BEHEERDER-HANDLEIDING.md#e-mailverwerking-per-club).
 
 ---
 

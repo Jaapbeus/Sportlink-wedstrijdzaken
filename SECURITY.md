@@ -543,7 +543,8 @@ Het importscript waarschuwt als de data ouder is dan 90 dagen.
 
 `dbo.AppSettingsAudit` bevat een auditlog van elke instellingenwijziging (#781). `GewijzigdDoor` is
 een Entra-gebruikersnaam/UPN; `OudeWaarde`/`NieuweWaarde` kunnen e-mailadressen bevatten (bijv. bij
-`GraphMailbox` of `EmailReviewRecipient`). Sinds #1003 wordt `GewijzigdDoor` uitsluitend server-side
+`GraphMailbox`). Sinds #1977 bewaart de audit voor de review-ontvanger van de club alleen
+`[ingesteld]` of `[niet ingesteld]`. Sinds #1003 wordt `GewijzigdDoor` uitsluitend server-side
 uit de door Easy Auth gevalideerde claim van de aanroeper bepaald — nooit uit de request-body of een
 querystring-parameter — zodat een beheerder de attributie niet zelf kan kiezen.
 

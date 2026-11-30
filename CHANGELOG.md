@@ -24,6 +24,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 - De sync-leasetests op Postgres en SQL Server geven de lease ook vrij wanneer het sluiten van de tweede testsessie faalt (#2014).
 
 ### Changed
+- De beheerdershandleiding en installatie-instructies verwijzen naar **App instellingen → E-mailantwoorden** voor het beheren van de e-mailverwerking en review per club (#2011).
 - `HANDOFF.md` beschrijft de eindstand van de triage van 30 november 2026: de fix voor de sync-vergrendeling is samengevoegd en wacht op de release (#2020).
 - Documentatie en afhankelijkheden opgeruimd na de dependency-updates van 30 november 2026: de bestandsnamen en groottes van de native QuestPDF-bibliotheken in `docs/ARCHITECTUUR-PDF-EXPORT.md` kloppen weer met pakket 2026.9.2, `docs/DEVELOPER-SETUP.md` noemt Azure Functions Core Tools 4.17.0 als minimale versie, en de overbodige directe pin op `System.Security.Cryptography.Pkcs` is verwijderd omdat `Microsoft.Data.SqlClient` 8.0.0 zelf de gefixte versie declareert (zie issue #1748) (#2016).
 
