@@ -5,6 +5,7 @@ using Planner.Shared;
 using Planner.Shared.Email;
 using Planner.Shared.Email.Trace;
 using SportlinkFunction.Email;
+using Planner.Endpoints.Teamrooster;
 using SportlinkFunction.Planner;
 
 namespace SportlinkFunction.Processing;
@@ -53,62 +54,39 @@ public static partial class BerichtPipeline
         return JsonConvert.SerializeObject(checkResponse);
     }
 
+    /// <summary>De klok van het herplanpad; alleen de tests zetten hem vast (datumafhankelijke velden en regels).</summary>
+    internal static Func<DateTimeOffset> HerplanKlok { get; set; } = () => DateTimeOffset.UtcNow;
+
     /// <summary>
-    /// Herplanverzoek: guard clauses (team en datum nodig, wedstrijd gevonden, deadline), dan de
-    /// "verzet zonder datum"-tak (#561), dan het antwoord met gewenste datum of herplanopties.
+    /// Herplanverzoek (#2032): de afhandeling staat in <see cref="HerplanRoosterVerwerking"/> (wedstrijdbepaling,
+    /// deadline, voorstellen uit het teamrooster); deze tier levert de poort en de eigen planner-aanroepen.
     /// </summary>
-    private static async Task<string> VerwerkHerplanAsync(
+    private static Task<string> VerwerkHerplanAsync(
         BerichtClassificatie classificatie, InkomendBericht bericht, ILogger log, string? clubCode,
         ClubAppSettingsSnapshot? clubSettings)
     {
-        if (string.IsNullOrEmpty(classificatie.TeamNaam) || string.IsNullOrEmpty(classificatie.Datum)
-            || !ModelDatum.TryParse(classificatie.Datum, out var datum))
-            return PlannerAntwoordJson.OnvoldoendeHerplanGegevens();
-
-        var wedstrijd = await PlannerDataAccess.FindMatchAsync(classificatie.TeamNaam, datum, clubCode);
-        if (wedstrijd == null)
-            return PlannerAntwoordJson.HerplanWedstrijdNietGevonden(classificatie.TeamNaam, classificatie.Datum);
+        if (HerplanRoosterVerwerking.OnvoldoendeGegevens(classificatie) is { } onvoldoende)
+            return Task.FromResult(onvoldoende);
 
         var deadlineDagen = clubSettings?.HerplanDeadlineDagen
             ?? (int.TryParse(SystemUtilities.AppSettings.GetSetting("herplanDeadlineDagen"), out var dd) ? dd : 8);
-        var teLaat = PlannerAntwoordJson.HerplanTeLaat(wedstrijd, wedstrijd.Datum, deadlineDagen);
-        if (teLaat != null) return teLaat;
-
-        // #561: een tegenstander die om herplannen vraagt zonder concrete
-        // nieuwe datum krijgt géén toegezegde datum van de AI — dat moet eerst
-        // met de begeleiding van ons eigen team worden afgestemd. Val terug op
-        // het bestaande gedrag als deze flow niet (volledig) geconfigureerd is.
-        if (classificatie.NamensWie == NamensWie.Tegenstander
-            && string.IsNullOrWhiteSpace(classificatie.GewensteDatum))
-        {
-            var verzetZonderDatumJson = await BouwVerzetZonderDatumResponseAsync(
-                classificatie, wedstrijd, deadlineDagen, clubSettings, clubCode, log);
-            if (verzetZonderDatumJson != null)
-                return verzetZonderDatumJson;
-        }
-
-        if (!string.IsNullOrEmpty(classificatie.GewensteDatum))
-        {
-            var gewenstRequest = new CheckAvailabilityRequest
+        var nuUtc = HerplanKlok().ToUniversalTime();
+        var opties = new HerplanRoosterOpties(deadlineDagen, clubSettings is { EmailReviewModusActief: false },
+            NederlandseBedrijfsKlok.Vandaag(nuUtc, TimeZoneInfo.FindSystemTimeZoneById), nuUtc);
+        var poort = new SqlServerTeamRoosterPoort(SystemUtilities.DatabaseConfig.ConnectionString, ClubScope.Resolve(clubCode), log);
+        var tier = new HerplanTierFuncties(
+            async datum => await PlannerService.CheckAvailabilityAsync(new CheckAvailabilityRequest
             {
-                Datum = classificatie.GewensteDatum,
-                LeeftijdsCategorie = classificatie.LeeftijdsCategorie,
-                TeamNaam = classificatie.TeamNaam,
-                Dagdeel = classificatie.Dagdeel
-            };
-            var beschikbaarheid = await PlannerService.CheckAvailabilityAsync(gewenstRequest, log, clubCode);
-            return PlannerAntwoordJson.HerplanMetGewensteDatum(wedstrijd, classificatie.GewensteDatum, beschikbaarheid);
-        }
-
-        var herplanRequest = new HerplanCheckRequest
-        {
-            Wedstrijdcode = wedstrijd.Wedstrijdcode,
-            VoorkeurTijd = classificatie.AanvangsTijd,
-            Dagdeel = classificatie.Dagdeel,
-            Richting = BerichtTekstHeuristiek.DetecteerRichting(bericht.Onderwerp, bericht.Body)
-        };
-        var herplanResponse = await PlannerService.CheckRescheduleAvailabilityAsync(herplanRequest, log, clubCode);
-        return PlannerAntwoordJson.HerplanOpties(wedstrijd, herplanResponse);
+                Datum = datum, LeeftijdsCategorie = classificatie.LeeftijdsCategorie,
+                TeamNaam = classificatie.TeamNaam, Dagdeel = classificatie.Dagdeel
+            }, log, clubCode),
+            async code => await PlannerService.CheckRescheduleAvailabilityAsync(new HerplanCheckRequest
+            {
+                Wedstrijdcode = code, VoorkeurTijd = classificatie.AanvangsTijd, Dagdeel = classificatie.Dagdeel,
+                Richting = BerichtTekstHeuristiek.DetecteerRichting(bericht.Onderwerp, bericht.Body)
+            }, log, clubCode),
+            () => KnvbBijlageRegioAsync(clubSettings, clubCode, log));
+        return HerplanRoosterVerwerking.VerwerkAsync(poort, classificatie, opties, tier);
     }
 
     private static async Task<string> VerwerkTeamContactAsync(

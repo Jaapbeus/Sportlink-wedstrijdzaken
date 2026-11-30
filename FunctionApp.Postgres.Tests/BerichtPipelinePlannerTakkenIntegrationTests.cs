@@ -49,6 +49,7 @@ public class BerichtPipelinePlannerTakkenIntegrationTests : IAsyncLifetime
         "DELETE FROM public.teams WHERE clubcode = @club",
         "DELETE FROM public.appsettings WHERE clubcode = @club",
         "DELETE FROM public.speeltijden WHERE clubcode = @club",
+        "DELETE FROM public.clubseason WHERE clubcode = @club",
     };
 
     public async Task InitializeAsync()
@@ -65,6 +66,9 @@ public class BerichtPipelinePlannerTakkenIntegrationTests : IAsyncLifetime
             ("acc", Accommodatie));
         await ExecAsync(conn,
             "INSERT INTO public.speeltijden (leeftijd, veldafmeting, wedstrijdtotaal, clubcode) VALUES ('JO13', 1.00, 60, @club) ON CONFLICT DO NOTHING");
+        // #2032: het herplanpad bepaalt de wedstrijd via het teamrooster en heeft daarvoor een seizoen nodig.
+        await ExecAsync(conn,
+            "INSERT INTO public.clubseason (clubcode, name, datefrom, dateuntil) VALUES (@club, '1901-9998', '1901-01-01', '9998-01-01')");
         await ExecAsync(conn,
             "INSERT INTO public.teams (clubcode, teamnaam, teamnaamgenormaliseerd) VALUES (@club, @team, @genorm)",
             ("team", Team), ("genorm", TeamNaamNormalisatie.NormaliseerVoorVergelijking(Team, Club)));
@@ -431,8 +435,10 @@ public class BerichtPipelinePlannerTakkenIntegrationTests : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task Herplan_ZonderGewensteDatum_GeeftHerplanOpties()
+    public async Task Herplan_ZonderGewensteDatum_GeeftGeenVoorstellenZonderBekendeKnvbRegels()
     {
+        // #2032: zonder gewenste datum komen de data uit het teamrooster; dit seizoen heeft geen KNVB-regelset,
+        // dus niets is voorstelbaar en het antwoord zegt dat de club erop terugkomt.
         var d = Over(60);
         await ZetMatchAsync(9700006, $"{Team} - {Tegenstander}", d);
         var c = new BerichtClassificatie
@@ -444,13 +450,13 @@ public class BerichtPipelinePlannerTakkenIntegrationTests : IAsyncLifetime
         var json = await Verwerk(c, new GeenTeamResolver(), Snapshot(8));
 
         var r = JObject.Parse(json);
-        r["herplanOpties"].Should().NotBeNull();
+        r["roosterGeenVoorstellen"]!.Value<bool>().Should().BeTrue();
         Veld(r["wedstrijd"]!, "wedstrijdcode").Value<long>().Should().Be(9700006);
         r["gewensteDatum"].Should().BeNull();
     }
 
     [PostgresFact]
-    public async Task Herplan_OngeldigeGewensteDatum_GeeftHerplanOptiesZonderDeModeltekstTeEchoen()
+    public async Task Herplan_OngeldigeGewensteDatum_ValtWegEnEchoetDeModeltekstNiet()
     {
         // #1730: een ongeldige gewenste datum valt aan de grens weg; het pad loopt als "zonder gewenste datum".
         var d = Over(60);
@@ -464,7 +470,7 @@ public class BerichtPipelinePlannerTakkenIntegrationTests : IAsyncLifetime
         var json = await Verwerk(c, new GeenTeamResolver(), Snapshot(8));
 
         var r = JObject.Parse(json);
-        r["herplanOpties"].Should().NotBeNull();
+        r["roosterGeenVoorstellen"]!.Value<bool>().Should().BeTrue();
         r["gewensteDatum"].Should().BeNull();
         json.Should().NotContain("negeer");
     }

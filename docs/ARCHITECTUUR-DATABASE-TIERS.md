@@ -1250,7 +1250,9 @@ rechtstreeks aanroept: **36 asserties, 0 gefaald.** Onder meer:
   databaseafhankelijkheid en zou daar passen, maar een verhuizing sleept `TeamScheduleResponse` en
   zijn twee onderliggende typen mee en raakt dus de SQL Server-boom. Zelfde afweging en hetzelfde
   antwoord als bij `LeeftijdNormalisatie.Normaliseer` in §16: een aparte refactor-beslissing, hier
-  opnieuw vastgelegd als bekende schuld. `TeamNaamNormalisatie` valt hier nadrukkelijk **niet** onder
+  opnieuw vastgelegd als bekende schuld. **Bijgewerkt (#2032):** de renderer en de opbouw van het teamschema staan sindsdien
+  eenmalig in `GedeeldeBron/PlannerDto/` (`TeamScheduleHtmlRenderer.cs`, `TeamScheduleBouwer.cs`) en worden door beide tiers
+  gebruikt; de tekst hierboven beschrijft de toestand van toen. `TeamNaamNormalisatie` valt hier nadrukkelijk **niet** onder
   — daarvoor geldt de "precies één plek"-regel uit AGENTS.md, en die wordt hier gewoon uit
   `Planner.Shared` gebruikt (transitief via `Database.Postgres`).
 
@@ -1444,7 +1446,7 @@ bestaat zodat *"een onverwachte stijging opvalt"*. Vandaar een tweede `SELECT`-t
 
 §16 hield de pure C#-methode bewust in de SQL Server-tier en legde vast dat ze *"waar nodig,
 opnieuw geïmplementeerd in de Postgres-tier"* zou bestaan — bekende schuld. §25 herhaalde die
-afweging voor `TeamScheduleHtmlRenderer`. Deze ronde is het moment waarop die schuld daadwerkelijk
+afweging voor `TeamScheduleHtmlRenderer` (sinds #2032 gedeeld in `GedeeldeBron/PlannerDto/TeamScheduleHtmlRenderer.cs`). Deze ronde is het moment waarop die schuld daadwerkelijk
 zou moeten worden aangegaan: `TeamCanonicalisatieService` is de eerste Postgres-consument die niet
 de SQL-generatie maar de *pure* logica nodig heeft. Een tweede, onafhankelijke kopie van deze regels
 is exact de drift die `VeldResolutieDriftTests` voor de veldresolutie bewaakt, dus is de verhuizing

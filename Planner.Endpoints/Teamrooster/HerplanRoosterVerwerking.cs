@@ -31,9 +31,9 @@ public static class HerplanRoosterVerwerking
     public static async Task<string> VerwerkAsync(
         ITeamRoosterPoort poort, BerichtClassificatie classificatie, HerplanRoosterOpties opties, HerplanTierFuncties tier)
     {
-        if (string.IsNullOrEmpty(classificatie.TeamNaam) || string.IsNullOrEmpty(classificatie.Datum)
-            || !ModelDatum.TryParse(classificatie.Datum, out var datum))
-            return PlannerAntwoordJson.OnvoldoendeHerplanGegevens();
+        if (OnvoldoendeGegevens(classificatie) is { } fout)
+            return fout;
+        ModelDatum.TryParse(classificatie.Datum, out var datum);
 
         var team = await poort.ZoekTeamAsync(null, classificatie.TeamNaam);
         var bepaling = team is null ? null : await BepaalAsync(poort, team, classificatie, datum, opties.Vandaag);
@@ -53,6 +53,13 @@ public static class HerplanRoosterVerwerking
             ? await ZonderDatumAsync(poort, classificatie, opties, tier, vraag, antwoordWedstrijd)
             : await MetGewensteDatumAsync(poort, classificatie, opties, tier, vraag, antwoordWedstrijd);
     }
+
+    /// <summary>Het antwoord als team of een bruikbare datum ontbreekt, anders <c>null</c>. De tiers roepen dit aan vóór ze een databasepoort openen.</summary>
+    public static string? OnvoldoendeGegevens(BerichtClassificatie classificatie)
+        => string.IsNullOrEmpty(classificatie.TeamNaam) || string.IsNullOrEmpty(classificatie.Datum)
+            || !ModelDatum.TryParse(classificatie.Datum, out _)
+            ? PlannerAntwoordJson.OnvoldoendeHerplanGegevens()
+            : null;
 
     /// <summary>Alle wedstrijden met Sportlink-code van het team in het seizoen van de datum; zelf geplande oefenwedstrijden zonder code vallen af.</summary>
     private static async Task<WedstrijdBepalingResultaat?> BepaalAsync(

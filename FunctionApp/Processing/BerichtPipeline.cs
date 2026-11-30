@@ -91,88 +91,25 @@ public static partial class BerichtPipeline
     // ── Private helpers ──
 
     /// <summary>
-    /// Bouwt het "verzet zonder datum"-pad voor een <see cref="VerzoekType.HerplanVerzoek"/> van de
-    /// tegenstander zonder concrete <c>GewensteDatum</c> (#561). Een tegenstander mag geen nieuwe
-    /// datum toegezegd krijgen — die afstemming hoort bij de begeleiding van ons eigen team. In
-    /// plaats daarvan geeft het antwoord een paar concrete "vrije zaterdagen" als voorzet, en de
-    /// pipeline markeert de classificatie zodat de KNVB-kalender-PDF als bijlage meegaat en de
-    /// begeleiding van ons team in BCC komt (zie <see cref="Email.EmailReplyPolicyService"/>).
-    ///
-    /// Retourneert <c>null</c> als <c>knvbStandaardRegio</c> ontbreekt, de PDF-bijlage-instelling uit
-    /// staat, of er geen (toekomstig) seizoen in <c>dbo.ClubSeason</c> staat — de aanroepende tak valt dan
-    /// terug op het bestaande gedrag (<see cref="PlannerService.CheckRescheduleAvailabilityAsync"/>).
-    /// Nooit een regio gokken of hardcoden: ontbreekt de instelling, dan is er geen bijlage/flow.
+    /// De KNVB-regio als de KNVB-kalender als bijlage meegaat (#561/#2032): alleen met een ingestelde
+    /// <c>knvbStandaardRegio</c>, de PDF-bijlage-instelling aan en een (toekomstig) seizoen in <c>dbo.ClubSeason</c>;
+    /// anders <c>null</c>. Nooit een regio gokken of hardcoden.
     /// </summary>
-    private static async Task<string?> BouwVerzetZonderDatumResponseAsync(
-        BerichtClassificatie classificatie, ZoekWedstrijdResponse wedstrijd, int deadlineDagen,
-        ClubAppSettingsSnapshot? clubSettings, string? clubCode, ILogger log)
+    private static async Task<string?> KnvbBijlageRegioAsync(ClubAppSettingsSnapshot? clubSettings, string? clubCode, ILogger log)
     {
-        var regio = clubSettings != null
-            ? clubSettings.KnvbStandaardRegio
-            : SystemUtilities.AppSettings.GetSetting("knvbStandaardRegio");
-        if (string.IsNullOrWhiteSpace(regio))
+        var regio = clubSettings != null ? clubSettings.KnvbStandaardRegio : SystemUtilities.AppSettings.GetSetting("knvbStandaardRegio");
+        var raw = clubSettings == null ? SystemUtilities.AppSettings.GetSetting("knvbPdfBijlageIngeschakeld") : null;
+        var bijlageAan = clubSettings != null
+            ? clubSettings.KnvbPdfBijlageIngeschakeld ?? false
+            : !(string.IsNullOrWhiteSpace(raw) || raw == "0" || string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase));
+        if (string.IsNullOrWhiteSpace(regio) || !bijlageAan)
         {
-            log.LogInformation("VERZET-ZONDER-DATUM - geen knvbStandaardRegio ingesteld; val terug op het standaard herplan-pad");
-            return null;
-        }
-
-        bool bijlageAan;
-        if (clubSettings != null)
-        {
-            bijlageAan = clubSettings.KnvbPdfBijlageIngeschakeld ?? false;
-        }
-        else
-        {
-            var raw = SystemUtilities.AppSettings.GetSetting("knvbPdfBijlageIngeschakeld");
-            bijlageAan = !(string.IsNullOrWhiteSpace(raw)
-                || raw == "0"
-                || string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase));
-        }
-        if (!bijlageAan)
-        {
-            log.LogInformation("VERZET-ZONDER-DATUM - KNVB-PDF-bijlage staat uit; val terug op het standaard herplan-pad");
+            log.LogInformation("VERZET-ZONDER-DATUM - geen knvbStandaardRegio ingesteld of KNVB-PDF-bijlage staat uit; geen bijlage");
             return null;
         }
 
         var seizoen = await SystemUtilities.SeasonHelper.GetCurrentKnvbSeizoenAsync(log, clubCode);
-        if (string.IsNullOrWhiteSpace(seizoen))
-        {
-            log.LogInformation("VERZET-ZONDER-DATUM - geen (toekomstig) seizoen gevonden in dbo.ClubSeason; val terug op het standaard herplan-pad");
-            return null;
-        }
-
-        var vandaag = NederlandseBedrijfsKlok.Vandaag();
-        var van = vandaag.AddDays(deadlineDagen);
-        // 8 weken venster — een algoritmische constante (geen club-specifieke waarde), geeft
-        // voldoende keuze zonder een half seizoen aan zaterdagen op te sommen.
-        var tot = van.AddDays(56);
-
-        var reedsBezetteData = new HashSet<DateOnly>();
-        if (!string.IsNullOrWhiteSpace(classificatie.TeamNaam))
-        {
-            var toekomstigeWedstrijden = await PlannerDataAccess.GetFutureMatchesForTeamAsync(
-                classificatie.TeamNaam, van, tot, clubCode);
-            foreach (var m in toekomstigeWedstrijden)
-            {
-                if (DateOnly.TryParse(m.Datum, out var bezetteDatum))
-                    reedsBezetteData.Add(bezetteDatum);
-            }
-        }
-
-        var vrijeZaterdagen = await KnvbKalenderRepository.GetVrijeZaterdagenAsync(
-            regio, seizoen, van, tot, reedsBezetteData, maxAantal: 5, clubCode);
-
-        classificatie.VoegKnvbPdfBijlageToe = true;
-        classificatie.KnvbBijlageRegio = regio;
-
-        return JsonConvert.SerializeObject(new
-        {
-            verzetZonderDatum = true,
-            wedstrijd,
-            vrijeZaterdagen = vrijeZaterdagen.Select(d => d.ToString("yyyy-MM-dd")).ToList(),
-            regio,
-            seizoen
-        });
+        return string.IsNullOrWhiteSpace(seizoen) ? null : regio;
     }
 
     /// <summary>
