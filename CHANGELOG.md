@@ -21,6 +21,9 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ### Fixed
 - Een synchronisatie die volledig is gelukt, wordt niet meer als databasefout gemeld wanneer de database de langlopende verbinding aan het einde verbreekt. De sync-vergrendeling vervalt vanzelf met de sessie; een mislukte vrijgave wordt nu alleen als waarschuwing gelogd, op beide databasetiers (#2005).
 
+### Changed
+- Documentatie en afhankelijkheden opgeruimd na de dependency-updates van 30 november 2026: de bestandsnamen en groottes van de native QuestPDF-bibliotheken in `docs/ARCHITECTUUR-PDF-EXPORT.md` kloppen weer met pakket 2026.9.2, `docs/DEVELOPER-SETUP.md` noemt Azure Functions Core Tools 4.17.0 als minimale versie, en de overbodige directe pin op `System.Security.Cryptography.Pkcs` is verwijderd omdat `Microsoft.Data.SqlClient` 8.0.0 zelf de gefixte versie declareert (zie issue #1748) (#2016).
+
 ## [3.20.0.0] — 2026-11-16
 
 - De gedeelde leesroute voor instellingen behoudt de auditnormalisatie van de optimalisatie-aanvang op beide databasetiers (zie issue #1977 en issue #1979).
