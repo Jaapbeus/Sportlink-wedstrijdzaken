@@ -18,7 +18,7 @@ internal static class RoosterRijBouwer
     {
         var opDatum = invoer.Wedstrijden.Where(w => w.Datum == datum && w.Status == WedstrijdStatus.Gepland).ToList();
         var oefen = opDatum.FirstOrDefault(w => w.Soort == WedstrijdSoort.Oefenwedstrijd);
-        var fase = ctx.Gekozen is null ? null : ctx.Knvb?.Fase;
+        var fase = invoer.Perioden.FirstOrDefault(p => p.Van <= datum && datum <= p.TotEnMet)?.Fase;
 
         if (opDatum.Any(w => w.Soort != WedstrijdSoort.Oefenwedstrijd))
             return new RoosterDag(datum, doordeweeks, DagStatus.Bezet, "Het team speelt deze dag al.", opDatum, oefen, fase,

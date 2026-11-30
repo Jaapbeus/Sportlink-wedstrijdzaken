@@ -302,4 +302,32 @@ public class TeamRoosterBouwerTests
         r.DekkingBijgewerktOpUtc.Should().Be(Nu.AddHours(-5));
         r.KalenderStatus.Should().Be(KalenderStatus.Ontbreekt);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RijFase_VolgtDePeriodeVanDeDatum(bool metKeuze)
+    {
+        var perioden = new[]
+        {
+            new ProgrammaPeriode(1, new DateOnly(2026, 8, 29), new DateOnly(2026, 12, 31), null),
+            new ProgrammaPeriode(2, new DateOnly(2027, 1, 1), new DateOnly(2027, 6, 30), null),
+        };
+        var r = TeamRoosterBouwer.Bouw(Invoer(Programma(), gekozen: metKeuze ? 11 : null,
+            regelset: metKeuze ? new FakeRegelset() : null, kalender: Gecontroleerd(), perioden: perioden));
+
+        Dag(r, Za1).Fase.Should().Be(1);
+        Dag(r, Za2).Fase.Should().Be(1); // bezet
+        Dag(r, new DateOnly(2026, 12, 26)).Fase.Should().Be(1);
+        Dag(r, new DateOnly(2027, 1, 2)).Fase.Should().Be(2);
+        Dag(r, new DateOnly(2027, 6, 26)).Fase.Should().Be(2);
+    }
+
+    [Fact]
+    public void RijFase_ZonderPeriodenIsNull()
+    {
+        var r = TeamRoosterBouwer.Bouw(Invoer(Programma(), gekozen: 11, regelset: new FakeRegelset()));
+
+        r.Dagen.Should().OnlyContain(d => d.Fase == null);
+    }
 }
