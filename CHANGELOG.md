@@ -18,6 +18,9 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Changed
+- `HANDOFF.md` bevat alleen nog de open punten na release v3.20.1.0; oudere overdrachten staan in de git-geschiedenis en in de gesloten issues (#2035).
+
 ## [3.20.1.0] — 2026-11-30
 
 ### Fixed
