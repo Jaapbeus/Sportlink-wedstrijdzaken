@@ -1,3 +1,29 @@
+# HANDOFF — triage #2002, #2003, #2005 (stand 2026-11-30)
+
+Orchestratorsessie claude-code-1b0c41af. Modelroutering: fact-check per issue met Haiku (drie parallelle read-only agents), implementatie met Sonnet, verificatie en publicatie door de orchestrator.
+
+| Issue | Uitkomst | Stand |
+|---|---|---|
+| #2002 | Geen defect: het patroonbestand is bewust gitignored en beide hooks blokkeren zonder geldig bestand | Gesloten als "not planned", onderbouwing op het issue |
+| #2003 | Geen defect in de repository: lokale git-configuratie reist nooit mee met een kloon; setup, verificatie en signalering bestaan al | Gesloten als "not planned", onderbouwing op het issue |
+| #2005 | Echt defect: een mislukte vrijgave van de sync-vergrendeling verving de uitkomst van een afgeronde run, op beide tiers | Fix op branch `feature/#2005-staging-lease-dispose` (versie 3.20.0.1), implementer Claude Code, reviewer Codex |
+
+**Open voor #2005:** review door Codex op de head-SHA van de PR, daarna de zelfmerge-regel; de wijziging gaat mee met de eerstvolgende release.
+
+**Uitgevoerd voor #2005:** build van beide tiers; de Postgres-integratietests van de lease in een eigen wegwerpdatabase (bestaande tests plus de nieuwe, de nieuwe vijf keer achter elkaar); de nieuwe SQL Server-test in een eigen wegwerpcontainer (rood vóór de fix, groen erna, op beide tiers); de debugcyclus offline tegen een wegwerpdatabase met GO van `Test-DebugGo.ps1` (services, versie 3.20.0.1, health, zeven schermen in een echte browser), tweemaal.
+
+**Niet uitgevoerd voor #2005 (telt niet als geslaagd):** de bestaande SQL Server-integratietests van de lease (ze vragen het volledige SQL Server-schema); `Test-App.ps1` (het script spreekt de gedeelde lokale databasecontainer aan, en die loopt achter op de migraties van `develop`; die database is bewust niet gewijzigd); de lokale CSP-controle op de Release-publicatie (BlazorAdmin is op het versienummer na ongewijzigd). De gewijzigde code zelf is lokaal alleen via de integratietests te raken: buiten productie slaat de synchronisatie zichzelf over.
+
+**Lokale omgeving:** de gedeelde lokale Postgres-database mist de migraties vanaf 044; de debugomgeving meldt daardoor "degraded" tot ze zijn toegepast.
+
+**Openstaande eigenaarsbesluiten:**
+1. De geplande CISO/DPO-scan draait in een verse kloon en meldt daardoor steeds dezelfde twee punten (#211, #239, #371, #514, #2002, #2003). De scanopdracht aanpassen is een wijziging van een automatisering en vraagt een eigenaarsopdracht.
+2. Tijdelijke databasefouten tijdens een run: nu vangt de volgende geplande run dat op, en elke gedeeltelijk mislukte run levert een automatisch issue op. Wel of geen herhaalpoging binnen de run is een ontwerpkeuze.
+
+**Bewust niet opgepakt:** `scripts/dev/Start-Debug.ps1` controleert alleen het patroonbestand en niet `core.hooksPath`; `Test-App.ps1` dekt dat in dezelfde cyclus af.
+
+---
+
 # HANDOFF — #1774 Planning: stille terugval op de databasekopie (stand 2026-10-22)
 
 Branch `feature/#1774-planning-sportlink-status` (worktree `.claude/worktrees/1774-fable`, versie 3.15.0.1), implementer Claude Code, reviewer Codex.
