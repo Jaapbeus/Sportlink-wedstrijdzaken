@@ -18,6 +18,9 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Fixed
+- Een synchronisatie die volledig is gelukt, wordt niet meer als databasefout gemeld wanneer de database de langlopende verbinding aan het einde verbreekt. De sync-vergrendeling vervalt vanzelf met de sessie; een mislukte vrijgave wordt nu alleen als waarschuwing gelogd, op beide databasetiers (#2005).
+
 ## [3.20.0.0] — 2026-11-16
 
 - De gedeelde leesroute voor instellingen behoudt de auditnormalisatie van de optimalisatie-aanvang op beide databasetiers (zie issue #1977 en issue #1979).
