@@ -35,14 +35,6 @@
     <!-- Database-clients -->
     <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <PackageVersion Include="Npgsql" Version="10.0.4" />
-    <!--
-      #1748: directe pin van een transitieve dependency van Microsoft.Data.SqlClient (net9.0/net10.0-
-      groep) op de gefixte versie; de Dependency Vulnerability Scan (Trivy) meldde de door SqlClient
-      meegeleverde lagere versie. Verwijderen zodra een SqlClient-release zelf een gefixte versie
-      declareert (controleer met `dotnet nuget why <csproj> System.Security.Cryptography.Pkcs`).
-      Staat als PackageReference in elk project dat Microsoft.Data.SqlClient refereert.
-    -->
-    <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
 
     <!-- AI-adapter/provider — #1986: AI.OpenAI 11.0.0 vereist OpenAI >= 2.14.0 op net10.0; 2.15.0 voldoet. -->
     <PackageVersion Include="Microsoft.Extensions.AI.Abstractions" Version="11.0.0" />
