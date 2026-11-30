@@ -15,7 +15,7 @@ public class SportlinkVeldbezettingSamenvoegingTests
     private static SportlinkVeldplannerBlok Blok(string label, string start, string veld = "veld 1 A", int duur = 30, string? id = null, long? externId = null)
         => new(label, veld, start, 0.5m, duur, id, externId);
 
-    private static EigenSleutel Sleutel(Regel r) => new(r.PublicMatchId, r.Nummer);
+    private static EigenSleutel Sleutel(Regel r) => new(r.PublicMatchId, r.Nummer, r.Veld, r.Tijd);
 
     private static IReadOnlyList<Regel> Voeg(IReadOnlyList<Regel> eigen, IReadOnlyList<SportlinkVeldplannerBlok>? blokken)
         => SportlinkVeldbezettingSamenvoeging.Voeg(eigen, blokken,
@@ -40,6 +40,38 @@ public class SportlinkVeldbezettingSamenvoegingTests
 
         resultaat.Should().ContainSingle().Which.Should().Be(
             new Regel("Thuis 35+1 - Uit 35+1", "19:30", "veld 2 B", 40, "Sportlink", PublicMatchId: "M1"));
+    }
+
+    /// <summary>
+    /// De bug van #2012: een toernooi dat per veld als aparte clubwedstrijd is ingevoerd, met op twee velden hetzelfde
+    /// wedstrijdnummer. Beide regels stonden er dubbel (niet in Sportlink + alleen in Sportlink), hoe vaak er ook werd
+    /// gesynchroniseerd, terwijl veld en tijd aan beide kanten gelijk waren.
+    /// </summary>
+    [Fact]
+    public void TweeClubwedstrijdenMetHetzelfdeWedstrijdnummer_GevenGeenDubbeleRegels()
+    {
+        var resultaat = SportlinkVeldbezettingSamenvoeging.Voeg(
+            new[]
+            {
+                new Regel("toernooi - toernooi", "12:00", "veld 1", 90, Nummer: 19122026),
+                new Regel("Toernooi - Toernooi", "12:00", "veld 2", 90, Nummer: 19121),
+                new Regel("toernooi - toernooi", "12:00", "veld 3", 90, Nummer: 19122026),
+            },
+            new[]
+            {
+                new SportlinkVeldplannerBlok("toernooi - toernooi", "veld 1", "12:00", 1m, 195, "M1", 19122026),
+                new SportlinkVeldplannerBlok("Toernooi - Toernooi", "veld 2", "12:00", 1m, 330, "M2", 19121),
+                new SportlinkVeldplannerBlok("toernooi - toernooi", "veld 3", "12:00", 1m, 330, "M3", 19122026),
+            },
+            Sleutel,
+            (r, b) => r with { Tijd = b.StartTijd, Veld = b.Veld, Duur = b.DuurMinuten, Bron = "Sportlink" },
+            b => new Regel(b.Label, b.StartTijd, b.Veld, b.DuurMinuten, "Sportlink"),
+            r => r with { NietInSportlink = true },
+            r => r.Tijd);
+
+        (resultaat.Gekoppeld, resultaat.NietInSportlink, resultaat.AlleenInSportlink).Should().Be((3, 0, 0));
+        resultaat.Regels.Select(r => (r.Veld, r.Duur)).Should().BeEquivalentTo(
+            new[] { ("veld 1", 195), ("veld 2", 330), ("veld 3", 330) }, "elke regel neemt de duur over van het blok op zijn eigen veld");
     }
 
     /// <summary>De bug van #1915: de dataservice noemt een club anders dan de veldplanner; dat gaf twee regels voor één wedstrijd.</summary>
