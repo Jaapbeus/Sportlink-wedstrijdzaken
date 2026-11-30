@@ -12,16 +12,19 @@
 #
 # GEBRUIK
 #   scripts/ci/check-host-opstart.sh <build-uitvoermap> <poort>
-#       POSTGRES_CONNECTION_STRING  gemigreerde wegwerp-Postgres op loopback (verplicht, zie lib/host-opstart-verbindingen.sh)
-#       AzureWebJobsStorage         Azurite op loopback (verplicht; expliciete blob/queue/table-eindpunten, of
-#                                   `UseDevelopmentStorage=true` alleen onder GitHub Actions of met
-#                                   HOST_OPSTART_STANDAARD_AZURITE_IS_EIGEN=true)
-#       HOST_OPSTART_TIMEOUT        harde deadline in seconden voor /api/health (standaard 150, geen herstart)
-#       HOST_OPSTART_NAWACHT        seconden tussen de eerste 200 en het eindoordeel (standaard 8)
-#       HOST_OPSTART_MIN_FUNCTIES   ondergrens voor het aantal aangekondigde functies (standaard 80)
-#       HOST_OPSTART_LOG            pad van het hostlog (standaard: tijdelijk bestand, bij falen bewaard)
-#       HOST_OPSTART_VERWACHTE_VERSIE  alleen voor de zelftest/negatieve proef; standaard <Version> uit de csproj
-#   scripts/ci/check-host-opstart.sh --valideer-verbindingen   alleen de weigeringen op de twee reeksen
+#     Bestemmingen: het script BOUWT de verbindingsreeksen zelf, met 127.0.0.1 (lib/host-opstart-verbindingen.sh).
+#       HOST_OPSTART_PG_POORT, _PG_DATABASE, _PG_GEBRUIKER, _PG_WACHTWOORD   gemigreerde wegwerp-Postgres
+#       HOST_OPSTART_AZURITE_BLOB_POORT, _QUEUE_POORT, _TABLE_POORT, _SLEUTEL  eigen Azurite (of geen poorten:
+#           de standaardpoorten met UseDevelopmentStorage=true, alleen onder GitHub Actions of met
+#           HOST_OPSTART_STANDAARD_AZURITE_IS_EIGEN=true; Postgres 5432 idem met _STANDAARD_POSTGRES_IS_EIGEN)
+#       POSTGRES_CONNECTION_STRING en AzureWebJobsStorage van de aanroeper worden geweigerd.
+#     HOST_OPSTART_TIMEOUT        harde deadline in seconden voor de wachtfase op /api/health (standaard 150)
+#     HOST_OPSTART_NAWACHT        seconden tussen de eerste 200 en het eindoordeel (standaard 8)
+#     HOST_OPSTART_MIN_FUNCTIES   ondergrens voor het aantal aangekondigde functies (standaard 80)
+#     HOST_OPSTART_LOG            pad van het hostlog (standaard: in de werkmap; bij falen naar TMPDIR gekopieerd)
+#     HOST_OPSTART_VERWACHTE_VERSIE  alleen voor de zelftest/negatieve proef; standaard <Version> uit de csproj
+#   scripts/ci/check-host-opstart.sh --valideer-verbindingen   alleen de controle van de onderdelen
+#   scripts/ci/check-host-opstart.sh --toon-canoniek           de canonieke vorm, met plaatshouders
 #   scripts/ci/check-host-opstart.sh --evalueer-log <logbestand> [min-functies]
 #   scripts/ci/check-host-opstart.sh --evalueer-health <http-code> <json-bestand> <verwachte-versie>
 #       Pure beoordelingen zonder host; getest in check-host-opstart.test.sh.
@@ -33,17 +36,22 @@
 #      queueTrigger- en een HTTP-functie, en meldt de twee uitgeschakelde timers als disabled;
 #   4. het hostlog bevat geen laadfout, indexeringsfout, functie in foutstatus of listener die niet
 #      startte (VERBODEN_PATRONEN), en geen uitvoering van een uitgeschakelde timer.
+#   Grenzen van deze rooktest: een functie die stil uit het overzicht verdwijnt (boven de ondergrens) of
+#   een listener die pas na de nawacht faalt, valt erbuiten. Duur: voorbereiding (kopie) + wachtfase
+#   (<= HOST_OPSTART_TIMEOUT) + nawacht + tweede health-verzoek (<= 5 s) + opruimen (<= 10 s).
 #
 # OFFLINE (verplicht, #857/#1700)
 #   EgressGuard.ExternalIntegrationsAllowed() leest LokaleOntwikkelomgeving.ExterneIntegratiesToegestaan():
 #   waar als AllowExternalIntegrations=true, of als WEBSITE_SITE_NAME gezet is (Azure) zonder
 #   LOCAL_AUTH_BYPASS=true. De host start met `env -i` en een expliciete minimale omgeving
 #   (AllowExternalIntegrations=false, LOCAL_AUTH_BYPASS=false, nooit WEBSITE_SITE_NAME, geen Sportlink-,
-#   Graph- of AI-instellingen, een eigen lege HOME) vanuit een KOPIE van de uitvoermap zonder
-#   local.settings.json: Core Tools leest die uit zijn werkmap en de csproj kopieert hem naar de uitvoer,
-#   dus anders kwamen lokale (live) instellingen alsnog binnen. Het origineel wordt niet aangeraakt.
-#   In de kopie vindt Core Tools ook geen csproj in de bovenliggende mappen, dus geen user secrets.
-#   Er wordt nooit een omgevingsvariabele of connectionstring geprint.
+#   Graph- of AI-instellingen, een eigen lege HOME) vanuit een KOPIE van de uitvoermap waarin lokale
+#   configuratie (LOKALE_CONFIGURATIE) tijdens het kopiëren wordt overgeslagen: Core Tools leest
+#   local.settings.json uit zijn werkmap en de .NET-worker (FunctionsApplication.CreateBuilder,
+#   HostApplicationBuilder-standaard) laadt appsettings.json en appsettings.<omgeving>.json uit zijn
+#   werkmap. In de kopie vindt Core Tools ook geen csproj in de bovenliggende mappen, dus geen user secrets.
+#   Health-verzoeken en de poortproef gaan direct naar 127.0.0.1: zonder curl-configuratie (-q), zonder
+#   proxy. Er wordt nooit een omgevingsvariabele of connectionstring geprint.
 #
 # Exit: 0 geslaagd, 1 controle gefaald, 2 aanroep of voorwaarde onjuist (geweigerd, host niet gestart).
 # Draagbaarheid (#1155): bash 3.2 en bash 5; geen declare -A, mapfile, ${x,,} of grep -P.
@@ -140,7 +148,7 @@ evalueer_health() {
   return "$fout"
 }
 
-# De offline-weigeringen en de bestemmingscontrole; exit-code 2 bij weigering, niets gestart.
+# De offline-weigeringen en de bestemmingen; exit-code 2 bij weigering, niets gestart.
 valideer_invoer() {
   if [ "$(kleinletters "${AllowExternalIntegrations:-}")" = "true" ]; then
     echo "::error::AllowExternalIntegrations staat aan in de omgeving. Deze controle moet offline draaien (#857): geweigerd." >&2
@@ -150,20 +158,18 @@ valideer_invoer() {
     echo "::error::WEBSITE_SITE_NAME is gezet (Azure-hosting). Deze controle moet offline draaien (#1700): geweigerd." >&2
     return 2
   fi
-  [ -n "${POSTGRES_CONNECTION_STRING:-}" ] || { echo "::error::POSTGRES_CONNECTION_STRING ontbreekt." >&2; return 2; }
-  [ -n "${AzureWebJobsStorage:-}" ] || { echo "::error::AzureWebJobsStorage ontbreekt." >&2; return 2; }
-  valideer_postgres_reeks "$POSTGRES_CONNECTION_STRING" || { echo "::error::Database-bestemming geweigerd (alleen een wegwerpdatabase op loopback)." >&2; return 2; }
-  valideer_storage_reeks "$AzureWebJobsStorage" || { echo "::error::Storage-bestemming geweigerd (alleen Azurite op loopback)." >&2; return 2; }
-  # De korte vorm kiest de STANDAARDpoorten 10000-10002. Op een ontwikkelmachine is dat de gedeelde
-  # emulator: de queue-listener zou dan berichten uit de gedeelde ontwikkelwachtrij afhandelen.
-  # In Actions horen die poorten bij de eigen Azurite-container van de job.
-  if [ "$STORAGE_VORM" = "kort" ] && [ "${GITHUB_ACTIONS:-}" != "true" ] \
-     && [ "$(kleinletters "${HOST_OPSTART_STANDAARD_AZURITE_IS_EIGEN:-}")" != "true" ]; then
-    echo "::error::AzureWebJobsStorage=UseDevelopmentStorage=true gebruikt de standaardpoorten van een (mogelijk gedeelde) Azurite. Geef expliciete BlobEndpoint/QueueEndpoint/TableEndpoint op je eigen poorten, of zet HOST_OPSTART_STANDAARD_AZURITE_IS_EIGEN=true als die Azurite van jou alleen is: geweigerd." >&2
-    return 2
-  fi
-  return 0
+  lees_bestemmingen || return 2
 }
+
+# Een health- of poortverzoek dat alleen 127.0.0.1 kan bereiken: -q (eerste argument) negeert .curlrc,
+# --noproxy '*' en het weglaten van de proxyvariabelen sluiten elke proxy uit, geen redirects.
+curl_lokaal() {
+  env -u http_proxy -u HTTP_PROXY -u https_proxy -u HTTPS_PROXY -u all_proxy -u ALL_PROXY \
+    curl -q --noproxy '*' --max-redirs 0 --proto =http -s "$@"
+}
+
+# Lokale configuratie die nooit in de kopie mag belanden (tar --exclude, op elke diepte).
+LOKALE_CONFIGURATIE="local.settings.json appsettings*.json secrets.json .env* *.user"
 
 # Het logfragment bij falen, zonder geheimen.
 toon_staart() {
@@ -184,6 +190,10 @@ case "${1:-}" in
   --valideer-verbindingen)
     valideer_invoer && { echo "Bestemmingen geaccepteerd (storage: $STORAGE_VORM)."; exit 0; } || exit 2
     ;;
+  --toon-canoniek)
+    toon_canoniek
+    exit 0
+    ;;
 esac
 
 if [ $# -ne 2 ]; then
@@ -201,6 +211,14 @@ valideer_invoer || exit 2
 command -v func >/dev/null 2>&1 || { echo "::error::Azure Functions Core Tools (func) ontbreekt op PATH." >&2; exit 2; }
 command -v curl >/dev/null 2>&1 || { echo "::error::curl ontbreekt." >&2; exit 2; }
 
+# Een getrackt appsettings-bestand zou een bewust productieonderdeel zijn dat de kopie weglaat:
+# dan moet deze controle eerst worden aangepast in plaats van stil zonder te draaien.
+if git -C "$repo_root" rev-parse --git-dir >/dev/null 2>&1 \
+   && [ -n "$(git -C "$repo_root" ls-files -- 'FunctionApp.Postgres/appsettings*.json')" ]; then
+  echo "::error::FunctionApp.Postgres bevat een getrackt appsettings*.json; de kopie sluit dat uit. Pas LOKALE_CONFIGURATIE aan: geweigerd." >&2
+  exit 2
+fi
+
 verwacht_versie="${HOST_OPSTART_VERWACHTE_VERSIE:-$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' "$repo_root/FunctionApp.Postgres/FunctionApp.Postgres.csproj" | head -1)}"
 [ -n "$verwacht_versie" ] || { echo "::error::Geen <Version> gevonden in FunctionApp.Postgres.csproj." >&2; exit 2; }
 timeout_sec="${HOST_OPSTART_TIMEOUT:-150}"
@@ -211,7 +229,7 @@ for getal in "$timeout_sec" "$nawacht" "$min_functies"; do
 done
 
 # Een host van een andere sessie op dezelfde poort zou onze controle vervalsen.
-if curl -s -o /dev/null -m 2 "http://127.0.0.1:$poort/" 2>/dev/null; then
+if curl_lokaal -o /dev/null -m 2 "http://127.0.0.1:$poort/" 2>/dev/null; then
   echo "::error::Poort $poort is al in gebruik door een ander proces: kies een vrije poort." >&2
   exit 2
 fi
@@ -245,12 +263,18 @@ stop_host() {
 }
 trap stop_host EXIT
 
-# Schone kopie van de uitvoermap, zonder lokale instellingen (zie OFFLINE hierboven).
+# Schone kopie van de uitvoermap; lokale configuratie wordt tijdens het kopiëren overgeslagen, zodat
+# ze op geen enkel moment in de app-map staat. Daarna een harde controle (GNU- en BSD-tar).
 app="$werkmap/app"
 mkdir -p "$app" "$werkmap/home"
-cp -R "$uitvoer/." "$app/"
-rm -f "$app/local.settings.json"
-[ ! -e "$app/local.settings.json" ] || { echo "::error::local.settings.json kon niet uit de kopie worden verwijderd: geweigerd." >&2; exit 2; }
+uitsluiten=()
+set -f
+for patroon in $LOKALE_CONFIGURATIE; do uitsluiten+=("--exclude=$patroon"); done
+set +f
+(cd "$uitvoer" && tar -cf - "${uitsluiten[@]}" .) | (cd "$app" && tar -xf -)
+gevonden="$(cd "$app" && find . \( -name local.settings.json -o -name 'appsettings*.json' -o -name secrets.json \
+  -o -name '.env*' -o -name '*.user' \) -print | head -5)"
+[ -z "$gevonden" ] || { echo "::error::Lokale configuratie in de kopie aangetroffen ($gevonden): geweigerd." >&2; exit 2; }
 
 # De minimale, expliciete omgeving van de host. Geen Sportlink-, Graph- of AI-instellingen.
 # AZURE_FUNCTIONS_ENVIRONMENT/DOTNET_ENVIRONMENT vast op Development: gelijk aan de standaard van
@@ -258,8 +282,8 @@ rm -f "$app/local.settings.json"
 omgeving=("PATH=$PATH" "HOME=$werkmap/home" "LANG=${LANG:-C}"
   "FUNCTIONS_WORKER_RUNTIME=dotnet-isolated"
   "AZURE_FUNCTIONS_ENVIRONMENT=Development" "DOTNET_ENVIRONMENT=Development"
-  "POSTGRES_CONNECTION_STRING=$POSTGRES_CONNECTION_STRING"
-  "AzureWebJobsStorage=$AzureWebJobsStorage"
+  "POSTGRES_CONNECTION_STRING=$PG_REEKS"
+  "AzureWebJobsStorage=$STORAGE_REEKS"
   "AllowExternalIntegrations=false" "LOCAL_AUTH_BYPASS=false"
   "FETCH_SCHEDULE=$TIMER_SCHEMA_CONTROLE" "EMAIL_POLL_SCHEDULE=$TIMER_SCHEMA_CONTROLE"
   "DOTNET_NOLOGO=1" "DOTNET_CLI_TELEMETRY_OPTOUT=1" "FUNCTIONS_CORE_TOOLS_TELEMETRY_OPTOUT=1")
@@ -269,7 +293,7 @@ done
 [ -n "${TMPDIR:-}" ] && omgeving+=("TMPDIR=$TMPDIR")
 [ -n "${DOTNET_ROOT:-}" ] && omgeving+=("DOTNET_ROOT=$DOTNET_ROOT")
 
-echo "Host starten op poort $poort vanuit een schone kopie van $uitvoer (verwachte versie $verwacht_versie, deadline ${timeout_sec}s)."
+echo "Host starten op poort $poort vanuit een schone kopie van $uitvoer (storage: $STORAGE_VORM, verwachte versie $verwacht_versie, deadline ${timeout_sec}s)."
 : > "$log"
 set -m
 (cd "$app" && exec env -i "${omgeving[@]}" func start --port "$poort" --no-build) >"$log" 2>&1 &
@@ -278,13 +302,14 @@ set +m
 
 # Eén health-verzoek, begrensd tot $1 seconden; zet $code.
 vraag_health() {
-  code="$(curl -s -m "$1" -o "$health_json" -w '%{http_code}' "http://127.0.0.1:$poort/api/health" 2>/dev/null || true)"
+  code="$(curl_lokaal -m "$1" -o "$health_json" -w '%{http_code}' "http://127.0.0.1:$poort/api/health" 2>/dev/null || true)"
   [ -n "$code" ] || code="000"
 }
 
-# Wachten op /api/health met een echte deadline: ook een traag antwoord telt mee.
+# Wachtfase op /api/health met een echte deadline: ook een traag antwoord telt mee.
 code="000"
-deadline=$(( $(date +%s) + timeout_sec ))
+begin_wacht=$(date +%s)
+deadline=$(( begin_wacht + timeout_sec ))
 while :; do
   rest=$(( deadline - $(date +%s) ))
   [ "$rest" -gt 0 ] || break
@@ -298,6 +323,7 @@ while :; do
   [ "$rest" -gt 0 ] || break
   sleep "$([ "$rest" -lt 2 ] && echo "$rest" || echo 2)"
 done
+echo "Wachtfase op /api/health: $(( $(date +%s) - begin_wacht ))s (deadline ${timeout_sec}s)."
 
 fout=0
 if [ "$code" != "200" ]; then

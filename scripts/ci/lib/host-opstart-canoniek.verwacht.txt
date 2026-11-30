@@ -1,0 +1,9 @@
+# Canonieke bestemmingen van check-host-opstart.sh (#2015), met vaste voorbeeldpoorten en plaatshouders
+# voor geheimen. Bron van waarheid voor twee tests die dus niet stil uit elkaar kunnen lopen:
+#   - scripts/ci/check-host-opstart.test.sh eist dat `check-host-opstart.sh --toon-canoniek` exact deze regels geeft;
+#   - FunctionApp.Postgres.Tests/HostOpstartCanoniekeBestemmingenTests.cs bouwt hieruit de echte clients en eist
+#     127.0.0.1 met de verwachte poort per dienst.
+# Formaat: <soort><TAB><reeks>. Niet met de hand wijzigen zonder het script mee te wijzigen.
+postgres	Host=127.0.0.1;Port=55532;Database=sportlink_hostcheck;Username=ci_postgres;Password=wegwerpwachtwoord-niet-geheim
+storage-expliciet	AccountName=devstoreaccount1;AccountKey=dGVzdA==;BlobEndpoint=http://127.0.0.1:21000/devstoreaccount1;QueueEndpoint=http://127.0.0.1:21001/devstoreaccount1;TableEndpoint=http://127.0.0.1:21002/devstoreaccount1
+storage-kort	UseDevelopmentStorage=true

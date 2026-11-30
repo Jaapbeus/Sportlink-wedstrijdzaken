@@ -135,8 +135,8 @@ jobs:
       # een vrije loopbackpoort) in plaats van een echte host. Bewijst dat check-host-opstart.sh rood
       # wordt op een laadfout, een functie in foutstatus, een listener die niet start, een uitgevoerde
       # uitgeschakelde timer, een host die na zijn eerste antwoord stopt of te traag antwoordt; dat het
-      # dubbelzinnige of niet-lokale verbindingsreeksen weigert zonder de host te starten; en dat de host
-      # local.settings.json nooit ziet. De echte hoststart zit in de job fresh-db-postgres.
+      # onveilige onderdelen weigert zonder de host te starten; dat de host geen lokale configuratie ziet;
+      # en dat .curlrc/proxy de health-client niet omleiden. De echte hoststart zit in fresh-db-postgres.
       - name: Host-opstartcontrole — zelf getest
         run: bash scripts/ci/check-host-opstart.test.sh
       # #1266: de drie Postgres-coverage-guards hieronder kijken maar EEN kant op — staat elk SQL
@@ -1501,10 +1501,10 @@ jobs:
       # BlazorAdmin` (needs: fresh-db-postgres). Triggers: de workflow heeft geen paths-filter en
       # triggert op elke pull_request, dus ook een PR die alleen Directory.Packages.props wijzigt (#1202).
       #
-      # Offline en zonder secrets: check-host-opstart.sh ontleedt beide verbindingsreeksen en weigert
-      # alles wat niet eenduidig op loopback uitkomt, start de host met `env -i` en een minimale
+      # Offline en zonder secrets: check-host-opstart.sh bouwt beide verbindingsreeksen zelf met
+      # 127.0.0.1 uit gevalideerde poorten en namen, start de host met `env -i` en een minimale
       # omgeving (AllowExternalIntegrations=false, geen Sportlink-/Graph-/AI-instellingen, geen
-      # WEBSITE_SITE_NAME) vanuit een kopie van de uitvoermap zonder local.settings.json, schakelt de
+      # WEBSITE_SITE_NAME) vanuit een kopie van de uitvoermap zonder lokale configuratie, schakelt de
       # sync- en e-mailtimer uit (AzureWebJobs_<naam>_Disabled) en controleert dat ze niet draaien.
       # Alles draait op de gratis GitHub-runner; er komt geen Azure-resource bij. Het script wordt in
       # repo-guards zelf getest (check-host-opstart.test.sh).
@@ -1569,11 +1569,18 @@ jobs:
           dotnet run --project Database.Postgres.Cli/Database.Postgres.Cli.csproj --configuration Release -- Database.Postgres/migrations
           dotnet run --project Database.Postgres.Cli/Database.Postgres.Cli.csproj --configuration Release -- --ensure-his-tables
 
+      # Het script bouwt de verbindingsreeksen zelf uit losse, gevalideerde onderdelen (altijd 127.0.0.1).
+      # Geen Azurite-poorten = de standaardpoorten van de eigen container hierboven, dus de korte vorm
+      # UseDevelopmentStorage=true (alleen onder Actions toegestaan). De job zet POSTGRES_CONNECTION_STRING
+      # voor de testsuites; het script weigert een geërfde reeks, vandaar env -u.
       - name: Functions-host starten en /api/health toetsen (#2015)
         env:
-          POSTGRES_CONNECTION_STRING: "Host=localhost;Port=5432;Username=ci_postgres;Password=ci-wegwerpwachtwoord-niet-geheim;Database=sportlink_ci_hostcheck"
-          AzureWebJobsStorage: "UseDevelopmentStorage=true"
+          HOST_OPSTART_PG_POORT: "5432"
+          HOST_OPSTART_PG_DATABASE: sportlink_ci_hostcheck
+          HOST_OPSTART_PG_GEBRUIKER: ci_postgres
+          HOST_OPSTART_PG_WACHTWOORD: ci-wegwerpwachtwoord-niet-geheim
         run: |
           set -euo pipefail
           dotnet build FunctionApp.Postgres/FunctionApp.Postgres.csproj --configuration Release
-          bash scripts/ci/check-host-opstart.sh FunctionApp.Postgres/bin/Release/net10.0 7071
+          env -u POSTGRES_CONNECTION_STRING -u AzureWebJobsStorage \
+            bash scripts/ci/check-host-opstart.sh FunctionApp.Postgres/bin/Release/net10.0 7071

@@ -1,171 +1,126 @@
 # shellcheck shell=bash
 # host-opstart-verbindingen.sh (#2015) — gesourced door scripts/ci/check-host-opstart.sh.
 #
-# Controleert de EFFECTIEVE bestemmingen van POSTGRES_CONNECTION_STRING en AzureWebJobsStorage
-# voordat de Functions-host start. Geen tekstfragmenten zoeken ("staat er ergens localhost in?"),
-# maar elke reeks ontleden zoals de client hem leest en alles weigeren wat dubbelzinnig is.
+# De hostcontrole VALIDEERT geen verbindingsreeksen van de aanroeper meer: een parser in shell en de
+# Storage-SDK's verschillen in sleutelherkenning en in het afleiden van standaardeindpunten (Codex,
+# reviewronde 2). In plaats daarvan bouwt dit bestand één canonieke reeks per dienst uit losse,
+# per tekenklasse gevalideerde onderdelen, met een letterlijk loopbackadres. Geen invoer kan een
+# scheidingsteken (';', '=', quote, witruimte) of een tweede sleutel binnensmokkelen.
 #
-# Ontleedregels (beide reeksen), afgeleid van DbConnectionStringBuilder/Npgsql en de Azure
-# Storage-parser: segmenten gescheiden door ';', sleutel tot de eerste '=', sleutels
-# hoofdletterongevoelig en zonder omringende witruimte. Om de interpretatie eenduidig te houden
-# weigeren we: aanhalingstekens (een waarde tussen quotes mag ';' bevatten), regeleinden, een
-# segment zonder '=', een sleutel met andere tekens dan letters/cijfers/spatie, en dubbele sleutels
-# (Npgsql laat bij een dubbele sleutel stil de LAATSTE winnen: `Host=localhost;Server=elders`).
+#   Postgres  Host=127.0.0.1;Port=<poort>;Database=<naam>;Username=<naam>;Password=<wachtwoord>
+#   Storage   expliciet: AccountName=devstoreaccount1;AccountKey=<sleutel>;Blob/Queue/TableEndpoint=
+#             http://127.0.0.1:<poort>/devstoreaccount1 (geen DefaultEndpointsProtocol, dus geen
+#             afgeleide eindpunten); kort: UseDevelopmentStorage=true, alleen voor de standaardpoorten.
 #
-# Postgres: precies één van Host/Server (de enige twee sleutelnamen van Npgsql 10 voor de host),
-#   waarde exact localhost, 127.0.0.1, ::1 of [::1]; geen lijst (`a,b`), geen host:poort, geen
-#   socketpad; Port, indien aanwezig, een getal. De URI-vorm (postgres://…, die de app via
-#   PostgresConnectionStringNormalizer ook accepteert) wordt geweigerd: één vorm, één ontleding.
-# Storage: alleen (a) exact `UseDevelopmentStorage=true` zonder andere sleutel (dus ook zonder
-#   DevelopmentStorageProxyUri), of (b) BlobEndpoint, QueueEndpoint en TableEndpoint alle drie
-#   expliciet, elk een http(s)-URL met loopback-host. Toegestaan daarnaast: AccountName,
-#   AccountKey, FileEndpoint (ook loopback). Geweigerd: EndpointSuffix, SharedAccessSignature en
-#   elke andere sleutel (secundaire eindpunten e.d.). DefaultEndpointsProtocol laat de SDK ontbrekende
-#   eindpunten afleiden van AccountName + core.windows.net; die sleutel mag daarom alleen als ook
-#   FileEndpoint expliciet op loopback staat, zodat er geen afgeleid eindpunt overblijft.
+# De vorm staat vast in host-opstart-canoniek.verwacht.txt (naast dit bestand): de zelftest eist dat
+# `check-host-opstart.sh --toon-canoniek` exact dat bestand oplevert, en
+# FunctionApp.Postgres.Tests/HostOpstartCanoniekeBestemmingenTests.cs bouwt uit datzelfde bestand de
+# echte clients (Npgsql via PostgresDatabaseConfig, QueueClient/TableClient via OpslagVerbinding) en
+# eist 127.0.0.1 met de verwachte poort per dienst. Wie de vorm wijzigt, moet dus beide laten slagen.
 #
-# Meldingen noemen hooguit een sleutelnaam, nooit een waarde. Draagbaarheid (#1155): bash 3.2 en 5.
+# Meldingen noemen nooit een waarde. Draagbaarheid (#1155): bash 3.2 en bash 5.
 
-hv_klein() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
-hv_trim() {
-  local s="$1"
-  s="${s#"${s%%[![:space:]]*}"}"
-  s="${s%"${s##*[![:space:]]}"}"
-  printf '%s' "$s"
-}
-
-# Ontleedt een reeks naar regels "sleutel<TAB>waarde" (sleutel in kleine letters, zonder spaties).
-# Exit 2 + melding op stderr bij alles wat dubbelzinnig is.
-hv_ontleed() {
-  local naam="$1" reeks="$2" segment sleutel waarde gezien="|" tab
-  tab="$(printf '\t')"
-  case "$reeks" in
-    *'"'*|*"'"*) echo "$naam bevat aanhalingstekens: geweigerd (dubbelzinnige ontleding)." >&2; return 2 ;;
-    *$'\n'*|*$'\r'*|*"$tab"*) echo "$naam bevat een regeleinde of tab: geweigerd." >&2; return 2 ;;
-  esac
-  while IFS= read -r segment; do
-    segment="$(hv_trim "$segment")"
-    [ -z "$segment" ] && continue
-    case "$segment" in
-      *=*) ;;
-      *) echo "$naam bevat een segment zonder '=': geweigerd." >&2; return 2 ;;
-    esac
-    sleutel="$(hv_trim "${segment%%=*}")"
-    waarde="$(hv_trim "${segment#*=}")"
-    case "$sleutel" in
-      ''|[!A-Za-z]*|*[!A-Za-z0-9\ ]*) echo "$naam bevat een ongeldige sleutelnaam: geweigerd." >&2; return 2 ;;
-    esac
-    sleutel="$(hv_klein "$sleutel" | tr -d ' ')"
-    case "$gezien" in
-      *"|$sleutel|"*) echo "$naam bevat de sleutel '$sleutel' meer dan eens: geweigerd." >&2; return 2 ;;
-    esac
-    gezien="$gezien$sleutel|"
-    printf '%s\t%s\n' "$sleutel" "$waarde"
-  done <<EOF
-$(printf '%s' "$reeks" | tr ';' '\n')
-EOF
-}
-
-# Waarde van een sleutel uit de ontlede regels; leeg als de sleutel ontbreekt.
-hv_waarde() { printf '%s\n' "$1" | awk -F '\t' -v k="$2" '$1 == k { sub(/^[^\t]*\t/, ""); print; exit }'; }
-hv_heeft() { printf '%s\n' "$1" | awk -F '\t' -v k="$2" '$1 == k { gevonden = 1 } END { exit gevonden ? 0 : 1 }'; }
-
-hv_is_loopback_host() {
-  case "$(hv_klein "$1")" in
-    localhost|127.0.0.1|::1|'[::1]') return 0 ;;
-  esac
-  return 1
-}
+HV_AZURITE_ACCOUNT="devstoreaccount1"
 
 hv_is_poort() {
   case "$1" in ''|*[!0-9]*) return 1 ;; esac
   [ "${#1}" -le 5 ] && [ "$1" -ge 1 ] && [ "$1" -le 65535 ]
 }
 
-# Een http(s)-URL waarvan de host loopback is. Weigert userinfo en alle tekens buiten
-# [A-Za-z0-9.:[]-] in het authority-deel (dus ook '?', '#', '\', '@', '%').
-hv_is_loopback_url() {
-  local url="$1" rest authority host poort=""
-  case "$(hv_klein "$url")" in http://*|https://*) ;; *) return 1 ;; esac
-  rest="${url#*://}"
-  authority="${rest%%/*}"
-  case "$authority" in ''|*[!A-Za-z0-9.:\[\]-]*) return 1 ;; esac
-  case "$authority" in
-    \[*)
-      host="${authority%%]*}]"
-      poort="${authority#"$host"}"
-      case "$poort" in '') ;; :*) poort="${poort#:}"; hv_is_poort "$poort" || return 1 ;; *) return 1 ;; esac
-      ;;
-    *:*:*) return 1 ;;
-    *:*) host="${authority%%:*}"; poort="${authority#*:}"; hv_is_poort "$poort" || return 1 ;;
-    *) host="$authority" ;;
-  esac
-  hv_is_loopback_host "$host"
+# Database- en gebruikersnaam: een eenvoudige identifier, zonder quoting in elke vorm.
+hv_is_naam() {
+  case "$1" in ''|[!A-Za-z_]*|*[!A-Za-z0-9_]*) return 1 ;; esac
+  [ "${#1}" -le 63 ]
 }
 
-valideer_postgres_reeks() {
-  local reeks="$1" paren aantal host poort
-  case "$(hv_klein "$(hv_trim "$reeks")")" in
-    *://*) echo "POSTGRES_CONNECTION_STRING in URI-vorm wordt niet geaccepteerd: gebruik Host=…;Port=…; (één vorm, één ontleding)." >&2; return 2 ;;
-  esac
-  paren="$(hv_ontleed POSTGRES_CONNECTION_STRING "$reeks")" || return 2
-  aantal="$(printf '%s\n' "$paren" | awk -F '\t' '$1 == "host" || $1 == "server"' | grep -c . || true)"
-  if [ "$aantal" -ne 1 ]; then
-    echo "POSTGRES_CONNECTION_STRING moet precies één Host/Server-sleutel hebben (gevonden: $aantal): geweigerd." >&2
-    return 2
-  fi
-  host="$(hv_waarde "$paren" host)"
-  [ -n "$host" ] || host="$(hv_waarde "$paren" server)"
-  if ! hv_is_loopback_host "$host"; then
-    echo "POSTGRES_CONNECTION_STRING wijst niet naar localhost (alleen localhost, 127.0.0.1, ::1; geen lijst, poort of socketpad in Host): geweigerd." >&2
-    return 2
-  fi
-  if hv_heeft "$paren" port; then
-    poort="$(hv_waarde "$paren" port)"
-    hv_is_poort "$poort" || { echo "POSTGRES_CONNECTION_STRING: Port is geen geldig poortnummer: geweigerd." >&2; return 2; }
-  fi
-  return 0
+# Wachtwoord: alleen tekens die in een connectiestring nooit quoting vragen (geen ';', '=', quotes,
+# witruimte of komma). `openssl rand -hex 16` voldoet.
+hv_is_wachtwoord() {
+  case "$1" in ''|*[!A-Za-z0-9._~+/-]*) return 1 ;; esac
+  [ "${#1}" -le 128 ]
 }
 
-# Zet STORAGE_VORM op 'kort' (UseDevelopmentStorage) of 'expliciet'.
-valideer_storage_reeks() {
-  local reeks="$1" paren sleutels sleutel eindpunt
-  STORAGE_VORM=""
-  paren="$(hv_ontleed AzureWebJobsStorage "$reeks")" || return 2
-  sleutels="$(printf '%s\n' "$paren" | awk -F '\t' 'NF { print $1 }' | tr '\n' ' ')"
-  if hv_heeft "$paren" usedevelopmentstorage; then
-    if [ "$sleutels" != "usedevelopmentstorage " ] || [ "$(hv_klein "$(hv_waarde "$paren" usedevelopmentstorage)")" != "true" ]; then
-      echo "AzureWebJobsStorage: UseDevelopmentStorage alleen als exact 'UseDevelopmentStorage=true' zonder andere sleutel (ook geen DevelopmentStorageProxyUri): geweigerd." >&2
-      return 2
-    fi
-    STORAGE_VORM="kort"
+# Accountsleutel: base64-alfabet, padding alleen aan het eind, lengte een veelvoud van 4.
+hv_is_sleutel() {
+  local kern="${1%%=*}" staart="${1#"${1%%=*}"}"
+  case "$kern" in ''|*[!A-Za-z0-9+/]*) return 1 ;; esac
+  case "$staart" in ''|'='|'==') ;; *) return 1 ;; esac
+  [ $(( ${#1} % 4 )) -eq 0 ] && [ "${#1}" -le 512 ]
+}
+
+# bouw_postgres_reeks <poort> <database> <gebruiker> <wachtwoord>
+bouw_postgres_reeks() {
+  printf 'Host=127.0.0.1;Port=%s;Database=%s;Username=%s;Password=%s' "$1" "$2" "$3" "$4"
+}
+
+# bouw_storage_reeks <blobpoort> <queuepoort> <tablepoort> [<sleutel>]
+# Zonder sleutel en op de standaardpoorten: de korte ontwikkelvorm.
+bouw_storage_reeks() {
+  if [ -z "${4:-}" ]; then
+    printf 'UseDevelopmentStorage=true'
     return 0
   fi
-  for sleutel in $sleutels; do
-    case "$sleutel" in
-      accountname|accountkey|defaultendpointsprotocol|blobendpoint|queueendpoint|tableendpoint|fileendpoint) ;;
-      endpointsuffix|sharedaccesssignature)
-        echo "AzureWebJobsStorage bevat '$sleutel': geweigerd (alleen expliciete loopback-eindpunten met accountsleutel)." >&2; return 2 ;;
-      *) echo "AzureWebJobsStorage bevat de niet-toegestane sleutel '$sleutel': geweigerd." >&2; return 2 ;;
-    esac
-  done
-  for eindpunt in blobendpoint queueendpoint tableendpoint; do
-    if ! hv_heeft "$paren" "$eindpunt"; then
-      echo "AzureWebJobsStorage mist '$eindpunt': alle drie (blob, queue, table) moeten expliciet op loopback staan: geweigerd." >&2
-      return 2
-    fi
-  done
-  for eindpunt in blobendpoint queueendpoint tableendpoint fileendpoint; do
-    hv_heeft "$paren" "$eindpunt" || continue
-    if ! hv_is_loopback_url "$(hv_waarde "$paren" "$eindpunt")"; then
-      echo "AzureWebJobsStorage: '$eindpunt' is geen http(s)-URL op loopback (localhost, 127.0.0.1, [::1]): geweigerd." >&2
-      return 2
-    fi
-  done
-  if hv_heeft "$paren" defaultendpointsprotocol && ! hv_heeft "$paren" fileendpoint; then
-    echo "AzureWebJobsStorage: met DefaultEndpointsProtocol leidt de SDK het file-eindpunt af van AccountName (core.windows.net); laat DefaultEndpointsProtocol weg of geef FileEndpoint op loopback: geweigerd." >&2
+  local a="$HV_AZURITE_ACCOUNT"
+  printf 'AccountName=%s;AccountKey=%s;BlobEndpoint=http://127.0.0.1:%s/%s;QueueEndpoint=http://127.0.0.1:%s/%s;TableEndpoint=http://127.0.0.1:%s/%s' \
+    "$a" "$4" "$1" "$a" "$2" "$a" "$3" "$a"
+}
+
+# De canonieke vorm met vaste voorbeeldwaarden en plaatshouders voor geheimen (nooit echte waarden).
+toon_canoniek() {
+  printf 'postgres\t%s\n' "$(bouw_postgres_reeks 55532 sportlink_hostcheck ci_postgres wegwerpwachtwoord-niet-geheim)"
+  printf 'storage-expliciet\t%s\n' "$(bouw_storage_reeks 21000 21001 21002 dGVzdA==)"
+  printf 'storage-kort\t%s\n' "$(bouw_storage_reeks 10000 10001 10002)"
+}
+
+hv_waar() { [ "$(printf '%s' "${1:-}" | tr '[:upper:]' '[:lower:]')" = "true" ]; }
+
+# Leest de losse onderdelen uit de omgeving, valideert ze en zet PG_REEKS, STORAGE_REEKS en
+# STORAGE_VORM ('kort' of 'expliciet'). Exit 2 + melding op stderr bij een weigering.
+#   HOST_OPSTART_PG_POORT, HOST_OPSTART_PG_DATABASE, HOST_OPSTART_PG_GEBRUIKER, HOST_OPSTART_PG_WACHTWOORD
+#   HOST_OPSTART_AZURITE_BLOB_POORT/_QUEUE_POORT/_TABLE_POORT (alle drie of geen: dan 10000-10002)
+#   HOST_OPSTART_AZURITE_SLEUTEL (verplicht buiten de standaardpoorten)
+# De standaardpoorten (Postgres 5432, Azurite 10000-10002) zijn op een ontwikkelmachine die van de
+# gedeelde debugomgeving; ze mogen alleen onder GitHub Actions (eigen services van de job) of met
+# HOST_OPSTART_STANDAARD_POSTGRES_IS_EIGEN=true resp. HOST_OPSTART_STANDAARD_AZURITE_IS_EIGEN=true.
+lees_bestemmingen() {
+  local m="::error::" actions=0 pg_poort blob queue table sleutel p
+  [ "${GITHUB_ACTIONS:-}" = "true" ] && actions=1
+  if [ -n "${POSTGRES_CONNECTION_STRING:-}" ] || [ -n "${AzureWebJobsStorage:-}" ]; then
+    echo "${m}POSTGRES_CONNECTION_STRING/AzureWebJobsStorage van de aanroeper worden niet meer geaccepteerd: de controle bouwt ze zelf uit HOST_OPSTART_PG_POORT/_DATABASE/_GEBRUIKER/_WACHTWOORD en HOST_OPSTART_AZURITE_BLOB_POORT/_QUEUE_POORT/_TABLE_POORT/_SLEUTEL. Haal ze uit de omgeving (env -u): geweigerd." >&2
     return 2
   fi
+  pg_poort="${HOST_OPSTART_PG_POORT:-}"
+  hv_is_poort "$pg_poort" || { echo "${m}HOST_OPSTART_PG_POORT ontbreekt of is geen poortnummer: geweigerd." >&2; return 2; }
+  hv_is_naam "${HOST_OPSTART_PG_DATABASE:-}" || { echo "${m}HOST_OPSTART_PG_DATABASE ontbreekt of bevat andere tekens dan [A-Za-z0-9_]: geweigerd." >&2; return 2; }
+  hv_is_naam "${HOST_OPSTART_PG_GEBRUIKER:-}" || { echo "${m}HOST_OPSTART_PG_GEBRUIKER ontbreekt of bevat andere tekens dan [A-Za-z0-9_]: geweigerd." >&2; return 2; }
+  hv_is_wachtwoord "${HOST_OPSTART_PG_WACHTWOORD:-}" || { echo "${m}HOST_OPSTART_PG_WACHTWOORD ontbreekt of bevat andere tekens dan [A-Za-z0-9._~+/-]: geweigerd." >&2; return 2; }
+  if [ "$pg_poort" = "5432" ] && [ "$actions" -eq 0 ] && ! hv_waar "${HOST_OPSTART_STANDAARD_POSTGRES_IS_EIGEN:-}"; then
+    echo "${m}HOST_OPSTART_PG_POORT=5432 is op een ontwikkelmachine de gedeelde database. Gebruik een eigen wegwerpcontainer op een andere poort, of zet HOST_OPSTART_STANDAARD_POSTGRES_IS_EIGEN=true als die database van jou alleen is: geweigerd." >&2
+    return 2
+  fi
+  PG_REEKS="$(bouw_postgres_reeks "$pg_poort" "$HOST_OPSTART_PG_DATABASE" "$HOST_OPSTART_PG_GEBRUIKER" "$HOST_OPSTART_PG_WACHTWOORD")"
+
+  blob="${HOST_OPSTART_AZURITE_BLOB_POORT:-}"; queue="${HOST_OPSTART_AZURITE_QUEUE_POORT:-}"; table="${HOST_OPSTART_AZURITE_TABLE_POORT:-}"
+  sleutel="${HOST_OPSTART_AZURITE_SLEUTEL:-}"
+  if [ -z "$blob$queue$table" ]; then
+    blob=10000; queue=10001; table=10002
+  fi
+  for p in "$blob" "$queue" "$table"; do
+    hv_is_poort "$p" || { echo "${m}HOST_OPSTART_AZURITE_BLOB_POORT/_QUEUE_POORT/_TABLE_POORT: geef alle drie als poortnummer, of geen: geweigerd." >&2; return 2; }
+    case "$p" in 10000|10001|10002)
+      if [ "$actions" -eq 0 ] && ! hv_waar "${HOST_OPSTART_STANDAARD_AZURITE_IS_EIGEN:-}"; then
+        echo "${m}Azurite-standaardpoort $p is op een ontwikkelmachine de gedeelde emulator (de queue-listener zou berichten uit de gedeelde wachtrij afhandelen). Geef eigen poorten in HOST_OPSTART_AZURITE_BLOB_POORT/_QUEUE_POORT/_TABLE_POORT, of zet HOST_OPSTART_STANDAARD_AZURITE_IS_EIGEN=true als die Azurite van jou alleen is: geweigerd." >&2
+        return 2
+      fi ;;
+    esac
+  done
+  if [ "$blob $queue $table" = "10000 10001 10002" ] && [ -z "$sleutel" ]; then
+    STORAGE_VORM="kort"
+    STORAGE_REEKS="$(bouw_storage_reeks "$blob" "$queue" "$table")"
+    return 0
+  fi
+  hv_is_sleutel "$sleutel" || { echo "${m}HOST_OPSTART_AZURITE_SLEUTEL ontbreekt of is geen base64 (nodig voor eigen Azurite-poorten): geweigerd." >&2; return 2; }
   STORAGE_VORM="expliciet"
+  STORAGE_REEKS="$(bouw_storage_reeks "$blob" "$queue" "$table" "$sleutel")"
   return 0
 }
