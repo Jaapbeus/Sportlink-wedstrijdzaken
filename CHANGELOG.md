@@ -18,13 +18,16 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
-### Changed
-- CI start de gebouwde Postgres-Function App nu echt (Core Tools 4.17.0, Azurite, eigen gemigreerde database, offline) en faalt als `/api/health` geen 200 met de csproj-versie geeft, de functielijst leeg is of het hostlog een laadfout bevat; zo wordt een extensie die een nieuwere host vraagt in de PR zichtbaar (#2015).
-- Documentatie en afhankelijkheden opgeruimd na de dependency-updates van 30 november 2026: de bestandsnamen en groottes van de native QuestPDF-bibliotheken in `docs/ARCHITECTUUR-PDF-EXPORT.md` kloppen weer met pakket 2026.9.2, `docs/DEVELOPER-SETUP.md` noemt Azure Functions Core Tools 4.17.0 als minimale versie, en de overbodige directe pin op `System.Security.Cryptography.Pkcs` is verwijderd omdat `Microsoft.Data.SqlClient` 8.0.0 zelf de gefixte versie declareert (zie issue #1748) (#2016).
-
 ### Fixed
 - Een synchronisatie die volledig is gelukt, wordt niet meer als databasefout gemeld wanneer de database de langlopende verbinding aan het einde verbreekt. De sync-vergrendeling vervalt vanzelf met de sessie; een mislukte vrijgave wordt nu alleen als waarschuwing gelogd, op beide databasetiers (#2005).
 - De Planning toont clubwedstrijden die op dezelfde dag hetzelfde wedstrijdnummer dragen niet meer dubbel (één regel *Niet in Sportlink* naast één regel *Alleen in Sportlink*), bijvoorbeeld een toernooi dat per veld als aparte wedstrijd is ingevoerd. Zulke wedstrijden koppelen nu binnen hun nummer op veld en aanvangstijd; opnieuw synchroniseren hielp niet, omdat de gegevens al gelijk waren en alleen de koppeling ze oversloeg. Op beide databasetiers (#2012).
+- De sync-leasetests op Postgres en SQL Server geven de lease ook vrij wanneer het sluiten van de tweede testsessie faalt (#2014).
+
+### Changed
+- CI start de gebouwde Postgres-Function App nu echt (Core Tools 4.17.0, Azurite, eigen gemigreerde database, offline) en faalt als `/api/health` geen 200 met de csproj-versie geeft, de functielijst leeg is of het hostlog een laadfout bevat; zo wordt een extensie die een nieuwere host vraagt in de PR zichtbaar (#2015).
+- De beheerdershandleiding en installatie-instructies verwijzen naar **App instellingen → E-mailantwoorden** voor het beheren van de e-mailverwerking en review per club (#2011).
+- `HANDOFF.md` beschrijft de eindstand van de triage van 30 november 2026: de fix voor de sync-vergrendeling is samengevoegd en wacht op de release (#2020).
+- Documentatie en afhankelijkheden opgeruimd na de dependency-updates van 30 november 2026: de bestandsnamen en groottes van de native QuestPDF-bibliotheken in `docs/ARCHITECTUUR-PDF-EXPORT.md` kloppen weer met pakket 2026.9.2, `docs/DEVELOPER-SETUP.md` noemt Azure Functions Core Tools 4.17.0 als minimale versie, en de overbodige directe pin op `System.Security.Cryptography.Pkcs` is verwijderd omdat `Microsoft.Data.SqlClient` 8.0.0 zelf de gefixte versie declareert (zie issue #1748) (#2016).
 
 ## [3.20.0.0] — 2026-11-16
 

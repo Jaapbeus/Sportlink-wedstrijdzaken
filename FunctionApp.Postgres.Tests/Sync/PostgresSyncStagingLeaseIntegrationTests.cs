@@ -156,10 +156,16 @@ public sealed class PostgresSyncStagingLeaseIntegrationTests
         }
         finally
         {
-            if (andereSessie is not null)
-                await andereSessie.DisposeAsync();
-            if (!leaseGeweest)
-                await lease!.DisposeAsync();
+            try
+            {
+                if (andereSessie is not null)
+                    await andereSessie.DisposeAsync();
+            }
+            finally
+            {
+                if (!leaseGeweest)
+                    await lease!.DisposeAsync();
+            }
         }
     }
 

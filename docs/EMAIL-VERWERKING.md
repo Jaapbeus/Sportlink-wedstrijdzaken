@@ -280,11 +280,10 @@ verbindingspogingen lopen via de bestaande database-noodmail, Graph-adapter en p
 verbinding wist die sleutel. Instellingen-/schemafouten geven geen verbindingsuitvalmelding.
 Daarna leest hij één verse clubgebonden snapshot vóór het volledig ophalen van berichten, AI en
 mailboxmutaties. Ook bij uitgeschakelde verwerking kost een inbox met ongelezen mail op iedere poll
-een databaselezing; er is geen negatieve cache. Een ontbrekende rij, niet toegepaste migratie, niet-geïnitialiseerde rij, ongeldige review-ontvanger
-of leesfout zet de verwerking uit en review aan. De oude procesinstellingen
-`EmailProcessorEnabled`, `EmailReviewMode` en `EmailReviewRecipient` worden tijdens de normale
-verwerking niet gelezen. De e-mailtester gebruikt dezelfde clubgebonden leesregel en bouwt de
-reviewkop uit dezelfde snapshot als zijn eindoordeel. Daarnaast gaat een automatisch antwoord alleen
+een databaselezing; er is geen negatieve cache. Een ontbrekende of niet-geïnitialiseerde rij, niet
+toegepaste migratie, ongeldige review-ontvanger of leesfout zet de verwerking uit en review aan.
+Een beheerder wijzigt de instellingen per club via **Admin → App instellingen → E-mailantwoorden**.
+De e-mailtester bouwt de reviewkop en het eindoordeel uit dezelfde snapshot van de geselecteerde club. Daarnaast gaat een automatisch antwoord alleen
 naar één syntactisch geldig afzenderadres dat niet als systeemadres is herkend (`AfzenderControle`);
 dit bewijst geen authenticiteit van de afzender. Afzenderidentiteit wordt niet meegestuurd naar de
 AI-provider. Herkenbare e-mail- en telefoonpatronen in onderwerp en berichttekst worden gemaskeerd;
@@ -303,7 +302,7 @@ voorstel is opgebouwd (#1244) en waarom niet (#1608):
 
 | Situatie in review-mode | Status | Label op de originele e-mail |
 |---|---|---|
-| Voorstel opgebouwd en opgeslagen (eventueel gemaild naar `EmailReviewRecipient`) | `Review` | **geen label** — er ís een AI-antwoord, het wacht enkel op beoordeling |
+| Voorstel opgebouwd en opgeslagen (eventueel gemaild naar de review-ontvanger van de club) | `Review` | **geen label** — er ís een AI-antwoord, het wacht enkel op beoordeling |
 | Reply-policy onderdrukt het antwoord (planning mogelijk), dus geen voorstel | `GeenAntwoordNodig` | **"Handmatige planning"** — identiek aan buiten review-mode |
 | Zekerheidspoort houdt een onzeker voorstel tegen (§1e) | `Review` | **"Geen AI antwoord"** |
 
@@ -387,9 +386,9 @@ oordeel **Onzeker** of **Mislukt**, dan gebeurt het volgende, op beide tiers ide
   antwoord zodra de uitkomst wijzigt) en de tien-oudste-ongelezen-wachtrij bezetten. Zichtbaarheid loopt
   daarom via de teller **Wacht op beoordeling (Review)** op Instellingen (kaart *Email verwerking*, alle
   Review-berichten ongeacht leeftijd, met knop naar de berichtenlijst en trace) en de Outlook-categorie.
-  **Zonder ingestelde `EmailReviewRecipient`** staat een tegengehouden mail dus alleen in die teller, in het
+  **Zonder review-ontvanger voor de club** staat een tegengehouden mail dus alleen in die teller, in het
   e-maillog en onder de Outlook-categorie — er gaat geen mail naar een mens.
-* Is `EmailReviewRecipient` geconfigureerd, dan krijgt die het voorstel met bovenaan de vaste regel
+* Heeft de club een review-ontvanger, dan krijgt die het voorstel met bovenaan de vaste regel
   *"LET OP: dit antwoord is NIET naar de afzender verstuurd. De zekerheidspoort hield het tegen ..."*.
   De mail bevat geen trace-details of persoonsgegevens; de reden staat in de trace.
 * De trace krijgt de stap **`zekerheidspoort`** met uitkomst *Tegengehouden* en de redenen, zodat de beheerder
@@ -1563,7 +1562,7 @@ dotnet run --project scripts/migrations/ImportEmailInstellingen -- --tier postgr
 
 Voor SQL Server is de tier `sqlserver`. De tool leest
 `EMAIL_SETTINGS_IMPORT_CONNECTION_STRING`, `EmailProcessorEnabled`, `EmailReviewMode` en
-`EmailReviewRecipient` uit de **private procesomgeving**. De schakelaars accepteren uitsluitend
+`EmailReviewRecipient` uitsluitend voor deze eenmalige import uit de **private procesomgeving**. De schakelaars accepteren uitsluitend
 `true` en `false`, hoofdletterongevoelig; ontbrekende of andere waarden, inclusief extra
 witruimte, breken de import af zonder wijziging. Hij vergrendelt de clubrij, slaat over
 als de importmarker gezet is, een beheerder al wijzigde of de bestaande waarden afwijken van de
