@@ -1,4 +1,5 @@
 using AwesomeAssertions;
+using SportlinkFunction;
 using SportlinkFunction.Planner;
 using Xunit;
 
@@ -11,8 +12,14 @@ namespace FunctionApp.Tests.Planner;
 /// resolver. Een lege of ontbrekende ClubCode schakelt het filter effectief uit en zou
 /// club-overstijgende data toelaten — dat moet luid falen, niet stil doorgaan.
 /// </summary>
-public class ClubScopeTests
+public class ClubScopeTests : IDisposable
 {
+    // #2017: deze tests gaan uit van een lege procesbrede instellingencache. Maak die zelf leeg in plaats van
+    // te vertrouwen op de testvolgorde (een eerdere klasse kan de cache via de database gevuld hebben).
+    public ClubScopeTests() => SystemUtilities.AppSettings.ResetForTests();
+
+    public void Dispose() => SystemUtilities.AppSettings.ResetForTests();
+
     [Fact]
     public void Resolve_ExpliciteClubCode_WordtOvergenomen()
     {

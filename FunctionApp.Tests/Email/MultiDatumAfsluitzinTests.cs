@@ -1,5 +1,6 @@
 using AwesomeAssertions;
 using Planner.Shared.Email;
+using SportlinkFunction;
 using SportlinkFunction.Email;
 using SportlinkFunction.Planner;
 using Xunit;
@@ -19,8 +20,14 @@ namespace FunctionApp.Tests.Email;
 /// stilzwijgend de verkeerde club te tonen.
 /// </para>
 /// </summary>
-public class MultiDatumAfsluitzinTests
+public class MultiDatumAfsluitzinTests : IDisposable
 {
+    // #2017: de "kanarie" werkt alleen bij een lege procesbrede instellingencache. Maak die zelf leeg in plaats
+    // van te vertrouwen op de testvolgorde (een eerdere klasse kan de cache via de database gevuld hebben).
+    public MultiDatumAfsluitzinTests() => SystemUtilities.AppSettings.ResetForTests();
+
+    public void Dispose() => SystemUtilities.AppSettings.ResetForTests();
+
     private static InkomendBericht MaakEmail() => new()
     {
         MessageId = "multi-datum-test",

@@ -2,6 +2,7 @@ using AwesomeAssertions;
 using Microsoft.Extensions.Logging.Abstractions;
 using Planner.Shared.Email;
 using Planner.Shared.TeamResolution;
+using SportlinkFunction;
 using SportlinkFunction.Email;
 using SportlinkFunction.Processing;
 using FunctionApp.Tests.Email.TestDoubles;
@@ -13,8 +14,14 @@ namespace FunctionApp.Tests.Email;
 /// Vrije modelvelden worden begrensd voordat ze in een antwoord belanden (#1673) en berichten van
 /// automatische afzenders worden overgeslagen (#1674). Geen database of AI-aanroep nodig.
 /// </summary>
-public class EmailAiVeldEnAutomatischeAfzenderTests
+public class EmailAiVeldEnAutomatischeAfzenderTests : IDisposable
 {
+    // #2017: de pipeline-test zonder clubcode gaat uit van een lege procesbrede instellingencache. Maak die zelf
+    // leeg in plaats van te vertrouwen op de testvolgorde (een eerdere klasse kan hem via de database gevuld hebben).
+    public EmailAiVeldEnAutomatischeAfzenderTests() => SystemUtilities.AppSettings.ResetForTests();
+
+    public void Dispose() => SystemUtilities.AppSettings.ResetForTests();
+
     private static readonly DateTime Vandaag =
         BerichtAiKern.KnvbRegelsGeldigTot.AddDays(-30).ToDateTime(TimeOnly.MinValue);
 
