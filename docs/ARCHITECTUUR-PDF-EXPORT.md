@@ -43,7 +43,8 @@ veld bevat.
 QuestPDF is **niet** open source in OSI-zin. Het is *source-available* en dubbel gelicentieerd:
 een gratis Community License en betaalde Professional/Enterprise-licenties. Beoordeeld op de tekst
 die in het NuGet-pakket zelf zit (`LICENSE.md` in `QuestPDF 2026.9.1`, License Selection Guide en
-Community License **versie 3.0, ingangsdatum 6 juli 2026**; samenvatting op
+Community License **versie 3.0, ingangsdatum 6 juli 2026**; bij de bump naar `2026.9.2` op
+30 november 2026 opnieuw gelezen: het bestand is byte-identiek; samenvatting op
 <https://www.questpdf.com/license/> en <https://www.questpdf.com/pricing>).
 
 **Wie de Community License mag gebruiken** (een van de zeven categorieën):
