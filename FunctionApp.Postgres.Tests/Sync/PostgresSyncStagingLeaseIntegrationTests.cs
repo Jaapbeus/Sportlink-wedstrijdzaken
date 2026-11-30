@@ -113,13 +113,15 @@ public sealed class PostgresSyncStagingLeaseIntegrationTests
         var log = new VeldenLogger();
         var lease = await PostgresSyncStagingLease.TryAcquireAsync(ConnectionString, log: log);
         lease.Should().NotBeNull();
-        await using var andereSessie = await HoudAndereAdvisoryLockAsync();
+        // Twee-int-sleutel: Postgres houdt die keyspace gescheiden van de bigint-sleutel van de lease,
+        // dus de fixture-lock kan per constructie nooit dezelfde lock zijn als die van de lease.
+        var (sleutel1, sleutel2) = (Random.Shared.Next(), Random.Shared.Next());
+        NpgsqlConnection? andereSessie = null;
         var leaseGeweest = false;
         try
         {
-            (await AantalAdvisoryLocksVanSessieAsync(lease!.SessieId))
-                .Should().Be(1, "precies de lease-sessie houdt de lock in deze database");
-            await TerminateSessieAsync(lease.SessieId);
+            andereSessie = await HoudAndereAdvisoryLockAsync(sleutel1, sleutel2);
+            await ValideerEnTerminateLeaseSessieAsync(lease!.SessieId);
 
             var dispose = async () => await lease.DisposeAsync();
             await dispose.Should().NotThrowAsync("een mislukte unlock mag de uitkomst van de run niet vervangen (#2005)");
@@ -132,29 +134,49 @@ public sealed class PostgresSyncStagingLeaseIntegrationTests
 
             (await AantalAdvisoryLocksVanSessieAsync(andereSessie.ProcessID))
                 .Should().Be(1, "een niet-gerelateerde sessie behoudt zijn lock");
-            await using var ping = new NpgsqlCommand("SELECT 1;", andereSessie);
-            (await ping.ExecuteScalarAsync()).Should().Be(1, "de niet-gerelateerde sessie leeft nog");
+            await using (var ping = new NpgsqlCommand("SELECT 1;", andereSessie))
+                (await ping.ExecuteScalarAsync()).Should().Be(1, "de niet-gerelateerde sessie leeft nog");
 
             var opnieuw = await PostgresSyncStagingLease.TryAcquireAsync(ConnectionString);
-            opnieuw.Should().NotBeNull("het einde van de sessie geeft de advisory lock vrij");
-            await opnieuw!.DisposeAsync();
+            try
+            {
+                opnieuw.Should().NotBeNull("het einde van de sessie geeft de advisory lock vrij");
+            }
+            finally
+            {
+                if (opnieuw is not null)
+                    await opnieuw.DisposeAsync();
+            }
+
+            // De fixture-sessie heeft Pooling=false: Dispose beëindigt de sessie, dus de lock is meteen vrij.
+            await andereSessie.DisposeAsync();
+            andereSessie = null;
+            (await ProbeerAdvisoryLockEnGeefVrijAsync(sleutel1, sleutel2))
+                .Should().BeTrue("de fixture-lock moet na het sluiten van de fixture-sessie vrij zijn");
         }
         finally
         {
+            if (andereSessie is not null)
+                await andereSessie.DisposeAsync();
             if (!leaseGeweest)
                 await lease!.DisposeAsync();
         }
     }
 
-    private static async Task<NpgsqlConnection> HoudAndereAdvisoryLockAsync()
+    // Altijd Pooling=false, ongeacht de invoerreeks: Dispose beëindigt dan echt de sessie.
+    private static NpgsqlConnection MaakNietGepoolteVerbinding() => new(
+        new NpgsqlConnectionStringBuilder(ConnectionString) { Pooling = false }.ConnectionString);
+
+    private static async Task<NpgsqlConnection> HoudAndereAdvisoryLockAsync(int sleutel1, int sleutel2)
     {
-        var connection = new NpgsqlConnection(ConnectionString);
+        var connection = MaakNietGepoolteVerbinding();
         try
         {
             await connection.OpenAsync();
-            await using var command = new NpgsqlCommand("SELECT pg_advisory_lock(@lockkey);", connection);
-            command.Parameters.AddWithValue("lockkey", 6003383512567511629L);
-            await command.ExecuteScalarAsync();
+            await using var command = new NpgsqlCommand("SELECT pg_try_advisory_lock(@k1, @k2);", connection);
+            command.Parameters.AddWithValue("k1", sleutel1);
+            command.Parameters.AddWithValue("k2", sleutel2);
+            (await command.ExecuteScalarAsync()).Should().Be(true, "de fixture-lock moet vrij zijn bij het begin");
             return connection;
         }
         catch
@@ -164,10 +186,32 @@ public sealed class PostgresSyncStagingLeaseIntegrationTests
         }
     }
 
+    private static async Task<bool> ProbeerAdvisoryLockEnGeefVrijAsync(int sleutel1, int sleutel2)
+    {
+        await using var connection = MaakNietGepoolteVerbinding();
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT pg_try_advisory_lock(@k1, @k2);", connection);
+        command.Parameters.AddWithValue("k1", sleutel1);
+        command.Parameters.AddWithValue("k2", sleutel2);
+        if ((await command.ExecuteScalarAsync()) is not true)
+            return false;
+        await using var unlock = new NpgsqlCommand("SELECT pg_advisory_unlock(@k1, @k2);", connection);
+        unlock.Parameters.AddWithValue("k1", sleutel1);
+        unlock.Parameters.AddWithValue("k2", sleutel2);
+        await unlock.ExecuteScalarAsync();
+        return true;
+    }
+
     private static async Task<long> AantalAdvisoryLocksVanSessieAsync(int pid)
     {
         await using var connection = new NpgsqlConnection(ConnectionString);
         await connection.OpenAsync();
+        return await TelAdvisoryLocksAsync(connection, pid);
+    }
+
+    private static async Task<long> TelAdvisoryLocksAsync(NpgsqlConnection connection, int pid)
+    {
         await using var command = new NpgsqlCommand(
             "SELECT count(*) FROM pg_locks WHERE pid = @pid AND locktype = 'advisory' AND granted " +
             "AND database = (SELECT oid FROM pg_database WHERE datname = current_database());", connection);
@@ -175,31 +219,17 @@ public sealed class PostgresSyncStagingLeaseIntegrationTests
         return (long)(await command.ExecuteScalarAsync())!;
     }
 
-    private static async Task TerminateSessieAsync(int pid)
+    // Controle en terminate op ÉÉN verbinding, zonder tussentijdse andere verbinding.
+    private static async Task ValideerEnTerminateLeaseSessieAsync(int pid)
     {
-        await using var connection = new NpgsqlConnection(ConnectionString);
-        await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("SELECT pg_terminate_backend(@pid, 5000);", connection);
+        await using var admin = new NpgsqlConnection(ConnectionString);
+        await admin.OpenAsync();
+        pid.Should().NotBe(admin.ProcessID, "de beheerverbinding mag zichzelf niet beëindigen");
+        (await TelAdvisoryLocksAsync(admin, pid))
+            .Should().Be(1, "precies de lease-sessie houdt de lock in deze database");
+        await using var command = new NpgsqlCommand("SELECT pg_terminate_backend(@pid, 5000);", admin);
         command.Parameters.AddWithValue("pid", pid);
         (await command.ExecuteScalarAsync()).Should().Be(true, "de backend moet binnen de timeout verdwenen zijn");
-    }
-
-    private sealed class VeldenLogger : ILogger
-    {
-        public List<(LogLevel Level, Dictionary<string, string?> Velden, Exception? Exception)> Entries { get; } = [];
-
-        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
-
-        public bool IsEnabled(LogLevel logLevel) => true;
-
-        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
-            Func<TState, Exception?, string> formatter)
-        {
-            var velden = new Dictionary<string, string?>();
-            if (state is IEnumerable<KeyValuePair<string, object?>> paren)
-                foreach (var (naam, waarde) in paren) velden[naam] = waarde?.ToString();
-            Entries.Add((logLevel, velden, exception));
-        }
     }
 
     private static string TestClubCode() => "t" + Guid.NewGuid().ToString("N")[..12];
