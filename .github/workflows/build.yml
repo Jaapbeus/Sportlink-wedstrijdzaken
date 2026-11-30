@@ -751,6 +751,7 @@ jobs:
               ('dbo.KnvbKalenderDag'), ('dbo.ClubSeason'), ('dbo.Zonsondergang'),
               ('dbo.EmailTemplateInstellingen'), ('dbo.UitgeslotenEmailAdressen'),
               ('dbo.TeamVoorkeurTijden'), ('dbo.AppSettingsAudit'),
+              ('dbo.KnvbKalenderSpoorDag'), ('dbo.KnvbKalenderVersie'), ('dbo.TeamSnipperdag'),
               ('planner.EmailVerwerking'), ('planner.GeplandeWedstrijden'),
               ('planner.HerplanVerzoeken'), ('planner.ClassificatieCorrectie'),
               ('avg.Teambegeleiding'), ('avg.ImportLog'), ('mta.source_target_mapping');
@@ -764,6 +765,12 @@ jobs:
           IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderDag])
               RAISERROR('dbo.KnvbKalenderDag is leeg — de seeds zijn niet gelopen.', 16, 1);
           SELECT 'KnvbKalenderDag: ' + CAST(COUNT(*) AS VARCHAR) + ' speeldagen.' FROM [dbo].[KnvbKalenderDag];
+
+          -- #2032: kalender per spoor (concept) en de startdatums van 2027/2028 moeten gezaaid zijn.
+          IF (SELECT COUNT(*) FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Status] = 'concept') < 11
+              RAISERROR('dbo.KnvbKalenderVersie mist spoorversies voor 2026/2027 — de seed is niet gelopen (#2032).', 16, 1);
+          IF (SELECT COUNT(*) FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2027/2028' AND [Status] = 'alleen-startdatum') < 6
+              RAISERROR('dbo.KnvbKalenderVersie mist de startdatums van 2027/2028 (#2032).', 16, 1);
 
           -- Speeltijden moeten voor de primaire club bestaan, niet alleen voor de democlub (#740).
           IF NOT EXISTS (SELECT 1 FROM [dbo].[Speeltijden] WHERE [ClubCode] <> 'ALLSTARS')

@@ -4273,3 +4273,663 @@ IF COL_LENGTH('[dbo].[AppSettings]', 'EmailInstellingenGeimporteerd') IS NULL
 IF COL_LENGTH('[dbo].[AppSettings]', 'EmailInstellingenBeheerderGewijzigd') IS NULL
     ALTER TABLE [dbo].[AppSettings] ADD [EmailInstellingenBeheerderGewijzigd] BIT NOT NULL CONSTRAINT [DF_AppSettings_EmailInstellingenBeheerderGewijzigd] DEFAULT 0;
 GO
+
+-- #2032: schema voor het teamrooster (Postgres: migratie 057). Uitsluitend additief.
+IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE object_id = OBJECT_ID('dbo.KnvbKalenderSpoorDag'))
+BEGIN
+    CREATE TABLE [dbo].[KnvbKalenderSpoorDag] (
+        [Seizoen] VARCHAR(9)  NOT NULL,
+        [Regio]   VARCHAR(20) NOT NULL,
+        [Spoor]   VARCHAR(30) NOT NULL,
+        [Datum]   DATE        NOT NULL,
+        [DagType] VARCHAR(20) NOT NULL,
+        [Fase]    SMALLINT    NULL,
+        CONSTRAINT [PK_KnvbKalenderSpoorDag] PRIMARY KEY CLUSTERED ([Seizoen] ASC, [Regio] ASC, [Spoor] ASC, [Datum] ASC),
+        CONSTRAINT [CK_KnvbKalenderSpoorDag_DagType] CHECK ([DagType] IN ('Competitie','Beker','Inhaal','InhaalOfBeker','Vrij','NC')),
+        CONSTRAINT [CK_KnvbKalenderSpoorDag_Fase] CHECK ([Fase] IS NULL OR [Fase] BETWEEN 1 AND 4)
+    );
+    PRINT 'dbo.KnvbKalenderSpoorDag aangemaakt.';
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE object_id = OBJECT_ID('dbo.KnvbKalenderVersie'))
+BEGIN
+    CREATE TABLE [dbo].[KnvbKalenderVersie] (
+        [Seizoen]         VARCHAR(9)   NOT NULL,
+        [Regio]           VARCHAR(20)  NOT NULL,
+        [Spoor]           VARCHAR(30)  NOT NULL,
+        [Status]          VARCHAR(20)  NOT NULL,
+        [Startdatum]      DATE         NULL,
+        [Bronversie]      VARCHAR(200) NULL,
+        [GecontroleerdOp] DATE         NULL,
+        CONSTRAINT [PK_KnvbKalenderVersie] PRIMARY KEY CLUSTERED ([Seizoen] ASC, [Regio] ASC, [Spoor] ASC),
+        CONSTRAINT [CK_KnvbKalenderVersie_Status] CHECK ([Status] IN ('gecontroleerd','concept','alleen-startdatum'))
+    );
+    PRINT 'dbo.KnvbKalenderVersie aangemaakt.';
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE object_id = OBJECT_ID('dbo.TeamSnipperdag'))
+BEGIN
+    CREATE TABLE [dbo].[TeamSnipperdag] (
+        [ClubCode]    NVARCHAR(20) NOT NULL,
+        [TeamId]      INT          NOT NULL,
+        [Seizoen]     VARCHAR(9)   NOT NULL,
+        [Gebruikt]    BIT          NOT NULL CONSTRAINT [DF_TeamSnipperdag_Gebruikt] DEFAULT 0,
+        [GewijzigdOp] DATETIME2    NOT NULL CONSTRAINT [DF_TeamSnipperdag_GewijzigdOp] DEFAULT GETUTCDATE(),
+        CONSTRAINT [PK_TeamSnipperdag] PRIMARY KEY CLUSTERED ([ClubCode] ASC, [TeamId] ASC, [Seizoen] ASC),
+        CONSTRAINT [FK_TeamSnipperdag_Teams] FOREIGN KEY ([TeamId]) REFERENCES [dbo].[Teams] ([TeamId]) ON DELETE CASCADE
+    );
+    PRINT 'dbo.TeamSnipperdag aangemaakt.';
+END
+GO
+
+-- #2032: clubinstellingen speeldag (zaterdag/zondag) en doordeweeks tonen (standaard uit).
+IF COL_LENGTH('[dbo].[AppSettings]', 'Speeldag') IS NULL
+    ALTER TABLE [dbo].[AppSettings] ADD [Speeldag] VARCHAR(10) NOT NULL CONSTRAINT [DF_AppSettings_Speeldag] DEFAULT 'zaterdag' CONSTRAINT [CK_AppSettings_Speeldag] CHECK ([Speeldag] IN ('zaterdag','zondag'));
+IF COL_LENGTH('[dbo].[AppSettings]', 'DoordeweeksToegestaan') IS NULL
+    ALTER TABLE [dbo].[AppSettings] ADD [DoordeweeksToegestaan] BIT NOT NULL CONSTRAINT [DF_AppSettings_DoordeweeksToegestaan] DEFAULT 0;
+GO
+
+-- ============================================================
+-- #2032: KnvbKalenderSpoorDag/-Versie seizoen 2026/2027 regio West (status 'concept') en de startdatums
+-- van 2027/2028. Postgres: migratie 058. Bron: speeldagenkalender-veld-west-2026-2027.pdf, per kolom
+-- (spoor) overgenomen en gecontroleerd tegen KnvbKalenderDag hierboven. Een ontbrekende rij is veilig,
+-- een foute niet: onduidelijke cellen en de kolom meiden categorie A zijn bewust weggelaten.
+-- Idempotent per spoor: de versierij wordt als laatste gezet en stuurt de IF NOT EXISTS.
+-- ============================================================
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'senioren-a-schema14')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','senioren-a-schema14','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-08-29','Beker',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-09-05','Beker',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-09-12','Beker',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-09-19','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-09-26','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-10-03','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-10-10','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-10-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-10-24','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-10-31','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-11-07','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-11-14','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-11-21','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-11-28','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-12-05','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-12-12','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2026-12-19','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-01-16','Vrij',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-01-23','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-01-30','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-02-06','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-02-13','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-02-20','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-02-27','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-03-06','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-03-13','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-03-20','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-03-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-03-29','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-04-03','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-04-10','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-04-17','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-04-24','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-05-08','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-05-22','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-05-29','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-05','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-12','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-19','NC',NULL);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','senioren-a-schema14','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'senioren-a-schema12')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','senioren-a-schema12','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-08-29','Beker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-09-05','Beker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-09-12','Beker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-09-19','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-09-26','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-10-03','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-10-10','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-10-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-10-24','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-10-31','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-11-07','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-11-14','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-11-21','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-11-28','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-12-05','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-12-12','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2026-12-19','Vrij',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-01-16','Vrij',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-01-23','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-01-30','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-02-06','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-02-13','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-02-20','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-02-27','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-03-06','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-03-13','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-03-20','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-03-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-03-29','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-04-03','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-04-10','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-04-17','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-04-24','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-05-08','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-05-22','Competitie',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-05-29','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-05','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-12','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-19','NC',NULL);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','senioren-a-schema12','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'senioren-b-schema14')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','senioren-b-schema14','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-08-29','Beker',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-09-05','Beker',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-09-12','Beker',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-09-19','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-09-26','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-10-03','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-10-10','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-10-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-10-24','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-10-31','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-11-07','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-11-14','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-11-21','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-11-28','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-12-05','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-12-12','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema14','2026-12-19','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-01-16','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-01-23','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-01-30','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-02-06','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-02-13','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-02-20','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-02-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-03-06','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-03-13','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-03-20','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-04-03','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-04-10','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-04-17','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-04-24','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-05-08','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-05-22','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-05-29','Inhaal',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-06-05','InhaalOfBeker',NULL);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','senioren-b-schema14','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'senioren-b-schema12')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','senioren-b-schema12','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-08-29','Beker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-09-05','Beker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-09-12','Beker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-09-19','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-09-26','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-10-03','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-10-10','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-10-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-10-24','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-10-31','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-11-07','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-11-14','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-11-21','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-11-28','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-12-05','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-12-12','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2026-12-19','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-01-16','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-01-23','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-01-30','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-02-06','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-02-13','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-02-20','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-02-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-03-06','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-03-13','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-03-20','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-04-03','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-04-10','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-04-17','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-04-24','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-05-08','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-05-15','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-05-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-05-22','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-05-29','Inhaal',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-06-05','InhaalOfBeker',NULL);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','senioren-b-schema12','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'o23-a')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','o23-a','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','o23-a','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','o23-a','2026-08-29','Beker',NULL),
+        ('2026/2027','West','o23-a','2026-09-05','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-09-12','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-09-19','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-09-26','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-10-03','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-10-10','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-10-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-a','2026-10-24','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-10-31','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-11-07','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-11-14','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-11-21','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-11-28','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-12-05','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-12-12','Competitie',NULL),
+        ('2026/2027','West','o23-a','2026-12-19','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-a','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','o23-a','2027-01-16','Beker',NULL),
+        ('2026/2027','West','o23-a','2027-01-23','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-01-30','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-02-06','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-02-13','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-a','2027-02-20','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-a','2027-02-27','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-03-06','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-03-13','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-03-20','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-03-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-a','2027-03-29','Vrij',NULL),
+        ('2026/2027','West','o23-a','2027-04-03','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-04-10','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-04-17','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-04-24','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-05-08','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-05-15','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-a','2027-05-17','Vrij',NULL),
+        ('2026/2027','West','o23-a','2027-05-22','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-05-29','Competitie',NULL),
+        ('2026/2027','West','o23-a','2027-06-05','Beker',NULL);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','o23-a','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'o23-b')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','o23-b','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','o23-b','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','o23-b','2026-08-29','Vrij',NULL),
+        ('2026/2027','West','o23-b','2026-09-05','Beker',NULL),
+        ('2026/2027','West','o23-b','2026-09-12','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-09-19','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-09-26','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-10-03','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-10-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-b','2026-10-31','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-11-07','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-11-14','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-11-21','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-11-28','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-12-05','Competitie',NULL),
+        ('2026/2027','West','o23-b','2026-12-12','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-b','2026-12-19','Vrij',NULL),
+        ('2026/2027','West','o23-b','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','o23-b','2027-01-16','Vrij',NULL),
+        ('2026/2027','West','o23-b','2027-01-23','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-b','2027-01-30','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-02-06','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-02-13','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-02-20','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-b','2027-02-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-b','2027-03-06','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-03-13','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-03-20','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-03-29','Vrij',NULL),
+        ('2026/2027','West','o23-b','2027-04-03','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-04-10','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-04-17','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-04-24','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-b','2027-05-08','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-05-15','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-b','2027-05-17','Vrij',NULL),
+        ('2026/2027','West','o23-b','2027-05-22','Competitie',NULL),
+        ('2026/2027','West','o23-b','2027-05-29','Inhaal',NULL),
+        ('2026/2027','West','o23-b','2027-06-05','InhaalOfBeker',NULL);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','o23-b','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'junioren-a-schema12')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','junioren-a-schema12','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-08-29','Beker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-09-05','Beker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-09-12','Beker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-09-19','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-09-26','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-10-03','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-10-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-10-24','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-10-31','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-11-07','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-11-14','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-11-21','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-11-28','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-12-05','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-12-12','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2026-12-19','Vrij',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-01-16','Vrij',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-01-23','Beker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-01-30','Beker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-02-06','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-02-13','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-02-20','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-02-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-03-06','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-03-13','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-03-20','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-03-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-03-29','Vrij',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-04-03','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-04-10','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-04-17','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-04-24','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-05-08','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-05-15','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-05-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-05-22','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-05-29','Competitie',NULL),
+        ('2026/2027','West','junioren-a-schema12','2027-06-05','Beker',NULL);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','junioren-a-schema12','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'junioren-a')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','junioren-a','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2026-08-29','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2026-09-05','Competitie',1),
+        ('2026/2027','West','junioren-a','2026-09-12','Competitie',1),
+        ('2026/2027','West','junioren-a','2026-09-19','Competitie',1),
+        ('2026/2027','West','junioren-a','2026-09-26','Competitie',1),
+        ('2026/2027','West','junioren-a','2026-10-03','Competitie',1),
+        ('2026/2027','West','junioren-a','2026-10-10','Inhaal',1),
+        ('2026/2027','West','junioren-a','2026-10-17','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2026-10-24','Competitie',2),
+        ('2026/2027','West','junioren-a','2026-10-31','Competitie',2),
+        ('2026/2027','West','junioren-a','2026-11-07','Competitie',2),
+        ('2026/2027','West','junioren-a','2026-11-14','Competitie',2),
+        ('2026/2027','West','junioren-a','2026-11-21','Competitie',2),
+        ('2026/2027','West','junioren-a','2026-11-28','Competitie',2),
+        ('2026/2027','West','junioren-a','2026-12-05','Competitie',2),
+        ('2026/2027','West','junioren-a','2026-12-12','InhaalOfBeker',2),
+        ('2026/2027','West','junioren-a','2026-12-19','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2027-01-16','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2027-01-23','Beker',NULL),
+        ('2026/2027','West','junioren-a','2027-01-30','Beker',NULL),
+        ('2026/2027','West','junioren-a','2027-02-06','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-02-13','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-02-20','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-a','2027-02-27','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-a','2027-03-06','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-03-13','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-03-20','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-03-27','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-a','2027-03-29','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2027-04-03','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-04-10','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-04-17','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-04-24','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-a','2027-05-08','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-05-15','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-a','2027-05-17','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2027-05-22','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-05-29','Competitie',3),
+        ('2026/2027','West','junioren-a','2027-06-05','InhaalOfBeker',3);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','junioren-a','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'junioren-b')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','junioren-b','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','junioren-b','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','junioren-b','2026-08-29','Vrij',NULL),
+        ('2026/2027','West','junioren-b','2026-09-05','Competitie',1),
+        ('2026/2027','West','junioren-b','2026-09-12','Competitie',1),
+        ('2026/2027','West','junioren-b','2026-09-19','Competitie',1),
+        ('2026/2027','West','junioren-b','2026-09-26','Competitie',1),
+        ('2026/2027','West','junioren-b','2026-10-03','Competitie',1),
+        ('2026/2027','West','junioren-b','2026-10-10','Inhaal',1),
+        ('2026/2027','West','junioren-b','2026-10-17','Vrij',NULL),
+        ('2026/2027','West','junioren-b','2026-10-24','Vrij',NULL),
+        ('2026/2027','West','junioren-b','2026-10-31','Competitie',2),
+        ('2026/2027','West','junioren-b','2026-11-07','Competitie',2),
+        ('2026/2027','West','junioren-b','2026-11-14','Competitie',2),
+        ('2026/2027','West','junioren-b','2026-11-21','Competitie',2),
+        ('2026/2027','West','junioren-b','2026-11-28','Competitie',2),
+        ('2026/2027','West','junioren-b','2026-12-05','Competitie',2),
+        ('2026/2027','West','junioren-b','2026-12-12','Competitie',2),
+        ('2026/2027','West','junioren-b','2026-12-19','InhaalOfBeker',2),
+        ('2026/2027','West','junioren-b','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','junioren-b','2027-01-16','Inhaal',2),
+        ('2026/2027','West','junioren-b','2027-01-23','Beker',NULL),
+        ('2026/2027','West','junioren-b','2027-01-30','Beker',NULL),
+        ('2026/2027','West','junioren-b','2027-02-06','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-02-13','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-02-20','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-b','2027-02-27','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-b','2027-03-06','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-03-13','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-03-20','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-03-27','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-b','2027-03-29','Vrij',NULL),
+        ('2026/2027','West','junioren-b','2027-04-03','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-04-10','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-04-17','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-04-24','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-b','2027-05-08','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-05-15','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-b','2027-05-17','Vrij',NULL),
+        ('2026/2027','West','junioren-b','2027-05-22','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-05-29','Competitie',3),
+        ('2026/2027','West','junioren-b','2027-06-05','InhaalOfBeker',3);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','junioren-b','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'meiden')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','meiden','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','meiden','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','meiden','2026-08-29','Vrij',NULL),
+        ('2026/2027','West','meiden','2026-09-05','Competitie',1),
+        ('2026/2027','West','meiden','2026-09-12','Competitie',1),
+        ('2026/2027','West','meiden','2026-09-19','Competitie',1),
+        ('2026/2027','West','meiden','2026-09-26','Competitie',1),
+        ('2026/2027','West','meiden','2026-10-03','Competitie',1),
+        ('2026/2027','West','meiden','2026-10-10','Inhaal',1),
+        ('2026/2027','West','meiden','2026-10-17','Vrij',NULL),
+        ('2026/2027','West','meiden','2026-10-24','Vrij',NULL),
+        ('2026/2027','West','meiden','2026-10-31','Competitie',2),
+        ('2026/2027','West','meiden','2026-11-07','Competitie',2),
+        ('2026/2027','West','meiden','2026-11-14','Competitie',2),
+        ('2026/2027','West','meiden','2026-11-21','Competitie',2),
+        ('2026/2027','West','meiden','2026-11-28','Competitie',2),
+        ('2026/2027','West','meiden','2026-12-05','Competitie',2),
+        ('2026/2027','West','meiden','2026-12-12','Competitie',2),
+        ('2026/2027','West','meiden','2026-12-19','Inhaal',2),
+        ('2026/2027','West','meiden','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','meiden','2027-01-16','Vrij',NULL),
+        ('2026/2027','West','meiden','2027-01-23','Competitie',3),
+        ('2026/2027','West','meiden','2027-01-30','Competitie',3),
+        ('2026/2027','West','meiden','2027-02-06','Competitie',3),
+        ('2026/2027','West','meiden','2027-02-13','Competitie',3),
+        ('2026/2027','West','meiden','2027-02-20','Inhaal',3),
+        ('2026/2027','West','meiden','2027-02-27','Inhaal',3),
+        ('2026/2027','West','meiden','2027-03-06','Competitie',3),
+        ('2026/2027','West','meiden','2027-03-13','Competitie',3),
+        ('2026/2027','West','meiden','2027-03-20','Competitie',3),
+        ('2026/2027','West','meiden','2027-03-27','Inhaal',3),
+        ('2026/2027','West','meiden','2027-03-29','Vrij',NULL),
+        ('2026/2027','West','meiden','2027-04-03','Competitie',3),
+        ('2026/2027','West','meiden','2027-04-10','Competitie',3),
+        ('2026/2027','West','meiden','2027-04-17','Competitie',3),
+        ('2026/2027','West','meiden','2027-04-24','Competitie',3),
+        ('2026/2027','West','meiden','2027-05-08','Competitie',3),
+        ('2026/2027','West','meiden','2027-05-15','Inhaal',3),
+        ('2026/2027','West','meiden','2027-05-17','Vrij',NULL),
+        ('2026/2027','West','meiden','2027-05-22','Competitie',3),
+        ('2026/2027','West','meiden','2027-05-29','Competitie',3);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','meiden','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'pupillen')
+BEGIN
+    SET XACT_ABORT ON;
+    BEGIN TRANSACTION;
+    INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+    VALUES
+        ('2026/2027','West','pupillen','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','pupillen','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','pupillen','2026-08-29','Vrij',NULL),
+        ('2026/2027','West','pupillen','2026-09-05','Competitie',1),
+        ('2026/2027','West','pupillen','2026-09-12','Competitie',1),
+        ('2026/2027','West','pupillen','2026-09-19','Competitie',1),
+        ('2026/2027','West','pupillen','2026-09-26','Competitie',1),
+        ('2026/2027','West','pupillen','2026-10-03','Competitie',1),
+        ('2026/2027','West','pupillen','2026-10-10','Vrij',NULL),
+        ('2026/2027','West','pupillen','2026-10-17','Vrij',NULL),
+        ('2026/2027','West','pupillen','2026-10-24','Competitie',2),
+        ('2026/2027','West','pupillen','2026-10-31','Competitie',2),
+        ('2026/2027','West','pupillen','2026-11-07','Competitie',2),
+        ('2026/2027','West','pupillen','2026-11-14','Competitie',2),
+        ('2026/2027','West','pupillen','2026-11-21','Competitie',2),
+        ('2026/2027','West','pupillen','2026-11-28','Competitie',2),
+        ('2026/2027','West','pupillen','2026-12-05','Competitie',2),
+        ('2026/2027','West','pupillen','2026-12-19','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-01-16','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-01-23','Competitie',3),
+        ('2026/2027','West','pupillen','2027-01-30','Competitie',3),
+        ('2026/2027','West','pupillen','2027-02-06','Competitie',3),
+        ('2026/2027','West','pupillen','2027-02-13','Competitie',3),
+        ('2026/2027','West','pupillen','2027-02-20','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-02-27','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-03-06','Competitie',3),
+        ('2026/2027','West','pupillen','2027-03-13','Competitie',3),
+        ('2026/2027','West','pupillen','2027-03-20','Competitie',3),
+        ('2026/2027','West','pupillen','2027-03-27','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-03-29','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-04-03','Competitie',4),
+        ('2026/2027','West','pupillen','2027-04-10','Competitie',4),
+        ('2026/2027','West','pupillen','2027-04-17','Competitie',4),
+        ('2026/2027','West','pupillen','2027-04-24','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-05-08','Competitie',4),
+        ('2026/2027','West','pupillen','2027-05-15','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-05-17','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-05-22','Competitie',4),
+        ('2026/2027','West','pupillen','2027-05-29','Competitie',4),
+        ('2026/2027','West','pupillen','2027-06-05','Competitie',4);
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES ('2026/2027','West','pupillen','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    COMMIT TRANSACTION;
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2027/2028' AND [Regio] = 'West')
+BEGIN
+    INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
+    VALUES
+        ('2027/2028','West','junioren-a','alleen-startdatum','2027-09-04','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL),
+        ('2027/2028','West','junioren-b','alleen-startdatum','2027-09-04','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL),
+        ('2027/2028','West','meiden','alleen-startdatum','2027-09-04','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL),
+        ('2027/2028','West','pupillen','alleen-startdatum','2027-09-04','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL),
+        ('2027/2028','West','senioren-a','alleen-startdatum','2027-09-25','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL),
+        ('2027/2028','West','senioren-b','alleen-startdatum','2027-09-25','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL);
+END
+GO
