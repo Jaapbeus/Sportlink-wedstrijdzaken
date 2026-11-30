@@ -4654,55 +4654,55 @@ BEGIN
 END
 GO
 
-IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'junioren-a-schema12')
+IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Spoor] = 'junioren-a-divisie')
 BEGIN
     SET XACT_ABORT ON;
     BEGIN TRANSACTION;
     INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
     VALUES
-        ('2026/2027','West','junioren-a-schema12','2026-08-15','Vrij',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-08-22','Vrij',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-08-29','Beker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-09-05','Beker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-09-12','Beker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-09-19','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-09-26','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-10-03','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-10-17','InhaalOfBeker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-10-24','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-10-31','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-11-07','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-11-14','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-11-21','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-11-28','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-12-05','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-12-12','InhaalOfBeker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2026-12-19','Vrij',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-01-09','Vrij',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-01-16','Vrij',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-01-23','Beker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-01-30','Beker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-02-06','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-02-13','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-02-20','InhaalOfBeker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-02-27','InhaalOfBeker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-03-06','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-03-13','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-03-20','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-03-27','InhaalOfBeker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-03-29','Vrij',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-04-03','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-04-10','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-04-17','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-04-24','InhaalOfBeker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-05-08','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-05-15','InhaalOfBeker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-05-17','InhaalOfBeker',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-05-22','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-05-29','Competitie',NULL),
-        ('2026/2027','West','junioren-a-schema12','2027-06-05','Beker',NULL);
+        ('2026/2027','West','junioren-a-divisie','2026-08-15','Vrij',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-08-22','Vrij',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-08-29','Beker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-09-05','Beker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-09-12','Beker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-09-19','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-09-26','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-10-03','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-10-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-10-24','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-10-31','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-11-07','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-11-14','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-11-21','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-11-28','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-12-05','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-12-12','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2026-12-19','Vrij',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-01-09','Vrij',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-01-16','Vrij',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-01-23','Beker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-01-30','Beker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-02-06','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-02-13','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-02-20','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-02-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-03-06','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-03-13','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-03-20','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-03-27','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-03-29','Vrij',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-04-03','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-04-10','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-04-17','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-04-24','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-05-08','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-05-15','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-05-17','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-05-22','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-05-29','Competitie',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-06-05','Beker',NULL);
     INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
-    VALUES ('2026/2027','West','junioren-a-schema12','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
+    VALUES ('2026/2027','West','junioren-a-divisie','concept',NULL,'speeldagenkalender-veld-west-2026-2027.pdf; overgenomen 2026-11-30',NULL);
     COMMIT TRANSACTION;
 END
 GO
