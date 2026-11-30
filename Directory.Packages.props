@@ -33,7 +33,7 @@
     <PackageVersion Include="Azure.Storage.Queues" Version="12.28.1" />
 
     <!-- Database-clients -->
-    <PackageVersion Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+    <PackageVersion Include="Microsoft.Data.SqlClient" Version="8.0.0" />
     <PackageVersion Include="Npgsql" Version="10.0.3" />
     <!--
       #1748: directe pin van een transitieve dependency van Microsoft.Data.SqlClient (net9.0/net10.0-
