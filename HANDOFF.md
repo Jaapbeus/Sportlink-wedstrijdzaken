@@ -8,17 +8,20 @@ Orchestratorsessie claude-code-1b0c41af. Modelroutering: fact-check per issue me
 | #2003 | Geen defect in de repository: lokale git-configuratie reist nooit mee met een kloon; setup, verificatie en signalering bestaan al | Gesloten als "not planned", onderbouwing op het issue |
 | #2005 | Echt defect: een mislukte vrijgave van de sync-vergrendeling verving de uitkomst van een afgeronde run, op beide tiers | Fix op branch `feature/#2005-staging-lease-dispose` (versie 3.20.0.1), implementer Claude Code, reviewer Codex |
 
-**Open voor #2005:** review door Codex op de head-SHA van de PR, daarna de zelfmerge-regel; de wijziging gaat mee met de eerstvolgende release.
+**Open voor #2005 (PR #2010):** review ronde 1 door Codex gaf vier bevindingen (1× P2, 3× P3) en is verwerkt; ronde 2 op de nieuwe head-SHA, daarna de zelfmerge-regel; de wijziging gaat mee met de eerstvolgende release.
 
 **Uitgevoerd voor #2005:** build van beide tiers; de Postgres-integratietests van de lease in een eigen wegwerpdatabase (bestaande tests plus de nieuwe, de nieuwe vijf keer achter elkaar); de nieuwe SQL Server-test in een eigen wegwerpcontainer (rood vóór de fix, groen erna, op beide tiers); de debugcyclus offline tegen een wegwerpdatabase met GO van `Test-DebugGo.ps1` (services, versie 3.20.0.1, health, zeven schermen in een echte browser), tweemaal.
 
-**Niet uitgevoerd voor #2005 (telt niet als geslaagd):** de bestaande SQL Server-integratietests van de lease (ze vragen het volledige SQL Server-schema); `Test-App.ps1` (het script spreekt de gedeelde lokale databasecontainer aan, en die loopt achter op de migraties van `develop`; die database is bewust niet gewijzigd); de lokale CSP-controle op de Release-publicatie (BlazorAdmin is op het versienummer na ongewijzigd). De gewijzigde code zelf is lokaal alleen via de integratietests te raken: buiten productie slaat de synchronisatie zichzelf over.
+**Niet uitgevoerd voor #2005 (telt niet als geslaagd):** de bestaande SQL Server-integratietests van de lease (ze vragen het volledige SQL Server-schema); `Test-App.ps1` is na het bijwerken van de lokale database wel gedraaid, maar niet geslaagd: 35 geslaagd, 2 overgeslagen, 1 fout (de feedback-smoke vraagt GitHub-credentials, los van deze wijziging); de lokale CSP-controle op de Release-publicatie (BlazorAdmin is op het versienummer na ongewijzigd). De gewijzigde code zelf is lokaal alleen via de integratietests te raken: buiten productie slaat de synchronisatie zichzelf over.
 
-**Lokale omgeving:** de gedeelde lokale Postgres-database mist de migraties vanaf 044; de debugomgeving meldt daardoor "degraded" tot ze zijn toegepast.
+**Lokale omgeving:** de gedeelde lokale Postgres-database is op 2026-11-30 bijgewerkt (migraties 044 t/m 056, eigenaarsbesluit); `Test-DebugGo.ps1` geeft daarna GO met health ok.
 
-**Openstaande eigenaarsbesluiten:**
-1. De geplande CISO/DPO-scan draait in een verse kloon en meldt daardoor steeds dezelfde twee punten (#211, #239, #371, #514, #2002, #2003). De scanopdracht aanpassen is een wijziging van een automatisering en vraagt een eigenaarsopdracht.
-2. Tijdelijke databasefouten tijdens een run: nu vangt de volgende geplande run dat op, en elke gedeeltelijk mislukte run levert een automatisch issue op. Wel of geen herhaalpoging binnen de run is een ontwerpkeuze.
+**CI en de databasetests:** de jobs "PostDeployment op verse database" en "PostDeployment op verse Postgres-database" draaien de leasetests van beide tiers wel, inclusief de nieuwe; alleen de gewone compilejob slaat ze over.
+
+**Eigenaarsbesluiten van 2026-11-30:**
+1. De geplande CISO/DPO-scan draait in een verse kloon en meldt daardoor steeds dezelfde twee punten (#211, #239, #371, #514, #2002, #2003). Besluit: de scanopdracht blijft ongewijzigd; herhalingen worden gesloten met verwijzing naar #2002 en #2003.
+2. Tijdelijke databasefouten tijdens een run. Besluit: geen herhaalpoging binnen de run; de volgende geplande run vangt het op en elke gedeeltelijk mislukte run blijft een automatisch issue opleveren.
+3. E-mailverwerking weer aan met controle vooraf. Dit doet de eigenaar zelf op de pagina "App instellingen", sectie "E-mailantwoorden"; de oude procesinstellingen worden niet meer gelezen (zie #2011 voor de verouderde documentatie hierover).
 
 **Bewust niet opgepakt:** `scripts/dev/Start-Debug.ps1` controleert alleen het patroonbestand en niet `core.hooksPath`; `Test-App.ps1` dekt dat in dezelfde cyclus af.
 
