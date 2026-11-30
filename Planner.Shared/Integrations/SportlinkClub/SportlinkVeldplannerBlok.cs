@@ -16,9 +16,12 @@ namespace Planner.Shared.Integrations.SportlinkClub;
 /// <param name="ExternalMatchId">Het wedstrijdnummer van de bond (ons <c>wedstrijdnummer</c>). Het veldplanner-antwoord zelf
 /// draagt dit niet; het wordt eenmalig per <paramref name="PublicMatchId"/> opgevraagd en bewaard (onveranderlijk) en hier
 /// ingevuld door <c>VeldplannerBlokSynchronisatie</c>. <c>null</c> = nog niet bekend.</param>
+/// <param name="AanvangsTijd">De aftraptijd zoals Sportlink hem geeft ("HH:mm"), dus zónder het inloopdeel dat
+/// <paramref name="StartTijd"/> naar voren schuift. Alleen om een blok te vergelijken met de aanvangstijd van een eigen
+/// regel (#2012); de weergave gebruikt <paramref name="StartTijd"/>. Geen onderdeel van de opslag of de hash.</param>
 public sealed record SportlinkVeldplannerBlok(
     string Label, string Veld, string StartTijd, decimal Veldafmeting, int DuurMinuten, string? PublicMatchId,
-    long? ExternalMatchId = null);
+    long? ExternalMatchId = null, string? AanvangsTijd = null);
 
 /// <summary>Vertaalt de respons van <c>competition/facilityoccupation/FacilityOccupation</c> naar blokken.</summary>
 public static class SportlinkVeldplannerParser
@@ -55,7 +58,7 @@ public static class SportlinkVeldplannerParser
 
             resultaat.Add(new SportlinkVeldplannerBlok(
                 $"{Team(m, "Home")} - {Team(m, "Away")}", veldTekst, begin.ToString("HH:mm"), afmeting, totaal,
-                Tekst(m, "PublicMatchId")));
+                Tekst(m, "PublicMatchId"), AanvangsTijd: starttijd.ToString("HH:mm")));
         }
         return resultaat;
     }
