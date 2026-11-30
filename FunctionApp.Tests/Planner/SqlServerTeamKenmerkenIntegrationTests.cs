@@ -105,20 +105,20 @@ public class SqlServerTeamKenmerkenIntegrationTests
         await using var db = await OpenMetBreedSeizoenAsync();
         await MetBypassAsync(async () =>
         {
-            var lijst = Waarde<List<TeamKenmerkDto>>(await AdminTeamKenmerkenFunction.Get(Verzoek(), Context()));
+            var lijst = Waarde<List<TeamKenmerkDto>>(await AdminTeamKenmerkenEndpoints.Get(Verzoek(), Context()));
             lijst.Select(t => t.TeamId).Should().Contain([db.TeamId1, db.TeamId2]);
 
-            StatusVan(await AdminTeamKenmerkenFunction.CategoriePut(Verzoek("""{"categorie":"B"}"""), db.TeamId1, Context())).Should().Be(200);
-            StatusVan(await AdminTeamKenmerkenFunction.CategoriePut(Verzoek("""{"categorie":null}"""), db.TeamId2, Context())).Should().Be(200);
-            StatusVan(await AdminTeamKenmerkenFunction.CategoriePut(Verzoek("""{"categorie":"C"}"""), db.TeamId1, Context())).Should().Be(400);
-            StatusVan(await AdminTeamKenmerkenFunction.CategoriePut(Verzoek("""{"categorie":"b"}"""), db.TeamId1, Context())).Should().Be(400);
-            StatusVan(await AdminTeamKenmerkenFunction.CategoriePut(Verzoek("""{"categorie":"A"}"""), -5, Context())).Should().Be(404);
+            StatusVan(await AdminTeamKenmerkenEndpoints.CategoriePut(Verzoek("""{"categorie":"B"}"""), db.TeamId1, Context())).Should().Be(200);
+            StatusVan(await AdminTeamKenmerkenEndpoints.CategoriePut(Verzoek("""{"categorie":null}"""), db.TeamId2, Context())).Should().Be(200);
+            StatusVan(await AdminTeamKenmerkenEndpoints.CategoriePut(Verzoek("""{"categorie":"C"}"""), db.TeamId1, Context())).Should().Be(400);
+            StatusVan(await AdminTeamKenmerkenEndpoints.CategoriePut(Verzoek("""{"categorie":"b"}"""), db.TeamId1, Context())).Should().Be(400);
+            StatusVan(await AdminTeamKenmerkenEndpoints.CategoriePut(Verzoek("""{"categorie":"A"}"""), -5, Context())).Should().Be(404);
 
-            StatusVan(await AdminTeamKenmerkenFunction.SnipperdagPut(Verzoek("""{"gebruikt":true}"""), db.TeamId1, Context())).Should().Be(200);
-            StatusVan(await AdminTeamKenmerkenFunction.SnipperdagPut(Verzoek("""{}"""), db.TeamId1, Context())).Should().Be(400);
-            StatusVan(await AdminTeamKenmerkenFunction.SnipperdagPut(Verzoek("""{"gebruikt":true}"""), -5, Context())).Should().Be(404);
+            StatusVan(await AdminTeamKenmerkenEndpoints.SnipperdagPut(Verzoek("""{"gebruikt":true}"""), db.TeamId1, Context())).Should().Be(200);
+            StatusVan(await AdminTeamKenmerkenEndpoints.SnipperdagPut(Verzoek("""{}"""), db.TeamId1, Context())).Should().Be(400);
+            StatusVan(await AdminTeamKenmerkenEndpoints.SnipperdagPut(Verzoek("""{"gebruikt":true}"""), -5, Context())).Should().Be(404);
 
-            var daarna = Waarde<List<TeamKenmerkDto>>(await AdminTeamKenmerkenFunction.Get(Verzoek(), Context()));
+            var daarna = Waarde<List<TeamKenmerkDto>>(await AdminTeamKenmerkenEndpoints.Get(Verzoek(), Context()));
             var team1 = daarna.Single(t => t.TeamId == db.TeamId1);
             team1.Categorie.Should().Be("B");
             team1.SnipperdagGebruikt.Should().BeTrue();
@@ -133,7 +133,7 @@ public class SqlServerTeamKenmerkenIntegrationTests
         await using var db = await TeamRoosterSqlOmgeving.OpenAsync();
         await db.ExecAsync("DELETE FROM dbo.ClubSeason WHERE ClubCode = @club");
         await MetBypassAsync(async () =>
-            StatusVan(await AdminTeamKenmerkenFunction.SnipperdagPut(Verzoek("""{"gebruikt":true}"""), db.TeamId1, Context())).Should().Be(404));
+            StatusVan(await AdminTeamKenmerkenEndpoints.SnipperdagPut(Verzoek("""{"gebruikt":true}"""), db.TeamId1, Context())).Should().Be(404));
     }
 
     [SqlServerFact]
@@ -165,7 +165,8 @@ public class SqlServerTeamKenmerkenIntegrationTests
                 Verzoek(query: $"?weergave=speeldagen&team={Uri.EscapeDataString(TeamRoosterSqlOmgeving.Team1)}"), Context());
             opNaam.Should().BeOfType<OkObjectResult>();
 
-            StatusVan(await PlannerFunction.GetTeamSchedule(Verzoek(query: "?weergave=speeldagen&teamId=-5"), Context())).Should().Be(404);
+            StatusVan(await PlannerFunction.GetTeamSchedule(Verzoek(query: "?weergave=speeldagen&teamId=99999999"), Context())).Should().Be(404);
+            StatusVan(await PlannerFunction.GetTeamSchedule(Verzoek(query: "?weergave=speeldagen&teamId=-5"), Context())).Should().Be(400);
             StatusVan(await PlannerFunction.GetTeamSchedule(Verzoek(query: "?weergave=speeldagen"), Context())).Should().Be(400);
             StatusVan(await PlannerFunction.GetTeamSchedule(Verzoek(query: $"?weergave=speeldagen&teamId={db.TeamId1}&veldVanaf=morgen"), Context())).Should().Be(400);
         });

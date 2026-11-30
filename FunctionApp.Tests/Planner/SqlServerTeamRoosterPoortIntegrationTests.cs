@@ -224,7 +224,8 @@ public class SqlServerTeamRoosterPoortIntegrationTests
 
     private static RoosterWedstrijd Oefen(long? code, string veld = "Veld 1", string tegenstander = "Vriendenteam") =>
         new(code, VeldDag, new TimeOnly(10, 0), ThuisUit.Thuis, tegenstander, WedstrijdSoort.Oefenwedstrijd,
-            WedstrijdStatus.Gepland, null, null, null, veld, null, null, code is null);
+            WedstrijdStatus.Gepland, null, null, null, veld, null,
+            $"{TeamRoosterSqlOmgeving.Team1} - {tegenstander}", code is null);
 
     private static async Task ZetVeldDagAsync(TeamRoosterSqlOmgeving db, bool metCodeOefenwedstrijd, bool tweedeBoeking)
     {

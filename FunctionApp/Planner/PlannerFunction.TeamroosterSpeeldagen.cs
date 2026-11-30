@@ -14,16 +14,9 @@ namespace SportlinkFunction.Planner
         /// </summary>
         private static async Task<IActionResult> TeamRoosterAsync(HttpRequest req, ILogger log, string clubCode)
         {
-            var (vraag, fout) = TeamRoosterEndpointCore.LeesVraag(req.Query);
-            if (fout is not null) return fout;
-
-            log.LogInformation("GetTeamSchedule (speeldagen): team={Team}, teamId={TeamId}, club={Club}",
-                LogWaarde.Schoon(vraag!.TeamNaam), vraag.TeamId, LogWaarde.Schoon(clubCode));
-
-            var poort = new SqlServerTeamRoosterPoort(SystemUtilities.DatabaseConfig.ConnectionString, clubCode, log);
-            var uitkomst = await TeamRoosterOrkestratie.HaalOpAsync(
-                poort, vraag, NederlandseBedrijfsKlok.Vandaag(), DateTimeOffset.UtcNow);
-            return TeamRoosterEndpointCore.Vertaal(uitkomst, vraag);
+            log.LogInformation("GetTeamSchedule (speeldagen): club={Club}", LogWaarde.Schoon(clubCode));
+            return await TeamRoosterEndpointCore.VerwerkAsync(req.Query,
+                new SqlServerTeamRoosterPoort(SystemUtilities.DatabaseConfig.ConnectionString, clubCode, log));
         }
     }
 }

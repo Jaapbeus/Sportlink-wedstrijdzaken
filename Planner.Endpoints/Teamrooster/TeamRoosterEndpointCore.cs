@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Planner.Shared;
 using Planner.Shared.Email;
 
 namespace Planner.Endpoints.Teamrooster;
@@ -73,6 +74,20 @@ public static class TeamRoosterEndpointCore
             return (null, Fout("Query parameter 'veldAantal' moet een geheel getal zijn."));
 
         return (new TeamRoosterVraag(teamId, team.Length == 0 ? null : team, wedstrijdcode, veldVanaf, aantal), null);
+    }
+
+    /// <summary>
+    /// De hele aanroep voor een tier die alleen zijn poort levert: vraag lezen (400 bij een fout), rooster ophalen
+    /// met de Nederlandse datum van vandaag en de uitkomst vertalen. Tier-onafhankelijk; geen databasetoegang hier.
+    /// </summary>
+    public static async Task<IActionResult> VerwerkAsync(IQueryCollection query, ITeamRoosterPoort poort)
+    {
+        var (vraag, fout) = LeesVraag(query);
+        if (fout is not null) return fout;
+
+        var uitkomst = await TeamRoosterOrkestratie.HaalOpAsync(
+            poort, vraag!, NederlandseBedrijfsKlok.Vandaag(), DateTimeOffset.UtcNow);
+        return Vertaal(uitkomst, vraag!);
     }
 
     /// <summary>404 bij een onbekend team of een club zonder seizoen, anders 200 met het rooster.</summary>

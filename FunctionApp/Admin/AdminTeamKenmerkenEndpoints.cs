@@ -15,7 +15,7 @@ namespace SportlinkFunction.Admin;
 /// Wedstrijdzaken (<see cref="SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync"/>); het seizoen is dat van vandaag
 /// (Nederlandse datum). De tegenhanger op de Postgres-tier heeft dezelfde routes.
 /// </summary>
-public static class AdminTeamKenmerkenFunction
+public static class AdminTeamKenmerkenEndpoints
 {
     [Function("AdminTeamKenmerkenGet")]
     public static Task<IActionResult> Get(
@@ -38,15 +38,10 @@ public static class AdminTeamKenmerkenFunction
         int teamId,
         FunctionContext context) =>
         SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("AdminTeamKenmerkenCategoriePut"), "teamcategorie opslaan",
-            clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamCategorieAanvraag>(req, async verzoek =>
-            {
-                var fout = TeamKenmerkEndpointCore.ControleerCategorie(verzoek, out var categorie);
-                if (fout is not null) return fout;
-                return await AdminTeamKenmerkenRepository.ZetCategorieAsync(
-                        clubCode, SystemUtilities.DatabaseConfig.ConnectionString, teamId, categorie)
-                    ? new OkObjectResult(new { teamId, categorie })
-                    : new NotFoundObjectResult(new { error = TeamKenmerkEndpointCore.TeamNietGevondenMelding });
-            }));
+            clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamCategorieAanvraag>(req,
+                body => TeamKenmerkEndpointCore.ZetCategorieAsync(body, teamId, categorie =>
+                    AdminTeamKenmerkenRepository.ZetCategorieAsync(
+                        clubCode, SystemUtilities.DatabaseConfig.ConnectionString, teamId, categorie))));
 
     [Function("AdminTeamKenmerkenSnipperdagPut")]
     public static Task<IActionResult> SnipperdagPut(
@@ -56,18 +51,12 @@ public static class AdminTeamKenmerkenFunction
     {
         var log = context.GetLogger("AdminTeamKenmerkenSnipperdagPut");
         return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "snipperdag opslaan",
-            clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamSnipperdagAanvraag>(req, async verzoek =>
+            clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamSnipperdagAanvraag>(req, body =>
             {
-                var fout = TeamKenmerkEndpointCore.ControleerSnipperdag(verzoek, out var gebruikt);
-                if (fout is not null) return fout;
-
                 var cs = SystemUtilities.DatabaseConfig.ConnectionString;
-                var seizoen = await KiesSeizoenAsync(cs, clubCode, log);
-                if (seizoen is null)
-                    return new NotFoundObjectResult(new { error = TeamKenmerkEndpointCore.GeenSeizoenMelding });
-                return await AdminTeamKenmerkenRepository.ZetSnipperdagAsync(clubCode, cs, teamId, seizoen.Naam, gebruikt)
-                    ? new OkObjectResult(new { teamId, seizoen = seizoen.Naam, gebruikt })
-                    : new NotFoundObjectResult(new { error = TeamKenmerkEndpointCore.TeamNietGevondenMelding });
+                return TeamKenmerkEndpointCore.ZetSnipperdagAsync(body, teamId,
+                    async () => (await KiesSeizoenAsync(cs, clubCode, log))?.Naam,
+                    (seizoen, gebruikt) => AdminTeamKenmerkenRepository.ZetSnipperdagAsync(clubCode, cs, teamId, seizoen, gebruikt));
             }));
     }
 
