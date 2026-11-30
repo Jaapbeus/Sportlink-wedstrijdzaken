@@ -99,4 +99,33 @@ onderhoud moeten ze allebei bijgewerkt worden.
 Zie [docs/ARCHITECTUUR-AI-SERVICES.md](../ARCHITECTUUR-AI-SERVICES.md) voor de jaarlijkse
 onderhoudsplicht.
 
+## Kalender per spoor voor het teamrooster (#2032)
+
+Naast de weekendtabel hierboven heeft het teamrooster een kalender **per spoor**: per seizoen, regio en spoor
+(`pupillen`, `junioren-a`, `junioren-a-divisie`, `junioren-b`, `meiden`, `o23-a`, `o23-b`; waar de KNVB schema of
+niveau binnen een groep onderscheidt komt er een achtervoegsel, bijvoorbeeld `senioren-a-schema14`) de dagtypen en
+fases. Tabellen: `public.knvbkalenderspoordag` en `public.knvbkalenderversie` (Postgres), `dbo.KnvbKalenderSpoorDag`
+en `dbo.KnvbKalenderVersie` (SQL Server). Seed: `Database.Postgres/migrations/058_knvbkalenderspoor_seed.sql` en
+`Database/Script.PostDeployment1.sql`. Voor 2026/2027 is alleen regio West overgenomen, plus de startdatums van
+2027/2028; de kolom meiden categorie A, onduidelijke cellen en meerdaagse NC-blokken ontbreken bewust (een
+ontbrekende rij is veilig, een foute niet). Tracks zonder kalender (`senioren-a`, `senioren-b`) tonen
+*kalender ontbreekt*.
+
+**Status per spoor** (in `knvbkalenderversie`):
+
+| Status | Betekenis |
+|---|---|
+| `concept` | Overgenomen, nog niet gecontroleerd door de eigenaar. Telt niet als bruikbaar: elk KNVB-oordeel is `onbekend`. Alle geseede sporen staan hier |
+| `gecontroleerd` | De eigenaar heeft de overname naast de PDF gelegd. Pas dan geeft het teamrooster een KNVB-oordeel |
+| `alleen-startdatum` | Alleen de startdatum van het seizoen is bekend (bijvoorbeeld 2027/2028) |
+
+**Steekproef door de eigenaar.** Leg per spoor een aantal datums (de dagtypen rond een fasewissel, een feestdag en
+een inhaaldag) naast de PDF in `2026-2027/`. Klopt het, dan zet een **nieuwe migratie** de status op
+`gecontroleerd` met de controledatum (plus de SQL Server-tegenhanger in `Script.PostDeployment1.sql`). Klopt het
+niet, dan vervangt een nieuwe migratie in één transactie alle rijen van dat seizoen, die regio en dat spoor en werkt
+de versierij bij. Een bestaande migratie wordt nooit gewijzigd.
+
+**Een spoor vervangen** (nieuw seizoen of nieuwe regio): voeg bij het seizoenswissel per spoor de rijen toe met
+status `concept`, laat de eigenaar de steekproef doen en markeer daarna als `gecontroleerd`, op beide tiers.
+
 Toekomstige automatische import: zie open feature request op GitHub.

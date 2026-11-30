@@ -5107,3 +5107,25 @@ bewaart elke tier een afgeleide kopie van wat de veldplanner toont.
 Postgres `public.syncjobphaselog` (migratie 053) en SQL Server `dbo.SyncJobPhaseLog` bewaren dezelfde vaste fasestatussen, reden-codes, UTC-start/einde en aantallen. De sleutel bevat job, poging en fase; een samengestelde verwijzing naar job en ClubCode bewaakt de clubgrens. Postgres activeert RLS zonder policies. Indexen ondersteunen clubgebonden jobvragen en retentie-opruiming. De wijziging is additief en compatibel met de vorige applicatiecode.
 
 `SyncLogPolicy.RetentionDays` is de enige bewaartermijn: 30 dagen. `SyncLogWriter` is gedeeld en best-effort; SQL en parameterbinding blijven per tier. Upserts controleren onder een rijlock de actuele poging en wijzigen een afgeronde fase niet opnieuw. De status-API geeft alleen vaste meldingen door, geen opgeslagen uitzonderingsberichten.
+
+## 89. Teamrooster: kalender per spoor, snipperdag en twee clubinstellingen op beide tiers (#2032)
+
+Additief, op beide tiers (zelfde kolommen; Postgres in `public` met kleine letters, SQL Server in `dbo`):
+
+| Postgres | SQL Server | Inhoud |
+|---|---|---|
+| `knvbkalenderspoordag` | `KnvbKalenderSpoorDag` | Per seizoen, regio, spoor en datum het dagtype (`Competitie`, `Beker`, `Inhaal`, `InhaalOfBeker`, `Vrij`, `NC`) en de fase |
+| `knvbkalenderversie` | `KnvbKalenderVersie` | Per seizoen, regio en spoor de status (`gecontroleerd`, `concept`, `alleen-startdatum`), startdatum, bronversie en controledatum. Geen rij = kalender ontbreekt |
+| `teamsnipperdag` | `TeamSnipperdag` | Per club, team en seizoen of de snipperdag is gebruikt; zonder gebruikersnaam |
+| `appsettings.speeldag`, `appsettings.doordeweekstoegestaan` | `AppSettings.Speeldag`, `AppSettings.DoordeweeksToegestaan` | Vaste speeldag (`zaterdag`/`zondag`, standaard zaterdag) en of doordeweekse data mogen (standaard uit) |
+
+**Postgres:** migratie `057_teamrooster.sql` (tabellen, kolommen) en `058_knvbkalenderspoor_seed.sql` (kalender
+2026/2027 regio West plus de startdatums van 2027/2028, idempotent via `ON CONFLICT DO NOTHING`). De drie nieuwe
+tabellen krijgen in dezelfde migratie `ENABLE ROW LEVEL SECURITY`, zonder policies (#1198). **SQL Server:** de
+tabellen staan in `Database/dbo/Tables/` en de idempotente seed in `Database/Script.PostDeployment1.sql`.
+
+De geseede kalender heeft status `concept`: een concept telt niet als bruikbaar voor een KNVB-oordeel. Wie hem na
+controle als `gecontroleerd` markeert, doet dat als **nieuwe migratie** (en SQL Server-tegenhanger), nooit door
+`058` te wijzigen. Een correctie van een kalender werkt hetzelfde: een nieuwe migratie vervangt in één transactie
+alle rijen van seizoen + regio + spoor en werkt de versierij bij (status, bronversie, `gecontroleerdop`).
+Zie [knvb-speeldagenkalenders/README.md](knvb-speeldagenkalenders/README.md).

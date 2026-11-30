@@ -18,8 +18,18 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Added
+- **Teamrooster** (#2032). De nieuwe pagina *Teamrooster* en `GET /api/planner/team-schedule?weergave=speeldagen` tonen als vooranalyse vóór de beschikbaarheidscheck per speeldag of het team al een competitie- of bekerwedstrijd heeft, of de dag vrij is of het programma nog onbekend is, met per vrije dag het veldoordeel, het KNVB-oordeel en een rang voor de voorstelbare dagen. Elke ingelogde gebruiker mag het rooster lezen; een onbekende kalender, spoor of regel geeft altijd *onbekend*. Op beide databasetiers.
+- **KNVB-regels en kalender per spoor** (#2032). De regels voor 2026/2027 staan als gegevens met bronnen in `Planner.Shared/Knvb/`; de speeldagenkalender is per spoor opgeslagen (`knvbkalenderversie`, `knvbkalenderspoordag`). De overgenomen kalender (regio West) heeft de status *concept* tot de eigenaar hem heeft gecontroleerd; zolang is elk KNVB-oordeel *onbekend*.
+- **Clubinstellingen Speeldag en Doordeweeks toegestaan** (#2032) op de pagina App instellingen: de vaste speeldag (zaterdag of zondag) en of een doordeweekse datum op het rooster mag staan.
+- **Teamkenmerken** (#2032). De pagina *Teamkenmerken* en de endpoints `GET /api/beheer/teams/kenmerken`, `PUT /api/beheer/teams/{teamId}/categorie` en `PUT /api/beheer/teams/{teamId}/snipperdag` leggen per team de KNVB-categorie (A of B; leeg telt als B, standaard) en of de snipperdag is gebruikt vast. Wijzigen kan alleen een beheerder of wedstrijdzaken. Twee nieuwe menusleutels: `menu.teamrooster` en `menu.instellingen.teamkenmerken`.
+
 ### Changed
 - De bewaartermijn van het mutatie-auditlog (365 dagen, per club instelbaar) is door de eigenaar bevestigd als definitief beleid; de DPO-besluiten over de relatiecode-prefill in `docs/SPORTLINK-WEB-EXTENSION.md` §8 zijn daarmee vastgelegd. Alleen documentatie en een commentaarwijziging, geen gedragswijziging (#2033).
+- `GET /api/beheer/teams/keuzelijst` is leesbaar voor elke ingelogde gebruiker, zodat het Teamrooster het teamkeuzeveld kan vullen (#2032).
+
+### Fixed
+- `seizoenEinde` van `GET /api/planner/team-schedule` is nu het einde van het seizoen dat de datum van vandaag bevat; eerder was het het laatste einde in de seizoenstabel, waardoor het schema te ver doorliep (#2032).
 
 ## [3.20.1.0] — 2026-11-30
 

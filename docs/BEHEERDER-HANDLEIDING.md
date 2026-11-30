@@ -1372,6 +1372,49 @@ leermoment stuurt namelijk hoe toekomstige e-mail wordt afgehandeld.
 
 ---
 
+## 16b. Teamrooster, Teamkenmerken en clubspeeldag (#2032)
+
+### Teamrooster (`/teamrooster`)
+
+Elke ingelogde gebruiker ziet de pagina *Teamrooster* in het hoofdmenu (volgens *Rechten per rol*, §19a:
+`menu.teamrooster`). Het is een **vooranalyse**: de beschikbaarheidscheck blijft daarna nodig.
+
+1. Kies een team (zoek op naam) en eventueel een wedstrijd. Zonder wedstrijd ziet u alle speeldagen; met een
+   wedstrijd toont de pagina welke dagen voorstelbaar zijn voor die verplaatsing of inhaalwedstrijd.
+2. De kop toont categorie (A, B of *B (standaard)*), spoor, fase, situatie, wie beslist, de status van de
+   KNVB-kalender en wanneer de gegevens voor het laatst zijn bijgewerkt, plus eventuele meldingen en de snipperdag.
+3. Per speeldag staat de status: **bezet** (het team heeft die dag al een competitie- of bekerwedstrijd; een
+   oefenwedstrijd telt als vrij), **vrij**, of **programma onbekend** (het programma is nog niet gepubliceerd of de
+   gegevens zijn ouder dan 48 uur). Bij een gekozen wedstrijd komen daar het veld, het KNVB-oordeel en welk akkoord
+   nodig is bij. De filters *Voorstelbaar voor deze wedstrijd* en *Alleen vrij* verkleinen de lijst.
+4. Zolang de KNVB-kalender van het spoor de status *concept* heeft (zo is de overgenomen kalender 2026/2027
+   geleverd), is elk KNVB-oordeel *onbekend* en is dus geen dag voorstelbaar; het veldoordeel en de bezetting
+   werken wel.
+
+Het vakje *Snipperdag gebruikt dit seizoen* in de kop mag alleen een beheerder of wedstrijdzaken wijzigen.
+
+### Teamkenmerken (`/instellingen/teamkenmerken`)
+
+In de groep WZ Instellingen (`menu.instellingen.teamkenmerken`). Per team stelt u de **categorie** (A of B) in; leeg
+telt als B en staat als *B (standaard)*. Een handmatige keuze wint van de categorie die uit de Sportlink-
+competitietekst volgt. Daarnaast het vakje *Snipperdag gebruikt* (per team en seizoen). Kies **Opslaan** per rij.
+Wijzigen kan alleen een beheerder of wedstrijdzaken; anderen krijgen een melding.
+
+### Clubspeeldag en doordeweekse data (`/instellingen`, App instellingen)
+
+- **Speeldag**: zaterdag (standaard) of zondag; het rooster toont die weekdag als speeldag.
+- **Doordeweekse data tonen op het teamrooster**: standaard uit. Aan: doordeweekse data staan op het rooster, met
+  altijd het akkoord van de tegenstander nodig, en nooit in een automatisch e-mailvoorstel.
+
+### Een KNVB-kalenderspoor als gecontroleerd markeren
+
+Dat is **geen knop in de app**, maar een databasewijziging via een **nieuwe migratie** (Postgres, plus de
+SQL Server-tegenhanger): de eigenaar controleert de overgenomen kalender per spoor met een steekproef tegen de PDF
+in `docs/knvb-speeldagenkalenders/2026-2027/` en laat daarna een migratie de status van seizoen + regio + spoor op
+`gecontroleerd` zetten. Een bestaande migratie wordt nooit gewijzigd. Zie `docs/knvb-speeldagenkalenders/README.md`.
+
+---
+
 ## 17. KNVB-verzetten zonder datum (`/instellingen`)
 
 ### Wat doet deze instelling?
