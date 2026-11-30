@@ -197,8 +197,7 @@ prompt.
 ```bash
 # Groep (a) — functionele configuratie, waarden overnemen van de bestaande app:
 az functionapp config appsettings set -g "$RG" -n "$APP" --settings \
-  FETCH_SCHEDULE="[waarde]" EMAIL_POLL_SCHEDULE="[waarde]" EmailProcessorEnabled="[waarde]" \
-  EmailReviewMode="[waarde]" EmailReviewRecipient="[waarde]" \
+  FETCH_SCHEDULE="[waarde]" EMAIL_POLL_SCHEDULE="[waarde]" \
   GitHubOwner="[waarde]" GitHubRepo="[waarde]" \
   AzureSubscriptionId="[waarde]" AzureResourceGroupName="[resourcegroep]" \
   AzureFunctionAppName="func-[clubcode]-sportlink-flex"
@@ -210,6 +209,10 @@ az functionapp config appsettings set -g "$RG" -n "$APP" --settings "POSTGRES_CO
 # GraphMailbox, GitHubPat, OpenAiApiKey, MICROSOFT_PROVIDER_AUTHENTICATION_SECRET (alleen als Easy
 # Auth hem gebruikt — #1064 meldt clientSecretSettingName = null, dan niet nodig).
 ```
+
+De instellingen voor e-mailverwerking, review en de review-ontvanger staan per club in de database.
+Controleer ze voor de primaire club via **Admin → App instellingen → E-mailantwoorden**. Voor
+bestaande proceswaarden is er een [eenmalige import per club](EMAIL-VERWERKING.md#eenmalige-overname-van-bestaande-privéwaarden-1977).
 
 Drie afwijkingen van "gewoon overnemen":
 

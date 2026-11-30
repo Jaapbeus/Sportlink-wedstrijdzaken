@@ -883,10 +883,11 @@ Audit trail en conversatie-tracking voor alle verwerkte emails.
 | `GraphClientSecret` | Client secret (encrypted at rest in App Settings) |
 | `GraphMailbox` | Coordinator mailbox adres |
 | `OpenAiApiKey` | OpenAI API key (encrypted at rest in App Settings) |
-| `EmailProcessorEnabled` | Kill-switch (`true`/`false`) |
-| `EmailReviewMode` | `true` = antwoorden naar review-mailbox (Fase 1) |
-| `EmailReviewRecipient` | Review-mailbox adres (Fase 1) |
 | `EMAIL_POLL_SCHEDULE` | CRON-expressie; sjabloonwaarde `0 */10 * * * *` (elke 10 minuten; kostenschatting: `MONITORING.md`, Flex-tegoed) |
+
+De schakelaars voor verwerking en review en het optionele reviewadres staan per club in
+**Admin → App instellingen → E-mailantwoorden**. De timer leest de instellingen van de primaire
+club en de e-mailtester die van de geselecteerde club. Zie [E-mailverwerking](EMAIL-VERWERKING.md).
 
 ### Kostenanalyse (maandelijks)
 
