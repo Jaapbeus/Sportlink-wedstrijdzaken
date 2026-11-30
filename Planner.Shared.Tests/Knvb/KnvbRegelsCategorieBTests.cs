@@ -102,6 +102,17 @@ public class KnvbRegelsCategorieBTests
         uitkomst.Akkoord.Should().Be(AkkoordNodig.Tegenstander | AkkoordNodig.MeldenBijKnvb);
     }
 
+    [Theory]
+    [InlineData("2026-11-21")] // de eigen, afgelaste datum zelf
+    [InlineData("2026-11-14")] // een datum vóór de oorspronkelijke datum
+    public void AfgelasteWedstrijd_WordtNooitOpOfVoorDeOorspronkelijkeDatumVoorgesteld(string kandidaat)
+    {
+        var uitkomst = Beoordeel(Ctx(situatie: Situatie.Inhalen, origineel: "2026-11-21"), kandidaat, "2026-11-01");
+
+        uitkomst.Oordeel.Should().Be(DatumOordeel.PastNiet);
+        uitkomst.Reden.Should().Contain("na de oorspronkelijke datum");
+    }
+
     [Fact]
     public void UitwedstrijdVoegtThuisclubToeBijPast()
         => Beoordeel(Ctx(thuisUit: ThuisUit.Uit), "2026-12-05", "2026-11-01").Akkoord

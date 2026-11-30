@@ -36,6 +36,9 @@ public sealed class KnvbRegelset2026_2027 : IKnvbRegelset
             return b.PastNiet(AkkoordNodig.Geen, null, "De datum ligt niet na vandaag.");
         if (wie == Knvb.WieBeslist.Knvb)
             return b.Onbekend(AkkoordNodig.Knvb, null, "De KNVB plant deze wedstrijd opnieuw in.");
+        // Een afgelaste wedstrijd wordt ingehaald, dus nooit op of vóór de datum waarop hij niet doorging.
+        if (context.Situatie == Situatie.Inhalen && kandidaat <= context.OorspronkelijkeDatum)
+            return b.PastNiet(AkkoordNodig.Geen, null, "Een afgelaste wedstrijd wordt ingehaald na de oorspronkelijke datum.");
         if (context.Soort == WedstrijdSoort.Oefenwedstrijd)
             return b.Past(AkkoordNodig.Tegenstander, null, "Voor een oefenwedstrijd gelden geen KNVB-regels; overleg met de tegenstander.");
 
