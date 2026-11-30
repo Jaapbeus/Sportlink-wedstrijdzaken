@@ -25,7 +25,7 @@ public static class TeamRoosterOrkestratie
     private static readonly TimeSpan JobTerugblik = TimeSpan.FromDays(14);
     private const string DagdeelDoordeweeks = "avond";
 
-    private sealed record Voorbereiding(TeamRoosterInvoer Invoer, RoosterTeam Team, TimeOnly? GekozenAanvang);
+    private sealed record Voorbereiding(TeamRoosterInvoer Invoer, RoosterTeam Team, TimeOnly? GekozenAanvang, DateOnly? ClubHorizon);
 
     public static async Task<TeamRoosterUitkomst> HaalOpAsync(
         ITeamRoosterPoort poort, TeamRoosterVraag vraag, DateOnly vandaag, DateTimeOffset nuUtc)
@@ -106,7 +106,8 @@ public static class TeamRoosterOrkestratie
             dag.Oefenwedstrijd);
         var antwoord = await poort.ControleerVeldAsync(vraag);
         var invoer = voorbereiding.Invoer;
-        var gedekt = DekkingRegel.Beoordeel(invoer.Jobs, datum, invoer.NuUtc, MaxDekkingsLeeftijd).Gedekt;
+        var gedekt = DekkingRegel.Beoordeel(invoer.Jobs, datum, invoer.NuUtc, MaxDekkingsLeeftijd).Gedekt
+            && voorbereiding.ClubHorizon is { } horizon && datum <= horizon;
         return VeldUitkomstVertaling.Uit(antwoord, vraag.GewensteAanvang, dag.Oefenwedstrijd is not null, gedekt);
     }
 
@@ -156,7 +157,7 @@ public static class TeamRoosterOrkestratie
         };
         var gekozen = vraag.Wedstrijdcode is null ? null : wedstrijden.FirstOrDefault(w =>
             w.Wedstrijdcode == vraag.Wedstrijdcode && w.Status is WedstrijdStatus.Gepland or WedstrijdStatus.Afgelast);
-        return (null, new Voorbereiding(invoer, team, gekozen?.Aanvang));
+        return (null, new Voorbereiding(invoer, team, gekozen?.Aanvang, await poort.HaalClubProgrammaHorizonAsync()));
     }
 
     /// <summary>Met een wedstrijdcode: het seizoen van die wedstrijd; anders (of als ze niet bestaat) het seizoen van vandaag.</summary>

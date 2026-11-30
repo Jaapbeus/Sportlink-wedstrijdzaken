@@ -92,6 +92,33 @@ public class TeamRoosterOrkestratieTests
     }
 
     [Fact]
+    public async Task Ac13_GedektedagNaDeClubHorizon_IsVoorlopigEnNietVoorstelbaar()
+    {
+        var poort = Poort();
+        poort.Horizon = Jan23;
+
+        var u = await Haal(poort, Vraag(vanaf: Jan23, aantal: 2));
+
+        Dag(u, Jan23).Veld!.Oordeel.Should().Be(VeldOordeel.Slot);
+        Dag(u, Jan23).Voorstelbaar.Should().BeTrue("de horizon zelf telt nog mee");
+        Dag(u, Jan30).Veld!.Oordeel.Should().Be(VeldOordeel.Voorlopig);
+        Dag(u, Jan30).Voorstelbaar.Should().BeFalse();
+        poort.HorizonVragen.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task Ac13_ZonderClubProgramma_IsVeldVoorlopig()
+    {
+        var poort = Poort();
+        poort.Horizon = null;
+
+        var u = await Haal(poort, Vraag(vanaf: Jan23, aantal: 1));
+
+        Dag(u, Jan23).Veld!.Oordeel.Should().Be(VeldOordeel.Voorlopig);
+        Dag(u, Jan23).Voorstelbaar.Should().BeFalse();
+    }
+
+    [Fact]
     public async Task Ac13_JobOuderDan48Uur_DektNiet()
     {
         var poort = Poort();

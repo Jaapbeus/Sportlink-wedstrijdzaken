@@ -47,6 +47,13 @@ public interface ITeamRoosterPoort
     /// <summary>Is de snipperdag van het team in dit seizoen gebruikt?</summary>
     Task<bool> IsSnipperdagGebruiktAsync(int teamId, string seizoen);
 
+    /// <summary>
+    /// De laatste datum waarop de club een thuiswedstrijd heeft (competitie of beker, niet afgelast) in de
+    /// Sportlink-kopie; null als er geen is. Tot die datum reikt het programma van de club: daarna kan de
+    /// veldbezetting nog veranderen en is een veldoordeel hooguit voorlopig.
+    /// </summary>
+    Task<DateOnly?> HaalClubProgrammaHorizonAsync();
+
     /// <summary>De bestaande beschikbaarheidscheck voor één datum, met optioneel een uit te sluiten oefenwedstrijd.</summary>
     Task<IAntwoordBeschikbaarheid> ControleerVeldAsync(VeldControleVraag vraag);
 }
