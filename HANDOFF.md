@@ -1,6 +1,6 @@
 # HANDOFF — open punten na release v3.20.1.0 (stand 2026-11-30)
 
-v3.20.1.0 staat live. `develop` en `main` hebben dezelfde inhoud. Oudere overdrachten staan in de git-geschiedenis van dit bestand en in de gesloten issues.
+v3.20.1.0 staat live. Wat daarna op `develop` is gemerged, wacht op de volgende release: zie de tabel hieronder en `CHANGELOG.md` onder `[Unreleased]`. Oudere overdrachten staan in de git-geschiedenis van dit bestand en in de gesloten issues.
 
 ## Open werk
 
