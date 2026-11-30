@@ -59,6 +59,8 @@
     <!-- #1780: de twaalf overschrijfbare antwoordsjablonen (sleutel, uitleg, placeholders, standaardtekst);
          dezelfde bron als de e-mailverwerker die ze gebruikt. Alleen BCL. -->
     <Compile Include="../Planner.Shared/Email/AntwoordSjabloonCatalogus.cs" Link="Gedeeld/AntwoordSjabloonCatalogus.cs" />
+    <!-- #2032: de responsklassen van het teamrooster; dezelfde bron als de server (Planner.Endpoints). Alleen BCL. -->
+    <Compile Include="../Planner.Shared/Teamrooster/TeamRoosterContract.cs" Link="Gedeeld/TeamRoosterContract.cs" />
   </ItemGroup>
 
   <!-- #764: redactie van persoonsgegevens in de technische context van een feedbackmelding. Eén bron

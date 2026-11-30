@@ -4,6 +4,7 @@ using System.Text.Json;
 using AwesomeAssertions;
 using BlazorAdmin.Models;
 using BlazorAdmin.Services;
+using Planner.Shared.Teamrooster;
 using Xunit;
 
 namespace BlazorAdmin.Tests;

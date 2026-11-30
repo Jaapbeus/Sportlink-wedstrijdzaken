@@ -1,8 +1,12 @@
-namespace Planner.Endpoints.Teamrooster;
+using System;
+using System.Collections.Generic;
 
-// Antwoord van GET api/planner/team-schedule?weergave=speeldagen (#2032). Gewone klassen (geen link-compilatie);
+namespace Planner.Shared.Teamrooster;
+
+// Antwoord van GET api/planner/team-schedule?weergave=speeldagen (#2032): één bron van waarheid voor de server
+// (Planner.Endpoints) én de browser (BlazorAdmin koppelt dit bestand als bronbestand, alleen BCL). Gewone klassen;
 // de host serialiseert ze met System.Text.Json in camelCase. Datums zijn "yyyy-MM-dd", tijden "HH:mm"; enums zijn
-// tekst. De vorm komt overeen met BlazorAdmin/Models/AdminModels.Teamrooster.cs.
+// tekst, zodat een afwijkende vorm de hele pagina niet laat falen (parsen gebeurt in TeamroosterTijd).
 
 public sealed class TeamRoosterResponse
 {
