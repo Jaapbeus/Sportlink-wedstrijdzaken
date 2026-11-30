@@ -1,0 +1,52 @@
+using Planner.Shared.Email;
+using Planner.Shared.Knvb;
+using Planner.Shared.Teamrooster;
+
+namespace Planner.Endpoints.Teamrooster;
+
+/// <summary>Een team zoals het rooster het nodig heeft. <paramref name="HandmatigeCategorie"/> is "A", "B" of null.</summary>
+public sealed record RoosterTeam(int TeamId, string Naam, string? LeeftijdsCategorie, string? HandmatigeCategorie);
+
+/// <summary>Clubinstellingen voor het rooster; <paramref name="KnvbRegio"/> null of leeg = geen kalender te zoeken.</summary>
+public sealed record RoosterClubInstellingen(DayOfWeek Speeldag, bool DoordeweeksToegestaan, string? KnvbRegio);
+
+/// <summary>
+/// Eén veldcontrole voor één datum. <paramref name="GewensteAanvang"/> en <paramref name="Dagdeel"/> mogen null zijn;
+/// <paramref name="UitTeSluitenOefenwedstrijd"/> is de eigen oefenwedstrijd die op die dag niet meetelt (null = geen).
+/// </summary>
+public sealed record VeldControleVraag(
+    DateOnly Datum, string TeamNaam, string? LeeftijdsCategorie, TimeOnly? GewensteAanvang, string? Dagdeel,
+    RoosterWedstrijd? UitTeSluitenOefenwedstrijd);
+
+/// <summary>
+/// De gegevenspoort van het teamrooster (#2032): het enige dat een databasetier hoeft te leveren. Alle beslislogica
+/// zit in <see cref="TeamRoosterOrkestratie"/> en <c>Planner.Shared</c>. De instantie is gebonden aan één clubcode.
+/// </summary>
+public interface ITeamRoosterPoort
+{
+    /// <summary>Zoekt het team op id (voorkeur) of naam; null als onbekend.</summary>
+    Task<RoosterTeam?> ZoekTeamAsync(int? teamId, string? teamNaam);
+
+    /// <summary>Alle seizoenen van de club.</summary>
+    Task<IReadOnlyList<SeizoenPeriode>> HaalSeizoenenOpAsync();
+
+    /// <summary>
+    /// Alle wedstrijden van het team tussen twee datums (beide inclusief): elke status, thuis en uit, inclusief zelf
+    /// geplande oefenwedstrijden. Vertaal Sportlink-teksten met <see cref="SportlinkWedstrijdVertaling"/>.
+    /// </summary>
+    Task<IReadOnlyList<RoosterWedstrijd>> HaalWedstrijdenOpAsync(RoosterTeam team, DateOnly van, DateOnly totEnMet);
+
+    /// <summary>Synchronisatiejobs afgerond op of na het gegeven moment; vertaal met <see cref="DekkingJobVertaling"/>.</summary>
+    Task<IReadOnlyList<DekkingJob>> HaalDekkingJobsOpAsync(DateTimeOffset afgerondVanafUtc);
+
+    /// <summary>De kalender van seizoen + regio + spoor, of null als er geen versie bestaat.</summary>
+    Task<SpoorKalender?> HaalKalenderOpAsync(string seizoen, string regio, string spoor);
+
+    Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync();
+
+    /// <summary>Is de snipperdag van het team in dit seizoen gebruikt?</summary>
+    Task<bool> IsSnipperdagGebruiktAsync(int teamId, string seizoen);
+
+    /// <summary>De bestaande beschikbaarheidscheck voor één datum, met optioneel een uit te sluiten oefenwedstrijd.</summary>
+    Task<IAntwoordBeschikbaarheid> ControleerVeldAsync(VeldControleVraag vraag);
+}
