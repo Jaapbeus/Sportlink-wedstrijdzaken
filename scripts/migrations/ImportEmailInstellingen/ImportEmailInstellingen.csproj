@@ -9,6 +9,5 @@
     <ProjectReference Include="../../../Planner.Shared/Planner.Shared.csproj" />
     <PackageReference Include="Npgsql" />
     <PackageReference Include="Microsoft.Data.SqlClient" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" />
   </ItemGroup>
 </Project>
