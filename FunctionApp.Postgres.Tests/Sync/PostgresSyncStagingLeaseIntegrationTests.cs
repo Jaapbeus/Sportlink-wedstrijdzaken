@@ -1,7 +1,9 @@
 using AwesomeAssertions;
 using Database.Postgres.Tests;
 using FunctionApp.Postgres.Sync;
+using FunctionApp.Postgres.Tests.Email.TestDoubles;
 using FunctionApp.Tests.Sync;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
 using Planner.Shared.Sync;
@@ -104,6 +106,37 @@ public sealed class PostgresSyncStagingLeaseIntegrationTests
                 await ExecuteAsync($"ALTER TABLE his.teams DROP CONSTRAINT IF EXISTS {MergeFailureConstraint};");
             await CleanupAsync(clubCode);
         }
+    }
+
+    [PostgresFact]
+    public async Task DisposeAsync_VerbindingTijdensRunVerbroken_GooitNietEnGeeftLockVrij()
+    {
+        var log = new RecordingLogger();
+        var lease = await PostgresSyncStagingLease.TryAcquireAsync(ConnectionString, log: log);
+        lease.Should().NotBeNull();
+
+        await TerminateLockHolderAsync();
+
+        var dispose = async () => await lease!.DisposeAsync();
+        await dispose.Should().NotThrowAsync("een mislukte unlock mag de uitkomst van de run niet vervangen (#2005)");
+        log.Levels.Should().ContainSingle(level => level == LogLevel.Warning);
+
+        var opnieuw = await PostgresSyncStagingLease.TryAcquireAsync(ConnectionString);
+        opnieuw.Should().NotBeNull("het einde van de sessie geeft de advisory lock vrij");
+        await opnieuw!.DisposeAsync();
+    }
+
+    private static async Task TerminateLockHolderAsync()
+    {
+        await using var connection = new NpgsqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(
+            "SELECT pg_terminate_backend(pid) FROM pg_locks " +
+            "WHERE locktype = 'advisory' AND granted " +
+            "AND ((classid::bigint << 32) | objid::bigint) = @lockkey;", connection);
+        command.Parameters.AddWithValue("lockkey", PostgresSyncStagingLease.LockKey);
+        (await command.ExecuteScalarAsync()).Should().Be(true, "de lease moet een advisory lock houden");
+        await Task.Delay(500);
     }
 
     private static string TestClubCode() => "t" + Guid.NewGuid().ToString("N")[..12];

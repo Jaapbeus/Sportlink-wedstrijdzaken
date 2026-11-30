@@ -187,7 +187,7 @@ public static class SyncFunction
         var clubCode = loadedClubCode ?? PostgresAppSettings.GetSetting("clubCode")
             ?? throw new InvalidOperationException("Vereiste instelling 'clubcode' ontbreekt in public.appsettings.");
         var connectionString = connectionStringOverride ?? PostgresDatabaseConfig.ConnectionString;
-        await using var stagingLease = await PostgresSyncStagingLease.TryAcquireAsync(connectionString)
+        await using var stagingLease = await PostgresSyncStagingLease.TryAcquireAsync(connectionString, log: log)
             ?? throw new SyncAlreadyRunningException();
         if (beforeWindow is not null)
             await beforeWindow();

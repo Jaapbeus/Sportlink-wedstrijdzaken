@@ -1,6 +1,8 @@
 using AwesomeAssertions;
+using FunctionApp.Tests.Email.TestDoubles;
 using FunctionApp.Tests.Feedback;
 using Microsoft.Data.SqlClient;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Planner.Shared.Sync;
 using SportlinkFunction;
@@ -157,6 +159,40 @@ public sealed class SqlServerSyncStagingLeaseIntegrationTests
             await CleanupAsync(clubCode, priorSettings);
             SystemUtilities.AppSettings.ResetForTests();
         }
+    }
+
+    [SqlServerFact]
+    public async Task DisposeAsync_VerbindingTijdensRunVerbroken_GooitNietEnGeeftLockVrij()
+    {
+        var log = new RecordingLogger();
+        var lease = await SqlServerSyncStagingLease.TryAcquireAsync(log: log);
+        lease.Should().NotBeNull();
+
+        await KillLockHolderAsync();
+
+        var dispose = async () => await lease!.DisposeAsync();
+        await dispose.Should().NotThrowAsync("een mislukte release mag de uitkomst van de run niet vervangen (#2005)");
+        log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning);
+
+        var opnieuw = await SqlServerSyncStagingLease.TryAcquireAsync();
+        opnieuw.Should().NotBeNull("het einde van de sessie geeft de applock vrij");
+        await opnieuw!.DisposeAsync();
+    }
+
+    private static async Task KillLockHolderAsync()
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        await using var find = new SqlCommand(
+            "SELECT TOP 1 [request_session_id] FROM sys.dm_tran_locks " +
+            "WHERE [resource_type] = 'APPLICATION' AND [request_owner_type] = 'SESSION' AND [request_mode] = 'X';",
+            connection);
+        var sessionId = await find.ExecuteScalarAsync();
+        sessionId.Should().NotBeNull("de lease moet een sessie-applock houden");
+        // KILL accepteert geen parameter; het sessie-id komt uit de eigen DMV-query (een int).
+        await using var kill = new SqlCommand($"KILL {Convert.ToInt32(sessionId)};", connection);
+        await kill.ExecuteNonQueryAsync();
+        await Task.Delay(500);
     }
 
     private static string TestClubCode() => "t" + Guid.NewGuid().ToString("N")[..12];
