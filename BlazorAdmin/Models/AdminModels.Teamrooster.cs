@@ -14,6 +14,9 @@ public class TeamRoosterResponse
     public string? Speeldag { get; set; }
     public string? Categorie { get; set; }
     public bool CategorieIsStandaard { get; set; }
+
+    /// <summary>standaard | sportlink | handmatig.</summary>
+    public string? CategorieBron { get; set; }
     public string? Spoor { get; set; }
     public string? Regio { get; set; }
 

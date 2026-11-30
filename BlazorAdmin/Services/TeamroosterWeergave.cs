@@ -12,11 +12,22 @@ public static class TeamroosterWeergave
 {
     private static readonly CultureInfo Nl = new("nl-NL");
 
-    /// <summary>Een leeg veld telt als B en wordt zo getoond: "B (standaard)".</summary>
-    public static string CategorieTekst(string? categorie, bool isStandaard)
+    /// <summary>
+    /// Categorie met herkomst: "A (uit Sportlink)", "A (handmatig)", "B (handmatig)", "B (standaard)". Een leeg veld
+    /// of een onbekende bron zonder categorie telt als "B (standaard)".
+    /// </summary>
+    public static string CategorieTekst(string? categorie, bool isStandaard, string? bron = null)
     {
-        if (isStandaard || string.IsNullOrWhiteSpace(categorie)) return "B (standaard)";
-        return categorie.Trim().ToUpperInvariant();
+        if (string.IsNullOrWhiteSpace(categorie) || (isStandaard && string.IsNullOrWhiteSpace(bron)))
+            return "B (standaard)";
+        var letter = categorie.Trim().ToUpperInvariant();
+        return bron switch
+        {
+            "sportlink" => $"{letter} (uit Sportlink)",
+            "handmatig" => $"{letter} (handmatig)",
+            "standaard" => $"{letter} (standaard)",
+            _ => isStandaard ? $"{letter} (standaard)" : letter,
+        };
     }
 
     public static string SituatieTekst(string? situatie) => situatie switch

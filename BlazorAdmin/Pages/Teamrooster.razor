@@ -67,7 +67,7 @@ else if (_antwoord != null)
             <h2 class="h5 card-title">@_antwoord.Team <span class="text-muted">· seizoen @_antwoord.Seizoen</span></h2>
             <dl class="teamrooster-kop-lijst mb-2">
                 <dt>Categorie</dt>
-                <dd>@TeamroosterWeergave.CategorieTekst(_antwoord.Categorie, _antwoord.CategorieIsStandaard)</dd>
+                <dd>@TeamroosterWeergave.CategorieTekst(_antwoord.Categorie, _antwoord.CategorieIsStandaard, _antwoord.CategorieBron)</dd>
                 <dt>Spoor</dt>
                 <dd>@(string.IsNullOrWhiteSpace(_antwoord.Spoor) ? "Onbekend" : _antwoord.Spoor)</dd>
                 <dt>Fase</dt>
