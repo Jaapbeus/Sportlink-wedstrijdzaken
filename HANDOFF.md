@@ -1,3 +1,25 @@
+# HANDOFF — #2017 wisselende uitval van clubcode-tests (stand 2026-11-30)
+
+Orchestratorsessie claude-code-995f9c45, implementer Claude Code, reviewer Codex. Branch `feature/#2017-clubcode-tests-gedeelde-toestand`, worktree `.claude/worktrees/2017-995f9c45`. Modelroutering: zoekwerk met Haiku, reproductie, meting en implementatie met Sonnet, verificatie en publicatie door de orchestrator; geen escalatie naar een zwaarder model nodig.
+
+**Oorzaak (gemeten, niet het vermoeden uit het issue):** de drie importtests van de teambegeleiding (`TeambegeleidingImportRequestLimitTests`) roepen het echte endpoint aan. Dat laadt via `AdminEndpoint.ExecuteAsync` en `WaitForDatabaseAsync` alle instellingen uit de database in de procesbrede statische cache, nog voordat de aanvraag wordt bekeken, en de klasse ruimde die cache niet op. Testklassen draaien serieel, maar in een volgorde die per run verschilt. Een test die een lege cache verwacht faalde dus alleen als hij na deze klasse draaide en vóór de eerstvolgende klasse die de cache leegmaakt. Van gelijktijdig draaiende tests is geen sprake.
+
+**Bewijs:** nulmeting 2 van 6 volledige runs met SQL-verbinding met uitval, 0 zonder verbinding. Met een tijdelijke, niet-gecommitte meting op elke schrijf- en leegmaakactie van de cache: per run precies drie databaseladingen, alle drie uit deze klasse. Gerichte runs met alleen deze klasse en de getroffen klassen: uitval dan en slechts dan als de getroffen klasse erna draaide (8 van 8).
+
+**Oplossing (alleen tests en CHANGELOG):** beide `TeambegeleidingImportRequestLimitTests`-klassen (SQL Server en Postgres) maken de cache leeg vóór en na elke test. De vijf SQL Server-klassen die een lege cache verwachten (`ClubScopeTests`, `EmailTemplateServiceTests`, `BerichtResponseGeneratorClubSettingsTests`, `EmailAiVeldEnAutomatischeAfzenderTests`, `MultiDatumAfsluitzinTests`) maken hem zelf leeg. De Postgres-tegenhanger van de pipeline-test deed dat al.
+
+**Uitgevoerd:** build van beide testprojecten; tien opeenvolgende volledige runs van `FunctionApp.Tests` met SQL-verbinding zonder uitval (1234 geslaagd, 4 overgeslagen, 0 gefaald per run; in zeven van de tien draaide minstens één getroffen klasse na de importtests); volledige run zonder verbinding (1113 geslaagd, 125 overgeslagen); `FunctionApp.Postgres.Tests` zonder database (918 geslaagd, 307 overgeslagen). Mutatieproef op de gerichte runs: alleen de opruiming in de importtests volstaat, alleen het leegmaken in de getroffen klassen volstaat, en zonder beide komt de uitval terug. De vier overgeslagen tests zijn `SportlinkFixtureSyncIntegrationTests`, die vast op overslaan staan.
+
+**Niet uitgevoerd (telt niet als geslaagd):** de Postgres-importtests zijn lokaal niet tegen een database gedraaid; dat de cache daar gevuld achterbleef is gelezen in de code, niet gemeten. De job "PostDeployment op verse Postgres-database" draait ze wel. `Test-App.ps1`, de debugcyclus en de browsercontrole zijn niet gedaan: de wijziging raakt geen app-code en de gedeelde debugomgeving is niet gereserveerd.
+
+**Waarom CI dit nooit toonde:** de gewone teststap draait zonder SQL-verbinding en de SQL Server-stap draait alleen een vaste lijst klassen. De getroffen tests en de verbinding komen in CI dus nooit samen.
+
+**Open voor de eigenaar:**
+1. Vastleggen en bewaken van de regel "een test die de instellingencache vult ruimt hem op; een test die hem leeg verwacht maakt hem eerst leeg". Er is nu geen document en geen controle voor.
+2. In enkele integratietests staat het vullen van de cache vóór het `try`-blok (onder meer `SqlServerSyncStagingLeaseIntegrationTests`, `TeamContactDoorstuurPersistentieIntegrationTests`, en op Postgres de `InitializeAsync` van twee `BerichtPipeline…IntegrationTests`). Een fout precies daartussen laat de cache gevuld achter. Niet aangepast: buiten de scope van #2017 en alleen merkbaar als die test zelf al faalt.
+
+---
+
 # HANDOFF — triage #2002, #2003, #2005 (eindstand 2026-11-30)
 
 Orchestratorsessie claude-code-1b0c41af. Modelroutering: fact-check per issue met Haiku (drie parallelle read-only agents), implementatie met Sonnet, verificatie en publicatie door de orchestrator.
