@@ -13,6 +13,9 @@ internal sealed class SqlServerSyncStagingLease : IAsyncDisposable
 
     private readonly ILogger? _log;
 
+    // Alleen voor diagnostiek en tests: het server-sessie-id (spid) dat de applock houdt.
+    internal int SessieId => _connection.ServerProcessId;
+
     private SqlServerSyncStagingLease(SqlConnection connection, ILogger? log)
     {
         _connection = connection;
@@ -67,10 +70,10 @@ internal sealed class SqlServerSyncStagingLease : IAsyncDisposable
         // is ClearPool niet nodig: een mislukte release kan geen lock op een gepoolde verbinding laten staan.
         catch (Exception ex) when (ex is DbException or IOException or InvalidOperationException)
         {
-            // Vaste tekst en alleen het type: een exceptiebericht kan servernamen bevatten.
+            // Vaste tekst, het type en het SQL-foutnummer: een exceptiebericht kan servernamen bevatten.
             _log?.LogWarning(
-                "Vrijgeven van de staging-lease is mislukt; de lock vervalt met het sluiten van de sessie ({ExceptionType}).",
-                ex.GetType().Name);
+                "Vrijgeven van de staging-lease is mislukt; de lock vervalt met het sluiten van de sessie ({ExceptionType}, {SqlFoutnummer}).",
+                ex.GetType().Name, ex is SqlException sql ? sql.Number.ToString() : "geen");
         }
         finally
         {

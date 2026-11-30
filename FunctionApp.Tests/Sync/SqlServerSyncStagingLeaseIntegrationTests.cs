@@ -1,5 +1,4 @@
 using AwesomeAssertions;
-using FunctionApp.Tests.Email.TestDoubles;
 using FunctionApp.Tests.Feedback;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
@@ -164,35 +163,112 @@ public sealed class SqlServerSyncStagingLeaseIntegrationTests
     [SqlServerFact]
     public async Task DisposeAsync_VerbindingTijdensRunVerbroken_GooitNietEnGeeftLockVrij()
     {
-        var log = new RecordingLogger();
+        var log = new VeldenLogger();
         var lease = await SqlServerSyncStagingLease.TryAcquireAsync(log: log);
         lease.Should().NotBeNull();
+        await using var andereSessie = await HoudAndereApplockAsync();
+        var leaseGeweest = false;
+        try
+        {
+            (await AantalApplocksVanSessieAsync(lease!.SessieId))
+                .Should().Be(1, "precies de lease-sessie houdt de applock in deze database");
+            await KillSessieAsync(lease.SessieId);
 
-        await KillLockHolderAsync();
+            var dispose = async () => await lease.DisposeAsync();
+            await dispose.Should().NotThrowAsync("een mislukte release mag de uitkomst van de run niet vervangen (#2005)");
+            leaseGeweest = true;
 
-        var dispose = async () => await lease!.DisposeAsync();
-        await dispose.Should().NotThrowAsync("een mislukte release mag de uitkomst van de run niet vervangen (#2005)");
-        log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning);
+            var warning = log.Entries.Should().ContainSingle(e => e.Level == LogLevel.Warning).Subject;
+            warning.Exception.Should().BeNull("de exception zelf (met mogelijk servernaam) wordt niet gelogd");
+            warning.Velden["ExceptionType"].Should().Be(nameof(SqlException));
+            warning.Velden["SqlFoutnummer"].Should().MatchRegex("^-?[0-9]+$", "een SqlException logt zijn foutnummer");
 
-        var opnieuw = await SqlServerSyncStagingLease.TryAcquireAsync();
-        opnieuw.Should().NotBeNull("het einde van de sessie geeft de applock vrij");
-        await opnieuw!.DisposeAsync();
+            (await AantalApplocksVanSessieAsync(andereSessie.ServerProcessId))
+                .Should().Be(1, "een niet-gerelateerde sessie behoudt zijn applock");
+            await using var ping = new SqlCommand("SELECT 1;", andereSessie);
+            (await ping.ExecuteScalarAsync()).Should().Be(1, "de niet-gerelateerde sessie leeft nog");
+
+            var opnieuw = await SqlServerSyncStagingLease.TryAcquireAsync();
+            opnieuw.Should().NotBeNull("het einde van de sessie geeft de applock vrij");
+            await opnieuw!.DisposeAsync();
+        }
+        finally
+        {
+            if (!leaseGeweest)
+                await lease!.DisposeAsync();
+        }
     }
 
-    private static async Task KillLockHolderAsync()
+    private static async Task<SqlConnection> HoudAndereApplockAsync()
+    {
+        var connection = new SqlConnection(ConnectionString);
+        try
+        {
+            await connection.OpenAsync();
+            await using var command = new SqlCommand(
+                "DECLARE @result int; EXEC @result = sys.sp_getapplock " +
+                "@Resource = @resource, @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 0; " +
+                "SELECT @result;", connection);
+            command.Parameters.AddWithValue("@resource", "sportlink-test-andere-applock-2005");
+            Convert.ToInt32(await command.ExecuteScalarAsync()).Should().BeGreaterThanOrEqualTo(0);
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
+        }
+    }
+
+    private static async Task<int> AantalApplocksVanSessieAsync(int sessieId)
     {
         await using var connection = new SqlConnection(ConnectionString);
         await connection.OpenAsync();
-        await using var find = new SqlCommand(
-            "SELECT TOP 1 [request_session_id] FROM sys.dm_tran_locks " +
-            "WHERE [resource_type] = 'APPLICATION' AND [request_owner_type] = 'SESSION' AND [request_mode] = 'X';",
-            connection);
-        var sessionId = await find.ExecuteScalarAsync();
-        sessionId.Should().NotBeNull("de lease moet een sessie-applock houden");
-        // KILL accepteert geen parameter; het sessie-id komt uit de eigen DMV-query (een int).
-        await using var kill = new SqlCommand($"KILL {Convert.ToInt32(sessionId)};", connection);
-        await kill.ExecuteNonQueryAsync();
-        await Task.Delay(500);
+        await using var command = new SqlCommand(
+            "SELECT COUNT(*) FROM sys.dm_tran_locks WHERE [request_session_id] = @sessie " +
+            "AND [resource_type] = 'APPLICATION' AND [request_owner_type] = 'SESSION' " +
+            "AND [resource_database_id] = DB_ID();", connection);
+        command.Parameters.AddWithValue("@sessie", sessieId);
+        return (int)(await command.ExecuteScalarAsync())!;
+    }
+
+    private static async Task KillSessieAsync(int sessieId)
+    {
+        await using var connection = new SqlConnection(ConnectionString);
+        await connection.OpenAsync();
+        // KILL accepteert geen parameter; het sessie-id is een int uit de lease zelf.
+        await using (var kill = new SqlCommand($"KILL {sessieId};", connection))
+            await kill.ExecuteNonQueryAsync();
+
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (true)
+        {
+            await using var bestaat = new SqlCommand(
+                "SELECT COUNT(*) FROM sys.dm_exec_sessions WHERE [session_id] = @sessie;", connection);
+            bestaat.Parameters.AddWithValue("@sessie", sessieId);
+            if ((int)(await bestaat.ExecuteScalarAsync())! == 0)
+                return;
+            DateTime.UtcNow.Should().BeBefore(deadline, $"sessie {sessieId} moet binnen 5 s na KILL verdwenen zijn");
+            await Task.Delay(50);
+        }
+    }
+
+    private sealed class VeldenLogger : ILogger
+    {
+        public List<(LogLevel Level, Dictionary<string, string?> Velden, Exception? Exception)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            var velden = new Dictionary<string, string?>();
+            if (state is IEnumerable<KeyValuePair<string, object?>> paren)
+                foreach (var (naam, waarde) in paren) velden[naam] = waarde?.ToString();
+            Entries.Add((logLevel, velden, exception));
+        }
     }
 
     private static string TestClubCode() => "t" + Guid.NewGuid().ToString("N")[..12];

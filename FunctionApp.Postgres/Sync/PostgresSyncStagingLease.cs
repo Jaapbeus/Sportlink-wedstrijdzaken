@@ -4,13 +4,23 @@ using Npgsql;
 
 namespace FunctionApp.Postgres.Sync;
 
-/// <summary>Holds one non-pooled PostgreSQL session advisory lock for the shared-staging cycle.</summary>
+/// <summary>
+/// Holds one non-pooled PostgreSQL session advisory lock for the shared-staging cycle.
+/// Voorwaarde (#2005): de lock vervalt met het einde van de databasesessie. Bij een directe
+/// verbinding geldt dat zodra de clientverbinding sluit; achter een serverzijdige connection pooler
+/// moet de lease een sessiegebonden (session-mode) verbinding hebben en moet de pooler de backend
+/// sluiten of de sessiestatus resetten (bijv. DISCARD ALL, dat sessie-advisory-locks vrijgeeft) bij het
+/// einde van de clientsessie. Een transaction-mode pooler wordt voor deze lease niet ondersteund.
+/// </summary>
 internal sealed class PostgresSyncStagingLease : IAsyncDisposable
 {
-    internal const long LockKey = 6003383512567511628;
+    private const long LockKey = 6003383512567511628;
     private readonly NpgsqlConnection _connection;
 
     private readonly ILogger? _log;
+
+    // Alleen voor diagnostiek en tests: de backend-pid van de sessie die de lock houdt.
+    internal int SessieId => _connection.ProcessID;
 
     private PostgresSyncStagingLease(NpgsqlConnection connection, ILogger? log)
     {
@@ -56,18 +66,21 @@ internal sealed class PostgresSyncStagingLease : IAsyncDisposable
             }
         }
         // #2005: de unlock is overbodig voor de correctheid. Deze sessie gebruikt Pooling=false, dus
-        // Dispose beëindigt de sessie en Postgres geeft de sessie-advisory-lock daarmee vrij. De
-        // verbinding staat minutenlang idle en kan door de server worden gereset; een falende unlock
+        // Dispose sluit de clientverbinding en bij een directe verbinding beëindigt dat de databasesessie,
+        // waarmee Postgres de sessie-advisory-lock vrijgeeft. Achter een serverzijdige pooler geldt dat alleen
+        // met een session-mode verbinding waarbij de pooler de backend sluit of de sessie reset (bijv.
+        // DISCARD ALL); een transaction-mode pooler wordt niet ondersteund (zie de klassesamenvatting).
+        // De verbinding staat minutenlang idle en kan door de server worden gereset; een falende unlock
         // mag de uitkomst van de al afgeronde run niet vervangen. Bewust smalle set: DbException
         // (NpgsqlException/PostgresException), IOException (afgebroken socket) en
-        // InvalidOperationException (verbinding niet meer bruikbaar, inclusief ObjectDisposedException).
-        // Alles daarbuiten (bijv. OutOfMemoryException) blijft doorlopen.
+        // InvalidOperationException (verbinding niet meer bruikbaar; ObjectDisposedException is daar een
+        // afgeleide van). Alles daarbuiten (bijv. OutOfMemoryException) blijft doorlopen.
         catch (Exception ex) when (ex is DbException or IOException or InvalidOperationException)
         {
-            // Vaste tekst en alleen het type: een exceptiebericht kan hostnamen bevatten.
+            // Vaste tekst, het type en de SQLSTATE-code: een exceptiebericht kan hostnamen bevatten.
             _log?.LogWarning(
-                "Vrijgeven van de staging-lease is mislukt; de lock vervalt met het sluiten van de sessie ({ExceptionType}).",
-                ex.GetType().Name);
+                "Vrijgeven van de staging-lease is mislukt; de lock vervalt met het sluiten van de sessie ({ExceptionType}, {SqlState}).",
+                ex.GetType().Name, ex is PostgresException pg ? pg.SqlState : "geen");
         }
         finally
         {
