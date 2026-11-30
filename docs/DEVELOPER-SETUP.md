@@ -1175,7 +1175,7 @@ De instellingencache is een procesbrede statische cache: `SystemUtilities.AppSet
 
 De gebruikelijke vorm is een constructor en een `Dispose` die beide `ResetForTests()` aanroepen; xUnit maakt per test een nieuwe instantie van de klasse. Zie `FunctionApp.Tests/Admin/TeambegeleidingImportRequestLimitTests.cs` en `FunctionApp.Tests/Planner/ClubScopeTests.cs`.
 
-Deze conventie wordt niet automatisch gecontroleerd (onbewaakt). Een overtreding valt op als een test alleen in sommige runs van de volledige suite faalt, en alleen wanneer er een databaseverbinding is.
+Deze conventie wordt niet automatisch gecontroleerd (onbewaakt). Een overtreding valt op als een test alleen in sommige runs van de volledige suite faalt. Bij #2017 gebeurde dat alleen met een databaseverbinding, omdat de cache daar via een endpoint uit de database werd gevuld. Met `SetForTests(...)` kan hetzelfde ook zonder database optreden: die schrijft rechtstreeks in het geheugen.
 
 ---
 
