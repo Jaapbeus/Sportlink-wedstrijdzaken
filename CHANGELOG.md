@@ -18,7 +18,11 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Changed
 - CI start de gebouwde Postgres-Function App nu echt (Core Tools 4.17.0, Azurite, eigen gemigreerde database, offline) en faalt als `/api/health` geen 200 met de csproj-versie geeft, de functielijst leeg is of het hostlog een laadfout bevat; zo wordt een extensie die een nieuwere host vraagt in de PR zichtbaar (#2015).
+
+### Fixed
+- Een synchronisatie die volledig is gelukt, wordt niet meer als databasefout gemeld wanneer de database de langlopende verbinding aan het einde verbreekt. De sync-vergrendeling vervalt vanzelf met de sessie; een mislukte vrijgave wordt nu alleen als waarschuwing gelogd, op beide databasetiers (#2005).
 
 ## [3.20.0.0] — 2026-11-16
 
