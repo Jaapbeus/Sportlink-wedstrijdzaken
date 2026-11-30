@@ -37,9 +37,13 @@ public sealed class SportlinkActieKolomState
                 status.Fout(result.ErrorMessage ?? "PublicMatchId niet gevonden.");
                 return;
             }
-            var url = $"https://club.sportlink.com/competition-affairs/match-details/{Uri.EscapeDataString(result.Data.PublicMatchId)}";
-            await js.InvokeVoidAsync("blazorHelpers.openInNewTab", url);
+            await js.InvokeVoidAsync("blazorHelpers.openInNewTab", OefenwedstrijdFormulierState.SportlinkWedstrijdUrl(result.Data.PublicMatchId));
         }
         finally { status.Klaar(); }
     }
+
+    // #2022: bij een dubbel wedstrijdnummer is er geen opzoekbaar ID; het ID van het gekoppelde veldplanner-blok volstaat. Alleen
+    // lezen: er wordt uitsluitend een tabblad geopend, er gaat niets naar Sportlink en het ID komt niet in een schrijfpad.
+    public Task OpenInSportlinkMetIdAsync(string publicMatchId, IJSRuntime js)
+        => js.InvokeVoidAsync("blazorHelpers.openInNewTab", OefenwedstrijdFormulierState.SportlinkWedstrijdUrl(publicMatchId)).AsTask();
 }

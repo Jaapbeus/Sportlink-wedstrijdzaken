@@ -1085,6 +1085,16 @@ precies die som is `DuurMinuten`, en de starttijd schuift met het inloopdeel mee
   (`EigenSleutel.Veld` / `AanvangsTijd`); een naam speelt nooit mee. Is het niet eenduidig (zelfde veld en zelfde tijd, of bij
   meer dan één rest geen enkele overeenkomst), dan koppelt er niets en blijft de afwijking zichtbaar. De koppeling vult de
   PublicMatchId-cache niet: acties die een `PublicMatchId` nodig hebben blijven voor zulke wedstrijden van de cache afhangen.
+- **Sportlink-knoppen bij een dubbel nummer (#2022).** De knoppen *Toon* en *Open in Sportlink* werken op de eigen wedstrijdcode en
+  laten het endpoint het `PublicMatchId` zoeken (cache, anders het dagoverzicht van Sportlink). Bij een dubbel nummer kiest
+  `VindEenduidigeMatch` niets, en hetzelfde pad levert het ID ook aan de schrijfacties van het paneel (kleedkamers, veld, officials,
+  wijzigingsverzoek): een ID dat op veld en tijd gegokt is hoort daar nooit terecht te komen. `SportlinkKnoppenRegel`
+  (`Planner.Shared/Planning/`) markeert daarom een eigen regel als `NummerDubbel` als haar nummer die dag vaker voorkomt (bij de
+  eigen regels of bij de blokken) én zij geen geverifieerd `PublicMatchId` heeft; een geverifieerd ID werkt via de cache zoals altijd.
+  De Planning verbergt dan *Toon* en de zoekende knop. Is de regel aan een Sportlink-blok gekoppeld, dan staat het ID van dat blok in
+  `SportlinkDeeplinkId` en houdt de regel alleen *Open in Sportlink* (alleen lezen, nieuw tabblad, `SportlinkKnoppenWeergave`); een
+  regel zonder blok toont geen knoppen. Het schrijfpad ziet dat ID nooit. Is Sportlink onbereikbaar (terugval), dan zijn er geen
+  blokken en blijft de regel ongewijzigd. Veld optimalisatie gebruikt een ander model en is niet aangepast.
 - **De tabel `sportlinkveldplannerblok` (#1915)** is een afgeleide kopie van de veldplanner, met `PublicMatchId` als sleutel per
   club en een hash (`VeldplannerBlokHash`) over label, veld, starttijd, afmeting en duur. Bij elke planningsaanvraag wordt per
   sleutel de hash vergeleken en alleen het verschil geschreven (toevoegen, wijzigen, verwijderen); Sportlink blijft leidend.

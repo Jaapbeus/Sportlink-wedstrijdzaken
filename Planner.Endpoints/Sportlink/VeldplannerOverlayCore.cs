@@ -86,18 +86,19 @@ public static class VeldplannerOverlayCore
     /// <summary>
     /// De aanroep die beide tiers doen: zelfde toggle-, EgressGuard- en clientregels als elk ander Sportlink-endpoint
     /// (<see cref="SportlinkEndpointSupportCore"/>), met de tier-eigen instellingenlezer en EgressGuard als parameter.
+    /// <paramref name="metKnoppen"/> zet de beperking van de Sportlink-knoppen op een regel (#2022).
     /// </summary>
     public static Task<VeldbezettingAntwoord<T>> SamenvoegAsync<T>(
         IReadOnlyList<T> eigen, string clubCode, FunctionContext context,
         Func<string, string?> leesInstelling, Func<bool> egressToegestaan, DateOnly datum, ILogger log,
         Func<T, EigenSleutel> sleutel, Func<T, SportlinkVeldplannerBlok, T> overschrijf,
         Func<SportlinkVeldplannerBlok, T> nieuw, Func<T, T> nietInSportlink, Func<T, string?> sorteerTijd,
-        IVeldplannerBlokStore? store = null)
+        IVeldplannerBlokStore? store = null, Func<T, SportlinkKnoppen, T>? metKnoppen = null)
         => SamenvoegAsync(eigen, clubCode,
             () => SportlinkEndpointCore.BepaalTimerStatus(leesInstelling, egressToegestaan),
             () => SportlinkEndpointSupportCore.ClientOfFout(context),
             SportlinkEndpointSupportCore.RolWedstrijdzaken, leesInstelling("accommodatie"), datum, log,
-            sleutel, overschrijf, nieuw, nietInSportlink, sorteerTijd, store);
+            sleutel, overschrijf, nieuw, nietInSportlink, sorteerTijd, store, metKnoppen);
 
     /// <summary>
     /// Haalt de Sportlink-veldplanner op en voegt hem samen met onze regels (#1582): Sportlink is leidend, zie
@@ -113,7 +114,7 @@ public static class VeldplannerOverlayCore
         string rolNaam, string? accommodatie, DateOnly datum, ILogger log,
         Func<T, EigenSleutel> sleutel, Func<T, SportlinkVeldplannerBlok, T> overschrijf,
         Func<SportlinkVeldplannerBlok, T> nieuw, Func<T, T> nietInSportlink, Func<T, string?> sorteerTijd,
-        IVeldplannerBlokStore? store = null)
+        IVeldplannerBlokStore? store = null, Func<T, SportlinkKnoppen, T>? metKnoppen = null)
     {
         if (clubCode.Equals("ALLSTARS", StringComparison.OrdinalIgnoreCase))
             return new VeldbezettingAntwoord<T>(SportlinkVeldplannerStatus.Terugval(SportlinkVeldplannerStatus.RedenDemoclub), eigen);
@@ -122,7 +123,7 @@ public static class VeldplannerOverlayCore
         var blokken = opgehaald.Blokken;
         if (blokken != null && store != null)
             blokken = await SynchroniseerBlokkenAsync(store, clientOfFout, rolNaam, clubCode, datum, blokken, eigen.Select(sleutel), log);
-        var samengevoegd = SportlinkVeldbezettingSamenvoeging.Voeg(eigen, blokken, sleutel, overschrijf, nieuw, nietInSportlink, sorteerTijd);
+        var samengevoegd = SportlinkVeldbezettingSamenvoeging.Voeg(eigen, blokken, sleutel, overschrijf, nieuw, nietInSportlink, sorteerTijd, metKnoppen);
         if (opgehaald.Blokken != null)
         {
             // #1774: meetbaar maken hoe goed de koppeling op sleutel werkt — een stille mismatch is anders alleen op de

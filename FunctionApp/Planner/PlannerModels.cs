@@ -64,6 +64,10 @@ namespace SportlinkFunction.Planner
         /// <summary>Koppelsleutel naar de Sportlink-veldplanner (#1915). Alleen intern: niet in het API-antwoord.</summary>
         [System.Text.Json.Serialization.JsonIgnore, Newtonsoft.Json.JsonIgnore]
         public string? PublicMatchId { get; set; }
+        /// <summary>Het wedstrijdnummer is die dag niet eenduidig en de regel heeft geen geverifieerd PublicMatchId (#2022): de Planning verbergt de knoppen die dat ID opzoeken.</summary>
+        public bool NummerDubbel { get; set; }
+        /// <summary>Alleen bij <see cref="NummerDubbel"/> en een regel die aan een Sportlink-blok gekoppeld is: het ID van dat blok, voor <i>Open in Sportlink</i> (#2022).</summary>
+        public string? SportlinkDeeplinkId { get; set; }
     }
 
     // #1856: de overige auto-plan-DTO's staan in GedeeldeBron/PlannerDto/AutoPlanModels.cs. Deze twee
