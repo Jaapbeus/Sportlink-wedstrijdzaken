@@ -357,8 +357,13 @@ Aangeboden head-SHA: <volledige SHA van 40 tekens>
 Volgende beurt: turn: claude-code
 ```
 
-c. Teruggave door de reviewer (beurt terug naar de implementer; bij bevindingen is `Uitkomst` bijvoorbeeld
-`bevindingen, zie PR-comment`):
+Bij een teruggave en bij de eindtoestand blijven `Implementer` en `Reviewer` precies zoals in de
+reviewaanvraag. De teruggave geeft de beurt aan de **implementer**, nooit aan de reviewer. Kies dus het
+sjabloon bij de route waarin de aanvraag stond: c1 en d1 horen bij a (Claude Code implementeert, Codex
+reviewt), c2 en d2 bij b (Codex implementeert, Claude Code reviewt). Bij bevindingen is `Uitkomst`
+bijvoorbeeld `bevindingen, zie PR-comment`.
+
+c1. Teruggave door Codex na aanvraag a (beurt terug naar Claude Code):
 
 ```text
 Fase: verwerking
@@ -371,14 +376,41 @@ Uitkomst: geen bevindingen
 Volgende beurt: turn: claude-code
 ```
 
-d. Eindtoestand na een schone review (de implementer merget zelf volgens de zelfmerge-regel; er hoort
-dan geen `turn:`-label meer te staan):
+c2. Teruggave door Claude Code na aanvraag b (beurt terug naar Codex):
+
+```text
+Fase: verwerking
+Ronde: 1
+Implementer: Codex
+Reviewer: Claude Code
+PR: #<nr>
+Beoordeelde SHA: <volledige SHA van 40 tekens>
+Uitkomst: geen bevindingen
+Volgende beurt: turn: codex
+```
+
+d1. Eindtoestand na een schone review in route a (Claude Code merget zelf volgens de zelfmerge-regel;
+er hoort dan geen `turn:`-label meer te staan):
 
 ```text
 Fase: verwerking
 Ronde: 1
 Implementer: Claude Code
 Reviewer: Codex
+PR: #<nr>
+Beoordeelde SHA: <volledige SHA van 40 tekens>
+Uitkomst: geen bevindingen
+Volgende beurt: merge door implementer
+```
+
+d2. Eindtoestand na een schone review in route b (Codex merget zelf onder dezelfde voorwaarden, geen
+`turn:`-label):
+
+```text
+Fase: verwerking
+Ronde: 1
+Implementer: Codex
+Reviewer: Claude Code
 PR: #<nr>
 Beoordeelde SHA: <volledige SHA van 40 tekens>
 Uitkomst: geen bevindingen
