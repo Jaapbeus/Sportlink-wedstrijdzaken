@@ -19,6 +19,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ## [Unreleased]
 
 ### Fixed
+- Een synchronisatie die volledig is gelukt, wordt niet meer als databasefout gemeld wanneer de database de langlopende verbinding aan het einde verbreekt. De sync-vergrendeling vervalt vanzelf met de sessie; een mislukte vrijgave wordt nu alleen als waarschuwing gelogd, op beide databasetiers (#2005).
 - De Planning toont clubwedstrijden die op dezelfde dag hetzelfde wedstrijdnummer dragen niet meer dubbel (één regel *Niet in Sportlink* naast één regel *Alleen in Sportlink*), bijvoorbeeld een toernooi dat per veld als aparte wedstrijd is ingevoerd. Zulke wedstrijden koppelen nu binnen hun nummer op veld en aanvangstijd; opnieuw synchroniseren hielp niet, omdat de gegevens al gelijk waren en alleen de koppeling ze oversloeg. Op beide databasetiers (#2012).
 
 ## [3.20.0.0] — 2026-11-16
