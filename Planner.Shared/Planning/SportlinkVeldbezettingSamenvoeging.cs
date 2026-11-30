@@ -50,7 +50,8 @@ public static class SportlinkVeldbezettingSamenvoeging
     /// <see cref="SportlinkKnoppenRegel"/>; <c>null</c> = de regels krijgen geen beperking.</param>
     /// <param name="sorteerTijd">De aanvangstijd van een regel, voor de volgorde van het resultaat.</param>
     /// <returns>De regels plus de aantallen per uitkomst, zodat een tier de koppelingskwaliteit kan loggen (#1774).
-    /// Zonder blokken (terugval) blijven de regels dezelfde instantie en zijn alle aantallen nul.</returns>
+    /// Zonder blokken (terugval) blijven de regels dezelfde instantie en zijn alle aantallen nul; alleen met <paramref name="metKnoppen"/>
+    /// worden de dubbele wedstrijdnummers uit de eigen regels alsnog beperkt (#2022), zonder een regel als afwezig te markeren.</returns>
     public static Samengevoegd<T> Voeg<T>(
         IReadOnlyList<T> eigen, IReadOnlyList<SportlinkVeldplannerBlok>? blokken,
         Func<T, EigenSleutel> sleutel,
@@ -60,9 +61,17 @@ public static class SportlinkVeldbezettingSamenvoeging
         Func<T, string?> sorteerTijd,
         Func<T, SportlinkKnoppen, T>? metKnoppen = null)
     {
-        if (blokken == null) return new Samengevoegd<T>(eigen, 0, 0, 0);
-
         var sleutels = eigen.Select(sleutel).ToList();
+        if (blokken == null)
+        {
+            if (metKnoppen == null) return new Samengevoegd<T>(eigen, 0, 0, 0);
+
+            // #2022: een dubbel nummer is ook zonder veldplanner uit de eigen regels vast te stellen; zonder blokken is er geen
+            // deeplink en geen koppeling, en geen regel is "niet in Sportlink": Sportlink is dan gewoon niet geraadpleegd.
+            var lokaal = SportlinkKnoppenRegel.Bepaal(sleutels, [], new Dictionary<int, SportlinkVeldplannerBlok>());
+            return new Samengevoegd<T>(eigen.Select((regel, i) => metKnoppen(regel, lokaal[i])).ToList(), 0, 0, 0);
+        }
+
         var koppeling = SportlinkVeldplannerKoppeling.Koppel(sleutels, blokken);
         var knoppen = metKnoppen == null ? null : SportlinkKnoppenRegel.Bepaal(sleutels, blokken, koppeling);
         var resultaat = new List<T>(eigen.Count + blokken.Count);

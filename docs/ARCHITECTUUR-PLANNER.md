@@ -1094,7 +1094,8 @@ precies die som is `DuurMinuten`, en de starttijd schuift met het inloopdeel mee
   De Planning verbergt dan *Toon* en de zoekende knop. Is de regel aan een Sportlink-blok gekoppeld, dan staat het ID van dat blok in
   `SportlinkDeeplinkId` en houdt de regel alleen *Open in Sportlink* (alleen lezen, nieuw tabblad, `SportlinkKnoppenWeergave`); een
   regel zonder blok toont geen knoppen. Het schrijfpad ziet dat ID nooit. Is Sportlink onbereikbaar (terugval), dan zijn er geen
-  blokken en blijft de regel ongewijzigd. Veld optimalisatie gebruikt een ander model en is niet aangepast.
+  blokken: de dubbele nummers uit de eigen regels worden dan toch beperkt (alleen bepaalbaar uit onze eigen regels, zonder
+  deeplink), en geen regel wordt als *Niet in Sportlink* gemarkeerd. Veld optimalisatie gebruikt een ander model en is niet aangepast.
 - **De tabel `sportlinkveldplannerblok` (#1915)** is een afgeleide kopie van de veldplanner, met `PublicMatchId` als sleutel per
   club en een hash (`VeldplannerBlokHash`) over label, veld, starttijd, afmeting en duur. Bij elke planningsaanvraag wordt per
   sleutel de hash vergeleken en alleen het verschil geschreven (toevoegen, wijzigen, verwijderen); Sportlink blijft leidend.

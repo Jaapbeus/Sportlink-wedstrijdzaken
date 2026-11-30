@@ -108,6 +108,44 @@ public class SportlinkVeldbezettingSamenvoegingTests
         resultaat.Single(r => r.Veld == "veld 4").NummerDubbel.Should().BeFalse("een eenduidig nummer houdt zijn knoppen");
     }
 
+    /// <summary>
+    /// #2022 (review ronde 1): ook als de veldplanner niet te raadplegen is, zijn dubbele nummers uit de eigen regels bekend. Dan
+    /// verdwijnen de risicovolle knoppen toch, zonder dat een regel als "niet in Sportlink" wordt gemarkeerd en zonder deeplink.
+    /// </summary>
+    [Fact]
+    public void Terugval_ZonderBlokken_BeperktDubbeleNummersUitDeEigenRegels_ZonderAfwijkingTeMarkeren()
+    {
+        var resultaat = SportlinkVeldbezettingSamenvoeging.Voeg(
+            new[]
+            {
+                new Regel("toernooi - toernooi", "12:00", "veld 1", 90, Nummer: 19),
+                new Regel("toernooi - toernooi", "12:00", "veld 2", 90, Nummer: 19),
+                new Regel("A - B", "10:00", "veld 4", 50, Nummer: 77),
+                new Regel("toernooi - toernooi", "12:00", "veld 3", 90, PublicMatchId: "M3", Nummer: 19),
+            },
+            blokken: null,
+            Sleutel,
+            (r, b) => r,
+            b => new Regel(b.Label, b.StartTijd, b.Veld, b.DuurMinuten, "Sportlink"),
+            r => r with { NietInSportlink = true },
+            r => r.Tijd,
+            (r, k) => k.NummerDubbel ? r with { NummerDubbel = true, DeeplinkId = k.DeeplinkPublicMatchId } : r);
+
+        resultaat.Regels.Select(r => (r.Veld, r.NummerDubbel)).Should().Equal(
+            ("veld 1", true), ("veld 2", true), ("veld 4", false), ("veld 3", false));
+        resultaat.Regels.Should().OnlyContain(r => !r.NietInSportlink && r.DeeplinkId == null,
+            "Sportlink is niet geraadpleegd: geen afwijking en geen blok-ID");
+        (resultaat.Gekoppeld, resultaat.NietInSportlink, resultaat.AlleenInSportlink).Should().Be((0, 0, 0));
+    }
+
+    [Fact]
+    public void Terugval_ZonderBlokken_EnZonderKnoppenDelegate_BlijftDezelfdeInstantie()
+    {
+        var eigen = new[] { new Regel("A - B", "10:00", "veld 1", 50, Nummer: 5), new Regel("C - D", "10:00", "veld 2", 50, Nummer: 5) };
+
+        Voeg(eigen, null).Should().BeSameAs(eigen);
+    }
+
     [Fact]
     public void ZonderKnoppenDelegate_BlijvenDeRegelsOnbeperkt()
         => Voeg(new[] { new Regel("A - B", "10:00", "veld 1", 50, Nummer: 5), new Regel("C - D", "10:00", "veld 2", 50, Nummer: 5) },

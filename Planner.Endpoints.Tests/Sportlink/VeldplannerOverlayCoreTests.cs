@@ -255,6 +255,26 @@ public class VeldplannerOverlayCoreTests
         antwoord.Wedstrijden.Single(r => r.Veld == "veld 2").Should().Match<Beperkt>(r => r.Dubbel && r.DeeplinkId == null);
     }
 
+    /// <summary>#2022 (review ronde 1): bij een onbereikbare veldplanner worden dubbele nummers uit de eigen regels toch beperkt.</summary>
+    [Fact]
+    public async Task SamenvoegAsync_SportlinkOnbereikbaar_BeperktDubbeleNummersUitDeEigenRegels()
+    {
+        var antwoord = await VeldplannerOverlayCore.SamenvoegAsync<Beperkt>(
+            new[] { new Beperkt("t - t", "12:00", "veld 1", 19), new Beperkt("t - t", "12:00", "veld 2", 19), new Beperkt("A - B", "10:00", "veld 4", 77) },
+            "CLUB", () => SportlinkTimerStatus.MagDraaien, () => (Client("F-31", status: SportlinkClubCallStatus.NetwerkFout).Object, null),
+            "Rol", Naam("F-31"), new DateOnly(2030, 9, 14), NullLogger.Instance,
+            sleutel: r => new EigenSleutel(null, r.Nummer, r.Veld, r.Tijd),
+            overschrijf: (r, b) => r,
+            nieuw: b => new Beperkt(b.Label, b.StartTijd, b.Veld, null),
+            nietInSportlink: r => r,
+            sorteerTijd: r => r.Tijd,
+            metKnoppen: (r, k) => r with { Dubbel = k.NummerDubbel, DeeplinkId = k.DeeplinkPublicMatchId });
+
+        antwoord.Sportlink.Geraadpleegd.Should().BeFalse("de terugval blijft zichtbaar (#1774)");
+        antwoord.Wedstrijden.Select(r => (r.Veld, r.Dubbel, r.DeeplinkId)).Should().Equal(
+            ("veld 1", true, null), ("veld 2", true, null), ("veld 4", false, null));
+    }
+
     private sealed record Beperkt(string Wedstrijd, string? Tijd, string? Veld, long? Nummer, bool Dubbel = false, string? DeeplinkId = null);
 
     /// <summary>Codex-review #1917: een mislukte opslag logt alleen het type, ook met een binnenste uitzondering.</summary>

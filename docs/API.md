@@ -1034,7 +1034,9 @@ Sportlink niet kent blijft staan met `nietInSportlink: true`. `tegenstander` is 
 blokken van de veldplanner) en de regel geen geverifieerd Sportlink-ID heeft: de knoppen *Toon* en de zoekende *Open in Sportlink*
 kunnen dan niet slagen, en het ID dat die route levert wordt ook voor schrijfacties gebruikt. `sportlinkDeeplinkId` is alleen gevuld
 bij `nummerDubbel` en een regel die aan een Sportlink-blok gekoppeld is: het ID van dat blok, waarmee alleen *Open in Sportlink*
-(alleen lezen, nieuw tabblad) mag openen. Het eigen `PublicMatchId` en het wedstrijdnummer staan nog steeds niet in het antwoord.
+(alleen lezen, nieuw tabblad) mag openen. Is de Sportlink-veldplanner niet te raadplegen (terugval), dan wordt `nummerDubbel` toch gezet voor
+dubbele nummers bij de eigen regels, zonder `sportlinkDeeplinkId`. Het eigen `PublicMatchId` en het wedstrijdnummer staan nog steeds niet
+in het antwoord.
 
 **Autorisatie (#1400):** `Admin/User` (`AdminEndpoint.ExecuteAuthenticatedAsync`) — dit is het enige
 endpoint in dit bestand dat niet uitsluitend admin vereist, want de Planning-pagina moet voor elke
