@@ -1,5 +1,7 @@
 # HANDOFF — #2017 wisselende uitval van clubcode-tests (stand 2026-11-30)
 
+PR #2026 is na twee Codex-reviewrondes zonder bevindingen samengevoegd naar `develop`; issue #2017 wacht op de release.
+
 Orchestratorsessie claude-code-995f9c45, implementer Claude Code, reviewer Codex. Branch `feature/#2017-clubcode-tests-gedeelde-toestand`, worktree `.claude/worktrees/2017-995f9c45`. Modelroutering: zoekwerk met Haiku, reproductie, meting en implementatie met Sonnet, verificatie en publicatie door de orchestrator; geen escalatie naar een zwaarder model nodig.
 
 **Oorzaak (gemeten, niet het vermoeden uit het issue):** de drie importtests van de teambegeleiding (`TeambegeleidingImportRequestLimitTests`) roepen het echte endpoint aan. Dat laadt via `AdminEndpoint.ExecuteAsync` en `WaitForDatabaseAsync` alle instellingen uit de database in de procesbrede statische cache, nog voordat de aanvraag wordt bekeken, en de klasse ruimde die cache niet op. Testklassen draaien serieel, maar in een volgorde die per run verschilt. Een test die een lege cache verwacht faalde dus alleen als hij na deze klasse draaide en vóór de eerstvolgende klasse die de cache leegmaakt. Van gelijktijdig draaiende tests is geen sprake.
@@ -14,9 +16,10 @@ Orchestratorsessie claude-code-995f9c45, implementer Claude Code, reviewer Codex
 
 **Waarom CI dit nooit toonde:** de gewone teststap draait zonder SQL-verbinding en de SQL Server-stap draait alleen een vaste lijst klassen. De getroffen tests en de verbinding komen in CI dus nooit samen.
 
-**Open voor de eigenaar:**
-1. Vastleggen en bewaken van de regel "een test die de instellingencache vult ruimt hem op; een test die hem leeg verwacht maakt hem eerst leeg". Er is nu geen document en geen controle voor.
-2. In enkele integratietests staat het vullen van de cache vóór het `try`-blok (onder meer `SqlServerSyncStagingLeaseIntegrationTests`, `TeamContactDoorstuurPersistentieIntegrationTests`, en op Postgres de `InitializeAsync` van twee `BerichtPipeline…IntegrationTests`). Een fout precies daartussen laat de cache gevuld achter. Niet aangepast: buiten de scope van #2017 en alleen merkbaar als die test zelf al faalt.
+**Eigenaarsbesluiten van 2026-11-30 (survey, antwoord 1A, 2A, 3A):**
+1. De testconventie voor de instellingencache is vastgelegd in `docs/DEVELOPER-SETUP.md` §7.3, zonder automatische controle (#2027).
+2. De integratietests die de cache vullen vóór hun `try`-blok blijven zoals ze zijn (voorbeelden: `SqlServerSyncStagingLeaseIntegrationTests`, `TeamContactDoorstuurPersistentieIntegrationTests`, en op Postgres de `InitializeAsync` van twee `BerichtPipeline…IntegrationTests`).
+3. Voor de Postgres-tier is het CI-bewijs voldoende; er komt geen aparte lokale meting.
 
 ---
 
