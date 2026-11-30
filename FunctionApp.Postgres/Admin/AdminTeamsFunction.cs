@@ -22,12 +22,16 @@ public static class AdminTeamsFunction
                 return new OkObjectResult(teams);
             });
 
-    /// <summary>Keuzelijst met teamId + canonieke naam (#1568 deel C), voor het koppelen van een teamtekst aan een team.</summary>
+    /// <summary>
+    /// Keuzelijst met teamId + canonieke naam (#1568 deel C), voor het koppelen van een teamtekst aan een team.
+    /// Sinds #2032 leesbaar voor elke ingelogde gebruiker (eigenaarsbesluit): het teamrooster is voor iedereen
+    /// zichtbaar en kiest daar zijn team uit deze lijst. De lijst bevat alleen teamnaam en leeftijdscategorie.
+    /// </summary>
     [Function("AdminTeamsKeuzelijst")]
     public static Task<IActionResult> Keuzelijst(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/keuzelijst")] HttpRequest req,
         FunctionContext context) =>
-        AdminEndpoint.ExecuteAsync(req, context.GetLogger("AdminTeamsKeuzelijst"), "teamkeuzelijst ophalen",
+        AdminEndpoint.ExecuteAuthenticatedAsync(req, context.GetLogger("AdminTeamsKeuzelijst"), "teamkeuzelijst ophalen",
             async clubCode => new OkObjectResult(await AdminTeamsRepository.GetKeuzelijstAsync(
                 clubCode, PostgresDatabaseConfig.ConnectionString)));
 }

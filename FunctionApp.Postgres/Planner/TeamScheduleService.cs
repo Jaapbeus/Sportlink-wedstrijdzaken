@@ -1,4 +1,6 @@
 using FunctionApp.Postgres.Planner.Repositories;
+using Planner.Shared;
+using Planner.Shared.Teamrooster;
 
 namespace FunctionApp.Postgres.Planner;
 
@@ -18,12 +20,13 @@ internal static class TeamScheduleService
         if (!await PlannerMatchRepository.TeamExistsAsync(connectionString, team, clubCode))
             return null;
 
-        // Dezelfde terugval als het origineel wanneer public.clubseason leeg is: drie maanden vooruit.
-        // Bewust hier en niet in de repository — zo blijft "geen seizoen bekend" zichtbaar als een
-        // afwezige waarde in de datalaag in plaats van als een verzonnen datum.
-        var seizoenEinde = await PlannerSettingsRepository.GetSeasonEndDateAsync(connectionString, clubCode)
-            ?? DateOnly.FromDateTime(DateTime.Today.AddMonths(3));
-        var vandaag     = DateOnly.FromDateTime(DateTime.Today);
+        // #2032: het seizoenseinde is het einde van het seizoen waarin vandaag (Nederlandse datum) valt, of van het
+        // eerstvolgende; niet langer de laatste einddatum in de seizoenstabel. Dezelfde terugval als het origineel
+        // wanneer public.clubseason leeg is: drie maanden vooruit. Bewust hier en niet in de repository — zo blijft
+        // "geen seizoen bekend" zichtbaar als een afwezige waarde in de datalaag in plaats van als een verzonnen datum.
+        var vandaag = NederlandseBedrijfsKlok.Vandaag();
+        var seizoenen = await TeamRoosterRepository.HaalSeizoenenOpAsync(connectionString, clubCode);
+        var seizoenEinde = Seizoenskeuze.Kies(seizoenen, vandaag)?.TotEnMet ?? vandaag.AddMonths(3);
         var wedstrijden = await PlannerMatchRepository.GetFutureMatchesForTeamAsync(
             connectionString, team, vandaag, seizoenEinde, clubCode);
 
