@@ -131,6 +131,109 @@ public class SportlinkVeldplannerTests
     public void Koppel_OnbekendNummerBijBlok_KoppeltNiet()
         => SportlinkVeldplannerKoppeling.Koppel(new[] { Eigen(null, 5) }, new[] { Blok("M1", externId: null) }).Should().BeEmpty();
 
+    // #2012: een toernooi dat per veld als aparte clubwedstrijd is ingevoerd, draagt op elk veld hetzelfde wedstrijdnummer.
+    private static SportlinkVeldplannerBlok BlokOp(string publicId, long nummer, string veld, string start = "12:00")
+        => new("toernooi - toernooi", veld, start, 1m, 330, publicId, nummer);
+
+    private static EigenSleutel EigenOp(long nummer, string? veld, string? tijd = "12:00") => new(null, nummer, veld, tijd);
+
+    [Fact]
+    public void Koppel_RondeDrie_ZelfdeNummerOpVerschillendeVelden_KoppeltElkAanZijnEigenVeld()
+    {
+        var res = SportlinkVeldplannerKoppeling.Koppel(
+            new[] { EigenOp(19, "veld 1"), EigenOp(19, "veld 3") },
+            new[] { BlokOp("M3", 19, "veld 3"), BlokOp("M1", 19, "veld 1") });
+
+        res.Should().HaveCount(2, "het nummer is de sleutel, het veld het onderscheid daarbinnen");
+        res[0].PublicMatchId.Should().Be("M1");
+        res[1].PublicMatchId.Should().Be("M3");
+    }
+
+    [Fact]
+    public void Koppel_RondeDrie_ZelfdeNummerEnZelfdeVeld_KoppeltOpVeldEnTijd()
+    {
+        var res = SportlinkVeldplannerKoppeling.Koppel(
+            new[] { EigenOp(19, "veld 1", "9:30"), EigenOp(19, "veld 1", "14:00") },
+            new[] { BlokOp("M-middag", 19, "veld 1", "14:00"), BlokOp("M-ochtend", 19, "veld 1", "09:30") });
+
+        res[0].PublicMatchId.Should().Be("M-ochtend", "\"9:30\" en \"09:30\" zijn dezelfde tijd");
+        res[1].PublicMatchId.Should().Be("M-middag");
+    }
+
+    [Fact]
+    public void Koppel_RondeDrie_VeldGelijkMaarStarttijdVerschoven_KoppeltOpVeld()
+    {
+        // Sportlink schuift de starttijd van een blok met het inloopdeel mee.
+        var res = SportlinkVeldplannerKoppeling.Koppel(
+            new[] { EigenOp(19, "veld 1"), EigenOp(19, "Veld 3") },
+            new[] { BlokOp("M1", 19, "veld 1", "11:45"), BlokOp("M3", 19, "veld 3", "11:45") });
+
+        res[0].PublicMatchId.Should().Be("M1");
+        res[1].PublicMatchId.Should().Be("M3");
+    }
+
+    [Fact]
+    public void Koppel_RondeDrie_EenVerplaatstInSportlink_DeOverblijvendeHorenBijElkaar()
+    {
+        var res = SportlinkVeldplannerKoppeling.Koppel(
+            new[] { EigenOp(19, "veld 1"), EigenOp(19, "veld 3") },
+            new[] { BlokOp("M-verplaatst", 19, "veld 4"), BlokOp("M3", 19, "veld 3") });
+
+        res[1].PublicMatchId.Should().Be("M3");
+        res[0].PublicMatchId.Should().Be("M-verplaatst", "Sportlink is leidend: na het eenduidige veld blijft precies één paar over");
+    }
+
+    [Fact]
+    public void Koppel_RondeDrie_ZelfdeNummerVeldEnTijd_KoppeltNiet()
+        => SportlinkVeldplannerKoppeling.Koppel(
+                new[] { EigenOp(19, "veld 1"), EigenOp(19, "veld 1") },
+                new[] { BlokOp("M1", 19, "veld 1"), BlokOp("M2", 19, "veld 1") })
+            .Should().BeEmpty("niet vast te stellen welke regel bij welk blok hoort: de afwijking blijft zichtbaar");
+
+    [Fact]
+    public void Koppel_RondeDrie_GeenEnkelVeldKomtOvereen_KoppeltNiet()
+        => SportlinkVeldplannerKoppeling.Koppel(
+                new[] { EigenOp(19, "veld 1"), EigenOp(19, "veld 2") },
+                new[] { BlokOp("M3", 19, "veld 3"), BlokOp("M4", 19, "veld 4") })
+            .Should().BeEmpty("zonder overeenkomst is elke keuze een gok");
+
+    [Fact]
+    public void Koppel_RondeDrie_TweeEigenRegelsEnEenBlok_KoppeltAlleenDeRegelOpDatVeld()
+    {
+        var res = SportlinkVeldplannerKoppeling.Koppel(
+            new[] { EigenOp(19, "veld 1"), EigenOp(19, "veld 3") }, new[] { BlokOp("M3", 19, "veld 3") });
+
+        res.Should().ContainSingle().Which.Key.Should().Be(1, "de regel op veld 1 kent Sportlink niet");
+    }
+
+    [Fact]
+    public void Koppel_RondeDrie_ZonderVeldBijDeEigenRegels_KoppeltNiet()
+        => SportlinkVeldplannerKoppeling.Koppel(
+                new[] { EigenOp(19, null, null), EigenOp(19, " ", null) },
+                new[] { BlokOp("M1", 19, "veld 1"), BlokOp("M3", 19, "veld 3") })
+            .Should().BeEmpty();
+
+    [Fact]
+    public void Koppel_RondeDrie_BlijftBinnenHetNummer_EnLaatAndereNummersMetRust()
+    {
+        var res = SportlinkVeldplannerKoppeling.Koppel(
+            new[] { EigenOp(19, "veld 1"), EigenOp(19, "veld 3"), EigenOp(20, "veld 2") },
+            new[] { BlokOp("M-ander", 21, "veld 2"), BlokOp("M1", 19, "veld 1"), BlokOp("M3", 19, "veld 3") });
+
+        res.Keys.Should().BeEquivalentTo(new[] { 0, 1 }, "een gelijk veld bij een ander nummer is geen koppeling");
+    }
+
+    [Fact]
+    public void Koppel_RondeDrie_NeemtGeenBlokDatRondeEenAlHeeft()
+    {
+        var res = SportlinkVeldplannerKoppeling.Koppel(
+            new[] { new EigenSleutel("M1", 19, "veld 3", "12:00"), EigenOp(19, "veld 1") },
+            new[] { BlokOp("M1", 19, "veld 1"), BlokOp("M3", 19, "veld 3") });
+
+        res[0].PublicMatchId.Should().Be("M1", "het PublicMatchId gaat voor, ook als het veld anders zegt");
+        res[1].PublicMatchId.Should().Be("M3", "na ronde 1 blijft precies één paar over");
+    }
+
     [Fact]
     public void Koppel_TweeWedstrijdenMetEigenSleutel_KoppelenElkAanHunEigenBlok()
     {

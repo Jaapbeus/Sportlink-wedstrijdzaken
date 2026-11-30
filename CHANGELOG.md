@@ -18,6 +18,9 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Fixed
+- De Planning toont clubwedstrijden die op dezelfde dag hetzelfde wedstrijdnummer dragen niet meer dubbel (één regel *Niet in Sportlink* naast één regel *Alleen in Sportlink*), bijvoorbeeld een toernooi dat per veld als aparte wedstrijd is ingevoerd. Zulke wedstrijden koppelen nu binnen hun nummer op veld en aanvangstijd; opnieuw synchroniseren hielp niet, omdat de gegevens al gelijk waren en alleen de koppeling ze oversloeg. Op beide databasetiers (#2012).
+
 ## [3.20.0.0] — 2026-11-16
 
 - De gedeelde leesroute voor instellingen behoudt de auditnormalisatie van de optimalisatie-aanvang op beide databasetiers (zie issue #1977 en issue #1979).

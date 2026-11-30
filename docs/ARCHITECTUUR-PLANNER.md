@@ -1068,9 +1068,20 @@ precies die som is `DuurMinuten`, en de starttijd schuift met het inloopdeel mee
 - **Koppeling op sleutel, nooit op naam (#1915).** Een teamnaam is geen identiteit: Sportlink noemt een club in de dataservice
   anders dan in de veldplanner, en elke nieuwe afwijking gaf een dubbele regel. Ronde 1 koppelt op `PublicMatchId`, het ID dat
   Sportlink aan elk blok geeft en dat onze eigen regel uit de geverifieerde cache kent (`verifiedpublicmatchid`). Ronde 2, voor
-  wat overbleef, koppelt op het bondswedstrijdnummer (`his.matches.wedstrijdnummer` = `ExternalMatchId`), alleen als dat nummer
-  aan beide kanten precies één keer voorkomt (bij een clubwedstrijd is het vaak 1). Elk blok koppelt aan hooguit één regel; wat
-  niet koppelt blijft zichtbaar als afwijking (*Niet in Sportlink* / *Alleen in Sportlink*).
+  wat overbleef, koppelt op het bondswedstrijdnummer (`his.matches.wedstrijdnummer` = `ExternalMatchId`), als dat nummer
+  aan beide kanten precies één keer voorkomt. Elk blok koppelt aan hooguit één regel; wat niet eenduidig koppelt blijft
+  zichtbaar als afwijking (*Niet in Sportlink* / *Alleen in Sportlink*).
+- **Ronde 3: hetzelfde wedstrijdnummer vaker op één dag (#2012).** Het nummer van een clubwedstrijd kiest de club zelf en hoeft
+  niet uniek te zijn: een toernooi dat per veld als aparte wedstrijd is ingevoerd draagt vaak op elk veld hetzelfde nummer.
+  Ronde 2 sloeg zo'n nummer over en ronde 1 kan het niet opvangen, omdat de PublicMatchId-cache bij een dubbel nummer bewust
+  niets kiest (`SportlinkPublicMatchIdKoppeling.VindEenduidigeMatch`). Die wedstrijden stonden daardoor blijvend dubbel in de
+  Planning, ook na elke synchronisatie. Binnen één nummer beslist daarom, in deze volgorde en telkens alleen als het kenmerk
+  binnen wat nog over is aan beide kanten precies één keer voorkomt: (1) veld én aanvangstijd gelijk; (2) alleen het veld
+  gelijk (Sportlink schuift de starttijd van een blok met het inloopdeel mee); (3) blijft er precies één regel en precies één
+  blok over, dan horen die bij elkaar. Veld en tijd zijn geen sleutel maar een onderscheid bínnen de sleutel
+  (`EigenSleutel.Veld` / `AanvangsTijd`); een naam speelt nooit mee. Is het niet eenduidig (zelfde veld en zelfde tijd, of bij
+  meer dan één rest geen enkele overeenkomst), dan koppelt er niets en blijft de afwijking zichtbaar. De koppeling vult de
+  PublicMatchId-cache niet: acties die een `PublicMatchId` nodig hebben blijven voor zulke wedstrijden van de cache afhangen.
 - **De tabel `sportlinkveldplannerblok` (#1915)** is een afgeleide kopie van de veldplanner, met `PublicMatchId` als sleutel per
   club en een hash (`VeldplannerBlokHash`) over label, veld, starttijd, afmeting en duur. Bij elke planningsaanvraag wordt per
   sleutel de hash vergeleken en alleen het verschil geschreven (toevoegen, wijzigen, verwijderen); Sportlink blijft leidend.
