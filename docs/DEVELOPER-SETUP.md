@@ -1166,8 +1166,6 @@ idempotentie (`PostgresSyncFixtureIntegrationTests`, het acceptatiecriterium van
 e-mailpersistentie en dedup (`PostgresEmailPersistenceIntegrationTests`, acceptatiecriterium 3 van
 issue 889) en de teamcanonicalisatie (`TeamCanonicalisatieIntegrationTests`, §28).
 
----
-
 ### 7.3 Tests en de gedeelde instellingencache (#2017, #2027)
 
 De instellingencache is een procesbrede statische cache: `SystemUtilities.AppSettings` op de SQL Server-tier en `PostgresAppSettings` op de Postgres-tier. Testklassen draaien één voor één, maar in een volgorde die per run verandert. Een test mag daarom nooit rekenen op wat eerder is gedraaid.
