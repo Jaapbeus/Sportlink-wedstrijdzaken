@@ -838,6 +838,48 @@ docker run --rm -v "$PWD":/w -w /w mcr.microsoft.com/dotnet/sdk:9.0 \
 
 ---
 
+## Opstartcontrole van de Functions-host (`scripts/ci/check-host-opstart.sh`, #2015)
+
+Build, unittests en integratietests kunnen groen zijn terwijl de app niet opstart: bij Dependabot-PR
+#2008 (`Microsoft.Azure.Functions.Worker.Extensions.Storage.Queues` 5.5.6) stierf een host ouder dan
+4.1055 bij het opstarten op `Could not load file or assembly 'System.Memory.Data, Version=10.0.0.3'`
+en indexeerde hij 0 functies, zonder dat één CI-job iets zag. Dit script start de gebouwde
+`FunctionApp.Postgres` echt (`func start --no-build`, vanuit de build-uitvoermap) en faalt als hij niet opkomt.
+Hergebruikt uit #851/#909: de aanpak "host puur via omgevingsvariabelen, geen `local.settings.json`".
+
+```bash
+# Lokaal: gemigreerde wegwerp-Postgres + Azurite op eigen poorten, vrije hostpoort.
+export POSTGRES_CONNECTION_STRING="Host=127.0.0.1;Port=<poort>;Username=<user>;Password=<wachtwoord>;Database=<db>"
+export AzureWebJobsStorage="UseDevelopmentStorage=true"   # of een Azurite-connectionstring op localhost
+dotnet build FunctionApp.Postgres/FunctionApp.Postgres.csproj -c Release
+bash scripts/ci/check-host-opstart.sh FunctionApp.Postgres/bin/Release/net10.0 <poort>
+bash scripts/ci/check-host-opstart.test.sh    # zelftest, zonder host
+```
+
+Geslaagd betekent alles tegelijk: `/api/health` HTTP 200; `version` gelijk aan `<Version>` in
+`FunctionApp.Postgres.csproj`; het hostlog toont minstens `HOST_OPSTART_MIN_FUNCTIES` (standaard 80)
+functies, waaronder een `queueTrigger`- en een HTTP-functie; en het log bevat geen `Could not load file or
+assembly`, `TypeLoadException`, `MissingMethodException`, `A host error has occurred`, `Error indexing
+method` of `failed indexing`. Exit 0 geslaagd, 1 controle gefaald, 2 aanroep of voorwaarde onjuist.
+`HOST_OPSTART_TIMEOUT` (standaard 150 s) begrenst het wachten op de health-respons; de hoststart wordt niet herhaald.
+
+**Offline en zonder geheimen.** De host start met `env -i` en een minimale omgeving:
+`AllowExternalIntegrations=false` en `LOCAL_AUTH_BYPASS=false` (samen met een ontbrekende
+`WEBSITE_SITE_NAME` maakt dat `EgressGuard.ExternalIntegrationsAllowed()` onwaar), geen Sportlink-, Graph- of
+AI-instellingen, en de twee `%...%`-timerschema's (`FETCH_SCHEDULE`, `EMAIL_POLL_SCHEDULE`) staan op 1
+januari: ze moeten een waarde hebben om te indexeren maar mogen niet afgaan. Het script weigert (exit 2) bij
+`AllowExternalIntegrations=true`, een gezette `WEBSITE_SITE_NAME`, een database die niet op localhost staat
+en storage die niet op Azurite staat; het zou anders een echte omgeving kunnen raken. Het print nooit
+omgevingsvariabelen of connectionstrings; het logfragment bij falen wordt van wachtwoord- en sleutelwaarden ontdaan.
+Is de poort al in gebruik, dan weigert het ook (een host van een andere sessie zou de uitslag vervalsen).
+
+**CI.** Stappen aan het eind van de job `fresh-db-postgres` in `build.yml`, dus onderdeel van de
+verzamelcheck `Build FunctionApp + BlazorAdmin`: Core Tools exact `4.17.0` via npm (de versie bepaalt de
+hostversie, 4.1055.300; verhoog de pin samen met de extensieversies), Azurite `3.38.0` als container,
+een eigen database `sportlink_ci_hostcheck` (nooit gedeeld met de testsuites of de app), dan het script.
+De zelftest `check-host-opstart.test.sh` draait in `repo-guards`. Beide staan in het regelregister van
+[ARCHITECTUUR-CODEKWALITEIT.md](ARCHITECTUUR-CODEKWALITEIT.md). De SQL Server-tier valt buiten deze controle.
+
 ## CI-databaseguards (`scripts/ci/check-rls-enabled.sh`, `check-splinter-lints.sh`, #1220)
 
 Deze twee draaien in de job `fresh-db-postgres` van `build.yml`, ná het toepassen van de migraties.

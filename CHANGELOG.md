@@ -18,6 +18,8 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+- CI start de gebouwde Postgres-Function App nu echt (Core Tools 4.17.0, Azurite, eigen gemigreerde database, offline) en faalt als `/api/health` geen 200 met de csproj-versie geeft, de functielijst leeg is of het hostlog een laadfout bevat; zo wordt een extensie die een nieuwere host vraagt in de PR zichtbaar (#2015).
+
 ## [3.20.0.0] — 2026-11-16
 
 - De gedeelde leesroute voor instellingen behoudt de auditnormalisatie van de optimalisatie-aanvang op beide databasetiers (zie issue #1977 en issue #1979).
