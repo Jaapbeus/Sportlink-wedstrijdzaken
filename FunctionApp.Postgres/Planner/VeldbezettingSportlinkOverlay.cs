@@ -28,7 +28,8 @@ internal static class VeldbezettingSportlinkOverlay
                 nieuw: NieuweRegel,
                 nietInSportlink: w => w with { NietInSportlink = true },
                 sorteerTijd: w => w.AanvangsTijd,
-                store: new PostgresVeldplannerBlokStore(PostgresDatabaseConfig.ConnectionString));
+                store: new PostgresVeldplannerBlokStore(PostgresDatabaseConfig.ConnectionString),
+                metKnoppen: (w, k) => k.NummerDubbel ? w with { NummerDubbel = true, SportlinkDeeplinkId = k.DeeplinkPublicMatchId } : w);
 
     private static VeldbezettingItem NieuweRegel(SportlinkVeldplannerBlok b)
     {

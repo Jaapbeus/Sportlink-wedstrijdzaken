@@ -17,7 +17,10 @@ internal sealed record VeldbezettingItem(
     string? Tegenstander = null, bool NietInSportlink = false, string? Bron = null,
     // #1915: koppelsleutels naar de Sportlink-veldplanner. Alleen intern: ze staan niet in het API-antwoord.
     [property: System.Text.Json.Serialization.JsonIgnore] long? Wedstrijdnummer = null,
-    [property: System.Text.Json.Serialization.JsonIgnore] string? PublicMatchId = null) : IVeldbezettingRegel;
+    [property: System.Text.Json.Serialization.JsonIgnore] string? PublicMatchId = null,
+    // #2022: het wedstrijdnummer is die dag niet eenduidig en de regel heeft geen geverifieerd PublicMatchId: de Planning verbergt de
+    // knoppen die dat ID opzoeken. SportlinkDeeplinkId is dan alleen gevuld voor een regel die aan een Sportlink-blok gekoppeld is.
+    bool NummerDubbel = false, string? SportlinkDeeplinkId = null) : IVeldbezettingRegel;
 
 /// <summary>
 /// Coördineert de Postgres-dataopslag en de gedeelde planningslogica voor AutoPlan en het toepassen

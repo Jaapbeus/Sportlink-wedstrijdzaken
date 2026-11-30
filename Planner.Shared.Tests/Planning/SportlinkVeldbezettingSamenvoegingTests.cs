@@ -10,7 +10,7 @@ public class SportlinkVeldbezettingSamenvoegingTests
 {
     private sealed record Regel(
         string Wedstrijd, string? Tijd, string? Veld, int Duur, string Bron = "Eigen", bool NietInSportlink = false,
-        string? PublicMatchId = null, long? Nummer = null);
+        string? PublicMatchId = null, long? Nummer = null, bool NummerDubbel = false, string? DeeplinkId = null);
 
     private static SportlinkVeldplannerBlok Blok(string label, string start, string veld = "veld 1 A", int duur = 30, string? id = null, long? externId = null)
         => new(label, veld, start, 0.5m, duur, id, externId);
@@ -73,6 +73,84 @@ public class SportlinkVeldbezettingSamenvoegingTests
         resultaat.Regels.Select(r => (r.Veld, r.Duur)).Should().BeEquivalentTo(
             new[] { ("veld 1", 195), ("veld 2", 330), ("veld 3", 330) }, "elke regel neemt de duur over van het blok op zijn eigen veld");
     }
+
+    /// <summary>
+    /// #2022: bij een dubbel wedstrijdnummer krijgt de regel de beperking van de Sportlink-knoppen; een regel die aan een blok
+    /// gekoppeld is draagt het ID van dat blok, een regel zonder blok niet. Een eenduidige wedstrijd blijft onbeperkt.
+    /// </summary>
+    [Fact]
+    public void DubbelWedstrijdnummer_ZetDeKnoppenbeperkingOpDeEigenRegels()
+    {
+        var resultaat = SportlinkVeldbezettingSamenvoeging.Voeg(
+            new[]
+            {
+                new Regel("toernooi - toernooi", "12:00", "veld 1", 90, Nummer: 19),
+                new Regel("toernooi - toernooi", "12:00", "veld 2", 90, Nummer: 19),
+                new Regel("A - B", "10:00", "veld 4", 50, Nummer: 77),
+            },
+            new[]
+            {
+                new SportlinkVeldplannerBlok("toernooi - toernooi", "veld 1", "12:00", 1m, 195, "M1", 19, "12:00"),
+                new SportlinkVeldplannerBlok("A - B", "veld 4", "10:00", 1m, 60, "M4", 77, "10:00"),
+            },
+            Sleutel,
+            (r, b) => r with { Tijd = b.StartTijd, Veld = b.Veld, Bron = "Sportlink" },
+            b => new Regel(b.Label, b.StartTijd, b.Veld, b.DuurMinuten, "Sportlink"),
+            r => r with { NietInSportlink = true },
+            r => r.Tijd,
+            (r, k) => k.NummerDubbel ? r with { NummerDubbel = true, DeeplinkId = k.DeeplinkPublicMatchId } : r).Regels;
+
+        var gekoppeld = resultaat.Single(r => r.Veld == "veld 1");
+        gekoppeld.NummerDubbel.Should().BeTrue();
+        gekoppeld.DeeplinkId.Should().Be("M1");
+        var onbekend = resultaat.Single(r => r.Veld == "veld 2");
+        (onbekend.NummerDubbel, onbekend.DeeplinkId, onbekend.NietInSportlink).Should().Be((true, null, true));
+        resultaat.Single(r => r.Veld == "veld 4").NummerDubbel.Should().BeFalse("een eenduidig nummer houdt zijn knoppen");
+    }
+
+    /// <summary>
+    /// #2022 (review ronde 1): ook als de veldplanner niet te raadplegen is, zijn dubbele nummers uit de eigen regels bekend. Dan
+    /// verdwijnen de risicovolle knoppen toch, zonder dat een regel als "niet in Sportlink" wordt gemarkeerd en zonder deeplink.
+    /// </summary>
+    [Fact]
+    public void Terugval_ZonderBlokken_BeperktDubbeleNummersUitDeEigenRegels_ZonderAfwijkingTeMarkeren()
+    {
+        var resultaat = SportlinkVeldbezettingSamenvoeging.Voeg(
+            new[]
+            {
+                new Regel("toernooi - toernooi", "12:00", "veld 1", 90, Nummer: 19),
+                new Regel("toernooi - toernooi", "12:00", "veld 2", 90, Nummer: 19),
+                new Regel("A - B", "10:00", "veld 4", 50, Nummer: 77),
+                new Regel("toernooi - toernooi", "12:00", "veld 3", 90, PublicMatchId: "M3", Nummer: 19),
+            },
+            blokken: null,
+            Sleutel,
+            (r, b) => r,
+            b => new Regel(b.Label, b.StartTijd, b.Veld, b.DuurMinuten, "Sportlink"),
+            r => r with { NietInSportlink = true },
+            r => r.Tijd,
+            (r, k) => k.NummerDubbel ? r with { NummerDubbel = true, DeeplinkId = k.DeeplinkPublicMatchId } : r);
+
+        resultaat.Regels.Select(r => (r.Veld, r.NummerDubbel)).Should().Equal(
+            ("veld 1", true), ("veld 2", true), ("veld 4", false), ("veld 3", false));
+        resultaat.Regels.Should().OnlyContain(r => !r.NietInSportlink && r.DeeplinkId == null,
+            "Sportlink is niet geraadpleegd: geen afwijking en geen blok-ID");
+        (resultaat.Gekoppeld, resultaat.NietInSportlink, resultaat.AlleenInSportlink).Should().Be((0, 0, 0));
+    }
+
+    [Fact]
+    public void Terugval_ZonderBlokken_EnZonderKnoppenDelegate_BlijftDezelfdeInstantie()
+    {
+        var eigen = new[] { new Regel("A - B", "10:00", "veld 1", 50, Nummer: 5), new Regel("C - D", "10:00", "veld 2", 50, Nummer: 5) };
+
+        Voeg(eigen, null).Should().BeSameAs(eigen);
+    }
+
+    [Fact]
+    public void ZonderKnoppenDelegate_BlijvenDeRegelsOnbeperkt()
+        => Voeg(new[] { new Regel("A - B", "10:00", "veld 1", 50, Nummer: 5), new Regel("C - D", "10:00", "veld 2", 50, Nummer: 5) },
+                new[] { new SportlinkVeldplannerBlok("A - B", "veld 1", "10:00", 1m, 50, "M1", 5, "10:00") })
+            .Should().OnlyContain(r => !r.NummerDubbel);
 
     /// <summary>De bug van #1915: de dataservice noemt een club anders dan de veldplanner; dat gaf twee regels voor één wedstrijd.</summary>
     [Fact]

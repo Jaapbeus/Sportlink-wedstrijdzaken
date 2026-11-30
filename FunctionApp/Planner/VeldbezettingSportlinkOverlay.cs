@@ -36,7 +36,14 @@ namespace SportlinkFunction.Planner
                     nieuw: NieuweRegel,
                     nietInSportlink: w => { w.NietInSportlink = true; return w; },
                     sorteerTijd: w => w.AanvangsTijd,
-                    store: new SqlServerVeldplannerBlokStore(SystemUtilities.DatabaseConfig.ConnectionString));
+                    store: new SqlServerVeldplannerBlokStore(SystemUtilities.DatabaseConfig.ConnectionString),
+                    metKnoppen: (w, k) =>
+                    {
+                        if (!k.NummerDubbel) return w;
+                        w.NummerDubbel = true;
+                        w.SportlinkDeeplinkId = k.DeeplinkPublicMatchId;
+                        return w;
+                    });
 
             private static VeldbezettingItem NieuweRegel(SportlinkVeldplannerBlok b)
         {
