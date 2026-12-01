@@ -74,6 +74,9 @@ public sealed record TeamRoosterInvoer
     /// <summary>Waar de categorie vandaan komt (handmatig, Sportlink of standaard B).</summary>
     public CategorieBron CategorieBron { get; init; } = CategorieBron.Standaard;
 
+    /// <summary>Hint: Sportlink meldt "A-cat" terwijl de categorie niet handmatig is ingesteld (verandert de beoordeling niet).</summary>
+    public bool SportlinkMeldtCategorieA { get; init; }
+
     /// <summary>Nederlandse kalenderdatum van vandaag.</summary>
     public required DateOnly Vandaag { get; init; }
     public required DateTimeOffset NuUtc { get; init; }
@@ -111,6 +114,7 @@ public sealed record TeamRoosterResultaat
     public TeamCategorie Categorie { get; init; }
     public bool CategorieIsStandaard { get; init; }
     public CategorieBron CategorieBron { get; init; } = CategorieBron.Standaard;
+    public bool SportlinkMeldtCategorieA { get; init; }
     public string? Spoor { get; init; }
     public string? Regio { get; init; }
     public KalenderStatus KalenderStatus { get; init; }
@@ -130,6 +134,12 @@ public sealed record TeamRoosterResultaat
     public required IReadOnlyList<RoosterDag> Dagen { get; init; }
     public IReadOnlyList<RoosterWedstrijd> AfgelastZonderNieuweDatum { get; init; } = [];
     public IReadOnlyList<RoosterWedstrijd> Gestaakt { get; init; } = [];
+
+    /// <summary>
+    /// Alle wedstrijden die als te verzetten wedstrijd gekozen kunnen worden: geplande wedstrijden na vandaag op elke weekdag
+    /// en alle afgelaste wedstrijden, zonder zelf geplande oefenwedstrijden zonder code, op datum gesorteerd.
+    /// </summary>
+    public IReadOnlyList<RoosterWedstrijd> KiesbareWedstrijden { get; init; } = [];
 
     /// <summary>Vrije thuisdagen waarvoor de tier nog geen velduitkomst heeft aangeleverd, in rastervolgorde.</summary>
     public IReadOnlyList<DateOnly> VeldNogTeControleren { get; init; } = [];

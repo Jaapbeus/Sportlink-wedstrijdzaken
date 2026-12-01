@@ -22,6 +22,37 @@ public static partial class BerichtAntwoordGenerator
         return placeholders;
     }
 
+    /// <summary>De wedstrijd plus <c>gewenste_datum</c> en <c>mogelijkheden</c> zonder beschikbaarheid van de eigen velden (zie <see cref="GewensteDatumZonderVeldTekst"/>).</summary>
+    public static Dictionary<string, string> RoosterGewensteDatumPlaceholders(IAntwoordWedstrijd? wedstrijd, RoosterAantekening aantekening)
+    {
+        var placeholders = WedstrijdPlaceholders(wedstrijd);
+        placeholders["gewenste_datum"] = FormatDatum(aantekening.Datum);
+        placeholders["mogelijkheden"] = GewensteDatumZonderVeldTekst(aantekening);
+        return placeholders;
+    }
+
+    /// <summary>
+    /// Wat we over de gewenste datum kunnen zeggen zonder veldbeschikbaarheid. Eerst of de datum te bevestigen is: het team
+    /// speelt al, het programma is onbekend, het KNVB-oordeel ontbreekt of is onbekend of de KNVB zegt nee. Is de datum te
+    /// bevestigen en de wedstrijd een uitwedstrijd, dan bevestigt de thuisclub veld en tijd (het KNVB-oordeel staat in
+    /// <see cref="RoosterAanvullingTekst"/>). Nooit een claim over de eigen velden.
+    /// </summary>
+    public static string GewensteDatumZonderVeldTekst(RoosterAantekening a)
+    {
+        var datum = FormatDatum(a.Datum);
+        var reden = string.IsNullOrWhiteSpace(a.Reden) ? "" : $" {a.Reden.Trim()}";
+        var statusReden = string.IsNullOrWhiteSpace(a.StatusReden) ? "" : $" {a.StatusReden.Trim()}";
+        if (a.Status == "bezet")
+            return $"Het team speelt op {datum} al een wedstrijd, dus die datum kan niet.";
+        if (a.Status == "programma-onbekend")
+            return $"Of de wedstrijd op {datum} kan, kunnen we nog niet bevestigen.{statusReden}";
+        if (a.Oordeel == "past-niet")
+            return $"Volgens de KNVB-regels kan de wedstrijd niet op {datum}.{reden}";
+        if (!a.Bevestigd)
+            return $"Of de wedstrijd op {datum} kan, kunnen we nog niet bevestigen.{reden}";
+        return $"Op {datum} is dit een uitwedstrijd: de thuisclub bevestigt veld en tijd.";
+    }
+
     /// <summary><c>kandidaten</c>: per wedstrijd datum, tijd, thuis of uit en de tegenstander.</summary>
     public static Dictionary<string, string> RoosterKandidatenPlaceholders(IReadOnlyList<RoosterAntwoordKandidaat> kandidaten)
     {
@@ -77,7 +108,8 @@ public static partial class BerichtAntwoordGenerator
 
         var datum = FormatDatum(aantekening.Datum);
         var tekst = "";
-        if (aantekening.Oordeel is not null)
+        // Bij een aantekening met status staat het oordeel in de tekst zelf (GewensteDatumZonderVeldTekst), behalve als de datum bevestigd is.
+        if (aantekening.Oordeel is not null && (aantekening.Status is null || aantekening.Bevestigd))
         {
             var reden = string.IsNullOrWhiteSpace(aantekening.Reden) ? "" : $" {aantekening.Reden.Trim()}";
             var akkoord = AkkoordZin(aantekening.Akkoord, false);

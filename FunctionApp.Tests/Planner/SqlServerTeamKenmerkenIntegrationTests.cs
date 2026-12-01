@@ -137,6 +137,26 @@ public class SqlServerTeamKenmerkenIntegrationTests
     }
 
     [SqlServerFact]
+    public async Task Endpoint_SnipperdagPut_MetSeizoen_SchrijftNaarDatSeizoenEnWeigertOngeldigOfOnbekend()
+    {
+        await using var db = await OpenMetBreedSeizoenAsync();
+        await MetBypassAsync(async () =>
+        {
+            StatusVan(await AdminTeamKenmerkenFunction.SnipperdagPut(
+                Verzoek("""{"gebruikt":true,"seizoen":"2100/2100"}"""), db.TeamId1, Context())).Should().Be(200);
+            StatusVan(await AdminTeamKenmerkenFunction.SnipperdagPut(
+                Verzoek("""{"gebruikt":true,"seizoen":"2050/2051"}"""), db.TeamId1, Context())).Should().Be(400, "een seizoen dat de club niet kent");
+            StatusVan(await AdminTeamKenmerkenFunction.SnipperdagPut(
+                Verzoek("""{"gebruikt":true,"seizoen":"2026-2027"}"""), db.TeamId1, Context())).Should().Be(400, "alleen de vorm jjjj/jjjj");
+            StatusVan(await AdminTeamKenmerkenFunction.SnipperdagPut(
+                Verzoek("""{"gebruikt":true,"seizoen":""}"""), db.TeamId1, Context())).Should().Be(200, "leeg = het seizoen van vandaag");
+        });
+        (await Gebruikt(db, db.TeamId1, "2100/2100")).Should().Be(true);
+        (await Gebruikt(db, db.TeamId1, BreedSeizoen)).Should().Be(true);
+        (await Gebruikt(db, db.TeamId1, "2050/2051")).Should().BeNull("een onbekend seizoen wordt nooit geschreven");
+    }
+
+    [SqlServerFact]
     public async Task Endpoint_Keuzelijst_GeeftActieveTeams()
     {
         await using var db = await TeamRoosterSqlOmgeving.OpenAsync();

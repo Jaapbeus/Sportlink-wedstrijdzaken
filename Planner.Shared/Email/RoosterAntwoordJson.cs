@@ -21,10 +21,21 @@ public sealed record RoosterAntwoordVoorstel(
 /// <summary>Een kandidaatwedstrijd in de vraag om verduidelijking.</summary>
 public sealed record RoosterAntwoordKandidaat(string Datum, string? AanvangsTijd, bool Uit, string Tegenstander);
 
-/// <summary>Wat het antwoord op een herplanverzoek mét gewenste datum erbij zegt over de KNVB-regels en alternatieven.</summary>
+/// <summary>
+/// Wat het antwoord op een herplanverzoek mét gewenste datum erbij zegt over de KNVB-regels en alternatieven.
+/// <paramref name="Status"/> (bezet, vrij of programma-onbekend) en <paramref name="StatusReden"/> zeggen of de datum
+/// bevestigd kan worden; <paramref name="WieBeslist"/> is clubs, knvb of onbekend. Zonder <paramref name="Status"/> (oudere
+/// vorm) gelden de regels van vóór de bevestigingscontrole. <paramref name="Uit"/>: een uitwedstrijd, de thuisclub beslist
+/// over veld en tijd.
+/// </summary>
 public sealed record RoosterAantekening(
     string Datum, string? Oordeel, string? Reden, IReadOnlyList<string> Akkoord, string? UitersteDatum,
-    IReadOnlyList<RoosterAntwoordVoorstel> Alternatieven);
+    IReadOnlyList<RoosterAntwoordVoorstel> Alternatieven,
+    string? Status = null, string? StatusReden = null, string? WieBeslist = null, bool Uit = false)
+{
+    /// <summary>Waar als de datum volgens het teamrooster bevestigd kan worden: vrij, de KNVB zegt dat het past en de clubs beslissen.</summary>
+    public bool Bevestigd => Status == "vrij" && Oordeel == "past" && WieBeslist == "clubs";
+}
 
 /// <summary>
 /// De JSON-antwoorden van het herplanpad dat het teamrooster gebruikt (#2032), op beide databasetiers gelijk. De
@@ -91,6 +102,19 @@ public static class RoosterAntwoordJson
             roosterVerwijzing = Verwijzing(wedstrijd.Team, wedstrijd),
         });
 
+    /// <summary>
+    /// Het antwoord op een gewenste datum zonder beschikbaarheid van de eigen velden: de datum is niet te bevestigen
+    /// (programma onbekend, KNVB-oordeel ontbreekt of is onbekend, KNVB zegt nee, het team speelt al), of de wedstrijd is
+    /// een uitwedstrijd en de thuisclub bevestigt veld en tijd. Bewust zonder <c>beschikbaarheid</c>: dan bestaat er geen
+    /// positieve veldsuggestie om per ongeluk te tonen.
+    /// </summary>
+    public static string GewensteDatumZonderVeld(RoosterAntwoordWedstrijd wedstrijd, string gewensteDatum, RoosterAantekening aantekening)
+        => JsonConvert.SerializeObject(new
+        {
+            roosterGewensteDatum = true, wedstrijd, gewensteDatum, roosterAantekening = aantekening,
+            roosterVerwijzing = Verwijzing(wedstrijd.Team, wedstrijd),
+        });
+
     /// <summary>Het herplanantwoord met de opties van de bestaande herplancheck (terugval als het rooster niet beschikbaar is).</summary>
     public static string HerplanOpties(RoosterAntwoordWedstrijd wedstrijd, object? herplanOpties)
         => JsonConvert.SerializeObject(new
@@ -102,6 +126,22 @@ public static class RoosterAntwoordJson
         => new(Datum(datum), knvb is null ? null : Oordeel(knvb.Oordeel), knvb?.Reden,
             knvb is null ? [] : Akkoord(knvb.Akkoord), knvb?.UitersteDatum is { } d ? Datum(d) : null,
             alternatieven.Select(Voorstel).ToList());
+
+    /// <summary>De aantekening bij een beoordeelde datum, met de status van de dag en wie beslist (voor de bevestigingscontrole).</summary>
+    public static RoosterAantekening Aantekening(
+        DateOnly datum, RoosterDatumBeoordeling? beoordeling, bool uit, IReadOnlyList<RoosterDag> alternatieven)
+    {
+        var basis = Aantekening(datum, beoordeling?.Dag.Knvb, alternatieven);
+        if (beoordeling is null)
+            return basis with { Status = "onbekend", Uit = uit };
+        return basis with
+        {
+            Status = beoordeling.Dag.Status switch { DagStatus.Bezet => "bezet", DagStatus.Vrij => "vrij", _ => "programma-onbekend" },
+            StatusReden = beoordeling.Dag.StatusReden,
+            WieBeslist = beoordeling.WieBeslist switch { WieBeslist.ClubsOnderling => "clubs", WieBeslist.Knvb => "knvb", _ => "onbekend" },
+            Uit = uit,
+        };
+    }
 
     public static RoosterAntwoordVoorstel Voorstel(RoosterDag dag)
     {

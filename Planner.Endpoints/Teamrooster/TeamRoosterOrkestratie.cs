@@ -139,6 +139,7 @@ public static partial class TeamRoosterOrkestratie
             Seizoen = seizoen,
             Speeldag = instellingen.Speeldag,
             CategorieBron = bron,
+            SportlinkMeldtCategorieA = KnvbCategorieBepaling.MeldtSportlinkCategorieA(team.HandmatigeCategorie, referentie?.Competitie, referentie?.Klasse),
             Vandaag = vandaag,
             NuUtc = nuUtc,
             Jobs = jobs,

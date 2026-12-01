@@ -14,8 +14,8 @@ namespace FunctionApp.Postgres.Admin;
 /// Teamkenmerken van het teamrooster (#2032): de KNVB-categorie A/B en de vlag "snipperdag gebruikt" per team.
 /// Alleen beheerder of Wedstrijdzaken mag lezen en wijzigen, via dezelfde tweepoortswrapper als de
 /// Wedstrijdzaken-endpoints (<see cref="SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync"/>: eerst de rol,
-/// daarna <see cref="AdminEndpoint"/>). De snipperdag geldt voor het seizoen waarin vandaag (Nederlandse datum)
-/// valt. Er wordt niet bewaard wie een waarde zette. SQL Server-tegenhanger: <c>FunctionApp/Admin/AdminTeamKenmerkenFunction.cs</c>.
+/// daarna <see cref="AdminEndpoint"/>). De snipperdag geldt voor het seizoen uit de body (gevalideerd tegen de seizoenen van de club)
+/// of, zonder seizoen, voor het seizoen waarin vandaag (Nederlandse datum) valt. Er wordt niet bewaard wie een waarde zette. SQL Server-tegenhanger: <c>FunctionApp/Admin/AdminTeamKenmerkenFunction.cs</c>.
 /// </summary>
 public static class AdminTeamKenmerkenFunction
 {
@@ -55,20 +55,12 @@ public static class AdminTeamKenmerkenFunction
         int teamId,
         FunctionContext context) =>
         SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("AdminTeamSnipperdagPut"), "snipperdag opslaan",
-            clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamSnipperdagAanvraag>(req, async aanvraag =>
-            {
-                if (aanvraag?.Gebruikt is not { } gebruikt)
-                    return new BadRequestObjectResult(new { error = "Veld 'gebruikt' (true of false) is verplicht." });
-
-                var seizoen = await HuidigSeizoenAsync(clubCode);
-                if (seizoen is null)
-                    return new NotFoundObjectResult(new { error = TeamRoosterEndpointCore.GeenSeizoenMelding });
-
-                return await TeamKenmerkRepository.ZetSnipperdagAsync(
-                        PostgresDatabaseConfig.ConnectionString, clubCode, teamId, seizoen, gebruikt)
-                    ? new OkObjectResult(new { teamId, seizoen, gebruikt })
-                    : new NotFoundObjectResult(new { error = $"Team {teamId} niet gevonden." });
-            }));
+            clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamSnipperdagAanvraag>(req, aanvraag =>
+                TeamKenmerkEndpointCore.ZetSnipperdagAsync(aanvraag, teamId,
+                    () => TeamRoosterRepository.HaalSeizoenenOpAsync(PostgresDatabaseConfig.ConnectionString, clubCode),
+                    NederlandseBedrijfsKlok.Vandaag(),
+                    (seizoen, gebruikt) => TeamKenmerkRepository.ZetSnipperdagAsync(
+                        PostgresDatabaseConfig.ConnectionString, clubCode, teamId, seizoen, gebruikt))));
 
     /// <summary>De naam ("2026/2027") van het seizoen waarin vandaag valt, of het eerstvolgende; null als er geen seizoen is.</summary>
     private static async Task<string?> HuidigSeizoenAsync(string clubCode)

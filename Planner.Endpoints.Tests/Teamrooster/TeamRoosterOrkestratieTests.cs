@@ -331,7 +331,7 @@ public class TeamRoosterOrkestratieTests
     }
 
     [Fact]
-    public async Task Categorie_ACatMarkeringInDeGekozenWedstrijdGeeftCategorieAUitSportlink()
+    public async Task Categorie_ACatMarkeringBijLeegVeld_BlijftBStandaardMetHint()
     {
         var poort = Poort();
         poort.Team = new RoosterTeam(7, "ALLSTARS JO19-1", "Onder 19", null);
@@ -339,11 +339,20 @@ public class TeamRoosterOrkestratieTests
 
         var u = await Haal(poort);
 
-        u.Resultaat!.Categorie.Should().Be(TeamCategorie.A);
-        u.Resultaat.CategorieIsStandaard.Should().BeFalse();
-        u.Resultaat.CategorieBron.Should().Be(CategorieBron.Sportlink);
-        u.Resultaat.Spoor.Should().Be("junioren-a");
-        poort.KalenderVragen.Should().Contain(("2026/2027", "West", "junioren-a"));
+        u.Resultaat!.Categorie.Should().Be(TeamCategorie.B);
+        u.Resultaat.CategorieIsStandaard.Should().BeTrue();
+        u.Resultaat.CategorieBron.Should().Be(CategorieBron.Standaard);
+        u.Resultaat.SportlinkMeldtCategorieA.Should().BeTrue();
+        u.Resultaat.Spoor.Should().Be("junioren-b");
+        poort.KalenderVragen.Should().Contain(("2026/2027", "West", "junioren-b"));
+    }
+
+    [Fact]
+    public async Task Categorie_ZonderMarkering_GeenHint()
+    {
+        var u = await Haal(Poort());
+
+        u.Resultaat!.SportlinkMeldtCategorieA.Should().BeFalse();
     }
 
     [Fact]
@@ -358,6 +367,7 @@ public class TeamRoosterOrkestratieTests
         u.Resultaat!.Categorie.Should().Be(TeamCategorie.B);
         u.Resultaat.CategorieBron.Should().Be(CategorieBron.Handmatig);
         u.Resultaat.CategorieIsStandaard.Should().BeFalse();
+        u.Resultaat.SportlinkMeldtCategorieA.Should().BeFalse("een handmatige waarde wint; er is niets te melden");
     }
 
     [Fact]
@@ -373,7 +383,8 @@ public class TeamRoosterOrkestratieTests
 
         var u = await Haal(poort, Vraag(code: null));
 
-        u.Resultaat!.CategorieBron.Should().Be(CategorieBron.Sportlink);
+        u.Resultaat!.CategorieBron.Should().Be(CategorieBron.Standaard);
+        u.Resultaat.SportlinkMeldtCategorieA.Should().BeTrue();
     }
 
     [Fact]
@@ -389,7 +400,8 @@ public class TeamRoosterOrkestratieTests
 
         var u = await Haal(poort, Vraag(code: null));
 
-        u.Resultaat!.Categorie.Should().Be(TeamCategorie.A);
+        u.Resultaat!.Categorie.Should().Be(TeamCategorie.B);
+        u.Resultaat.SportlinkMeldtCategorieA.Should().BeTrue("de meest recente competitiewedstrijd draagt de markering");
     }
 
     [Fact]

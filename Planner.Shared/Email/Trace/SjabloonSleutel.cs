@@ -15,7 +15,7 @@ public static class SjabloonSleutel
     };
     private static readonly string[] HerplanVlaggen = {
         "herplanTeLaat", "verzetZonderDatum",
-        "wedstrijdVerduidelijking", "knvbPlantOpnieuw", "roosterVoorstellen", "roosterGeenVoorstellen"
+        "wedstrijdVerduidelijking", "knvbPlantOpnieuw", "roosterVoorstellen", "roosterGewensteDatum", "roosterGeenVoorstellen"
     };
 
     /// <summary>Naam van de eerste "true"-vlag in het plannerresponse, of de standaardtak.</summary>

@@ -113,7 +113,7 @@ verwerking plaats.
 | `GET` | `/beheer/teams/keuzelijst` | **Admin/User** | Actieve teams met `teamId` + canonieke naam, voor het koppelen van een teamtekst aan een team (#1568); sinds #2032 voor elke ingelogde gebruiker leesbaar (de Teamrooster-pagina gebruikt hem) |
 | `GET` | `/beheer/teams/kenmerken` | **Admin/Wedstrijdzaken** | Per team `teamId`, `teamnaam`, `leeftijdsCategorie`, `categorie` (`A`/`B`/`null`) en `snipperdagGebruikt`, voor het seizoen dat de datum van vandaag bevat (#2032) |
 | `PUT` | `/beheer/teams/{teamId}/categorie` | **Admin/Wedstrijdzaken** | Body `{ "categorie": "A"\|"B"\|null }`; `null` of leeg wist de keuze (telt als B, standaard); iets anders geeft `400` (#2032) |
-| `PUT` | `/beheer/teams/{teamId}/snipperdag` | **Admin/Wedstrijdzaken** | Body `{ "gebruikt": true\|false }`, voor het seizoen dat de datum van vandaag bevat; er wordt geen gebruikersnaam bewaard (#2032) |
+| `PUT` | `/beheer/teams/{teamId}/snipperdag` | **Admin/Wedstrijdzaken** | Body `{ "gebruikt": true\|false, "seizoen": "jjjj/jjjj" }`; `seizoen` is optioneel (leeg = het seizoen dat de datum van vandaag bevat) en moet een seizoen van de club zijn, anders `400`; er wordt geen gebruikersnaam bewaard (#2032) |
 | `GET` | `/beheer/templates` | **Admin** | Alle e-mailtemplates per berichttype ophalen |
 | `PUT` | `/beheer/templates/{key}` | **Admin** | Eén e-mailtemplate opslaan |
 | `POST` | `/beheer/templates/{key}/reset` | **Admin** | Eén e-mailtemplate terugzetten naar standaard |
@@ -1112,11 +1112,11 @@ Leesbaar voor elke ingelogde gebruiker. Alle velden hieronder staan ook in `open
 ### Antwoord (200)
 
 Kop: `team`, `teamId`, `seizoen` (`2026/2027`), `seizoenEinde`, `speeldag` (`zaterdag`|`zondag`),
-`categorie` (`A`|`B`), `categorieIsStandaard`, `categorieBron` (`standaard`|`sportlink`|`handmatig`), `spoor`,
+`categorie` (`A`|`B`), `categorieIsStandaard`, `categorieBron` (`standaard`|`handmatig`; een leeg veld is B/standaard), `sportlinkMeldtCategorieA` (hint: Sportlink meldt "A-cat" bij een leeg veld), `spoor`,
 `regio`, `kalenderstatus` (`ontbreekt`|`alleen-startdatum`|`concept`|`gecontroleerd`), `gekozenWedstrijd`,
 `situatie` (`verplaatsen`|`inhalen`|`null`), `fase`, `reeks`, `wieBeslist` (`clubs`|`knvb`|`onbekend`|`null`),
 `melding`, `snipperdag`, `aanvangstijdAanwijzing`, `dekkingBijgewerktOp`. Lijsten: `speeldagen`,
-`afgelastZonderNieuweDatum`, `gestaakt`, `veldNogTeControleren` (datums).
+`kiesbareWedstrijden` (alle geplande wedstrijden na vandaag op elke weekdag plus afgelaste, op datum), `afgelastZonderNieuweDatum`, `gestaakt`, `veldNogTeControleren` (datums).
 
 - **Wedstrijd:** `wedstrijdcode`, `datum`, `aanvangsTijd`, `thuisUit` (`thuis`|`uit`), `tegenstander`, `type`
   (`competitie`|`beker`|`oefenwedstrijd`), `status` (`gepland`|`afgelast`|`gestaakt`|`gespeeld`), `competitie`,

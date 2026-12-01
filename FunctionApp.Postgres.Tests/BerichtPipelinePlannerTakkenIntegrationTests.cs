@@ -414,7 +414,7 @@ public class BerichtPipelinePlannerTakkenIntegrationTests : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task Herplan_MetGewensteDatum_GeeftBeschikbaarheidVoorGewensteDatum()
+    public async Task Herplan_MetGewensteDatum_ZonderBekendeKnvbRegels_KanDeDatumNietBevestigdWorden()
     {
         var d = Over(60);
         var gewenst = Over(67);
@@ -428,8 +428,11 @@ public class BerichtPipelinePlannerTakkenIntegrationTests : IAsyncLifetime
         var json = await Verwerk(c, new GeenTeamResolver(), Snapshot(8));
 
         var r = JObject.Parse(json);
+        // #2032 reviewronde 1: dit seizoen heeft geen KNVB-regelset, dus de datum is niet te bevestigen en er volgt
+        // geen positieve veldbeschikbaarheid.
+        r["roosterGewensteDatum"]!.Value<bool>().Should().BeTrue();
         r["gewensteDatum"]!.ToString().Should().Be(gewenst.ToString("yyyy-MM-dd"));
-        r["beschikbaarheid"].Should().NotBeNull();
+        r["beschikbaarheid"].Should().BeNull();
         Veld(r["wedstrijd"]!, "wedstrijdcode").Value<long>().Should().Be(9700005);
         r["herplanOpties"].Should().BeNull();
     }

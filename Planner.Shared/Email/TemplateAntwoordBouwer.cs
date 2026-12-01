@@ -71,6 +71,13 @@ public static class TemplateAntwoordBouwer
             return MetRoosterWedstrijdAsync(bron, j, AntwoordSjabloonSleutels.HerplanVoorstellen,
                 (w, bijlage) => BerichtAntwoordGenerator.RoosterVoorstellenPlaceholders(w, voorstellen, bijlage));
         }),
+        new(Vlag("roosterGewensteDatum"), (j, bron) =>
+        {
+            var aantekening = j["roosterAantekening"]?.ToObject<RoosterAantekening>()
+                ?? throw new InvalidOperationException("roosterGewensteDatum zonder roosterAantekening.");
+            return MetRoosterWedstrijdAsync(bron, j, AntwoordSjabloonSleutels.HerplanGewensteDatum,
+                (w, _) => BerichtAntwoordGenerator.RoosterGewensteDatumPlaceholders(w, aantekening));
+        }),
         new(Vlag("roosterGeenVoorstellen"), (j, bron) => MetRoosterWedstrijdAsync(
             bron, j, AntwoordSjabloonSleutels.HerplanGeenVoorstellen,
             (w, bijlage) => BerichtAntwoordGenerator.RoosterWedstrijdPlaceholders(w, bijlage))),

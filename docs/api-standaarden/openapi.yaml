@@ -877,7 +877,15 @@ components:
           type: boolean
         categorieBron:
           type: string
-          enum: [standaard, sportlink, handmatig]
+          enum: [standaard, handmatig]
+          description: |
+            `handmatig` als een beheerder A of B instelde, anders `standaard` (leeg veld = B). Ook als Sportlink de
+            markering "A-cat" meldt blijft een leeg veld B (standaard); zie `sportlinkMeldtCategorieA`.
+        sportlinkMeldtCategorieA:
+          type: boolean
+          description: |
+            Alleen een hint: de competitienaam in Sportlink draagt "A-cat" terwijl de categorie niet handmatig is
+            ingesteld. Verandert de beoordeling niet.
         spoor:
           type: string
           nullable: true
@@ -921,6 +929,14 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeamRoosterDag'
+        kiesbareWedstrijden:
+          type: array
+          description: |
+            Alle wedstrijden die als te verzetten wedstrijd gekozen kunnen worden: geplande wedstrijden na vandaag op elke
+            weekdag (ook buiten de vaste speeldag) en afgelaste wedstrijden zonder nieuwe datum, op datum gesorteerd. Zelf
+            geplande oefenwedstrijden zonder wedstrijdcode staan er niet in.
+          items:
+            $ref: '#/components/schemas/TeamRoosterWedstrijd'
         afgelastZonderNieuweDatum:
           type: array
           items:
@@ -6413,8 +6429,10 @@ paths:
       operationId: zetTeamSnipperdag
       summary: Snipperdag van een team als gebruikt markeren
       description: |
-        Zet of wist de vlag "snipperdag gebruikt" van een team voor het seizoen dat de datum van vandaag
-        bevat (#2032). Alleen beheerder of rol Wedstrijdzaken. Er wordt geen gebruikersnaam bewaard.
+        Zet of wist de vlag "snipperdag gebruikt" van een team voor het seizoen uit de body, of zonder `seizoen`
+        voor het seizoen dat de datum van vandaag bevat (#2032). Het seizoen moet de vorm `jjjj/jjjj` hebben en een
+        seizoen van de club zijn, anders `400` met een Nederlandse melding. Alleen beheerder of rol Wedstrijdzaken.
+        Er wordt geen gebruikersnaam bewaard.
       security:
         - easyAuth: []
       parameters:
@@ -6433,6 +6451,11 @@ paths:
               properties:
                 gebruikt:
                   type: boolean
+                seizoen:
+                  type: string
+                  nullable: true
+                  example: "2026/2027"
+                  description: Seizoen dat het rooster toont (`jjjj/jjjj`); leeg = het seizoen waarin vandaag valt.
       responses:
         '200':
           description: Opgeslagen

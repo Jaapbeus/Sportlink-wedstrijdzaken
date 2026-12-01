@@ -10,7 +10,7 @@ public sealed record HerplanRoosterOpties(
     int DeadlineDagen, bool RechtstreeksVerzenden, DateOnly Vandaag, DateTimeOffset NuUtc);
 
 /// <summary>
-/// Wat alleen een databasetier kan: de bestaande beschikbaarheidscheck op de gewenste datum, de bestaande
+/// Wat alleen een databasetier kan: de bestaande beschikbaarheidscheck op de gewenste datum (alleen voor een thuiswedstrijd), de bestaande
 /// herplancheck (terugval) en de KNVB-regio als de KNVB-kalender als bijlage meegaat (<c>null</c> = geen bijlage).
 /// </summary>
 public sealed record HerplanTierFuncties(
@@ -97,32 +97,42 @@ public static class HerplanRoosterVerwerking
             : RoosterAntwoordJson.GeenVoorstellen(wedstrijd);
     }
 
+    /// <summary>
+    /// Herplannen naar een gewenste datum. Eerst beoordeelt het teamrooster de datum (bezet, programma onbekend, KNVB-oordeel):
+    /// plant de KNVB zelf opnieuw in, dan volgt het antwoord zonder datums. Alleen een bevestigde datum (vrij, KNVB zegt dat het
+    /// past, de clubs beslissen) mag met de beschikbaarheid van de eigen velden positief worden gepresenteerd, en die
+    /// controle volgt alleen voor een thuiswedstrijd; bij een uitwedstrijd bevestigt de thuisclub veld en tijd.
+    /// </summary>
     private static async Task<string> MetGewensteDatumAsync(
         ITeamRoosterPoort poort, BerichtClassificatie classificatie, HerplanRoosterOpties opties, HerplanTierFuncties tier,
         TeamRoosterVraag vraag, RoosterAntwoordWedstrijd wedstrijd)
     {
         var gewenst = classificatie.GewensteDatum!;
-        var beschikbaarheid = await tier.ControleerGewensteDatumAsync(gewenst);
-        RoosterAantekening? aantekening = null;
-        if (DateOnly.TryParseExact(gewenst, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var gewensteDatum))
+        if (!DateOnly.TryParseExact(gewenst, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var gewensteDatum))
+            return RoosterAntwoordJson.MetGewensteDatum(wedstrijd, gewenst, await tier.ControleerGewensteDatumAsync(gewenst), null);
+
+        var beoordeling = await TeamRoosterOrkestratie.HaalDatumBeoordelingOpAsync(poort, vraag, gewensteDatum, opties.Vandaag, opties.NuUtc);
+        if (beoordeling?.KnvbPlantOpnieuw == true)
+            return RoosterAntwoordJson.KnvbPlantOpnieuw(wedstrijd);
+
+        var bevestigd = beoordeling?.IsPositief == true;
+        if (!bevestigd || wedstrijd.Uit)
         {
-            var knvb = await TeamRoosterOrkestratie.HaalDatumOordeelOpAsync(poort, vraag, gewensteDatum, opties.Vandaag, opties.NuUtc);
-            var geenVeld = !wedstrijd.Uit && !beschikbaarheid.Beschikbaar;
-            var alternatieven = knvb is null or { Oordeel: not DatumOordeel.Past } || geenVeld
-                ? await AlternatievenAsync(poort, vraag, opties, gewensteDatum, knvb)
-                : [];
-            aantekening = RoosterAntwoordJson.Aantekening(gewensteDatum, knvb, alternatieven);
+            var zonderVeld = bevestigd ? [] : await AlternatievenAsync(poort, vraag, opties, gewensteDatum);
+            return RoosterAntwoordJson.GewensteDatumZonderVeld(
+                wedstrijd, gewenst, RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, wedstrijd.Uit, zonderVeld));
         }
 
+        var beschikbaarheid = await tier.ControleerGewensteDatumAsync(gewenst);
+        var alternatieven = beschikbaarheid.Beschikbaar ? [] : await AlternatievenAsync(poort, vraag, opties, gewensteDatum);
+        var aantekening = RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, false, alternatieven);
         return RoosterAntwoordJson.MetGewensteDatum(wedstrijd, gewenst, beschikbaarheid, aantekening);
     }
 
-    /// <summary>Hoogstens drie voorstelbare data, zonder de gewenste datum zelf; niets als de KNVB zelf herplant.</summary>
+    /// <summary>Hoogstens drie voorstelbare data, zonder de gewenste datum zelf.</summary>
     private static async Task<IReadOnlyList<RoosterDag>> AlternatievenAsync(
-        ITeamRoosterPoort poort, TeamRoosterVraag vraag, HerplanRoosterOpties opties, DateOnly gewensteDatum, KnvbUitkomst? knvb)
+        ITeamRoosterPoort poort, TeamRoosterVraag vraag, HerplanRoosterOpties opties, DateOnly gewensteDatum)
     {
-        if (knvb?.WieBeslist == WieBeslist.Knvb)
-            return [];
         var uitkomst = await TeamRoosterOrkestratie.HaalVoorstellenOpAsync(
             poort, vraag, opties.Vandaag, opties.NuUtc, MaxVoorstellen + 1, MaxVeldChecks, opties.RechtstreeksVerzenden);
         return uitkomst.Voorstellen.Where(d => d.Datum != gewensteDatum).Take(MaxVoorstellen).ToList();

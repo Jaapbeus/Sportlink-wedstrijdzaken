@@ -369,6 +369,54 @@ public class TeamRoosterPoortIntegrationTests : IDisposable
         (await Poort().ZoekTeamAsync(b, null))!.HandmatigeCategorie.Should().Be("B");
     }
 
+    [PostgresFact]
+    public async Task SnipperdagPut_MetSeizoen_SchrijftNaarDatSeizoenEnWeigertOngeldigOfOnbekend()
+    {
+        await using var conn = await OpenSchoonAsync(Club);
+        var id = await TeamAsync(conn, Club, Team);
+        await ExecAsync(conn, @"
+            INSERT INTO public.clubseason (clubcode, name, datefrom, dateuntil)
+            VALUES (@club, '2099-2100', '2099-07-01', '2100-06-30')", ("club", Club));
+        var azure = Environment.GetEnvironmentVariable("WEBSITE_SITE_NAME");
+        var bypass = Environment.GetEnvironmentVariable("LOCAL_AUTH_BYPASS");
+        try
+        {
+            Environment.SetEnvironmentVariable("WEBSITE_SITE_NAME", null);
+            Environment.SetEnvironmentVariable("LOCAL_AUTH_BYPASS", "true");
+
+            (await PutSnipperdagAsync(id, """{"gebruikt":true,"seizoen":"2099/2100"}""")).Should().Be(200);
+            (await PutSnipperdagAsync(id, """{"gebruikt":true,"seizoen":"2050/2051"}""")).Should().Be(400, "een seizoen dat de club niet kent");
+            (await PutSnipperdagAsync(id, """{"gebruikt":true,"seizoen":"2099-2100"}""")).Should().Be(400, "alleen de vorm jjjj/jjjj");
+            (await PutSnipperdagAsync(id, """{"gebruikt":true,"seizoen":""}""")).Should().Be(200, "leeg = het seizoen waarin vandaag valt (of het eerstvolgende)");
+            (await PutSnipperdagAsync(0, """{"gebruikt":true,"seizoen":"2099/2100"}""")).Should().Be(404);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("WEBSITE_SITE_NAME", azure);
+            Environment.SetEnvironmentVariable("LOCAL_AUTH_BYPASS", bypass);
+        }
+
+        (await Poort().IsSnipperdagGebruiktAsync(id, "2099/2100")).Should().BeTrue("het gevraagde seizoen is geschreven");
+        (await Poort().IsSnipperdagGebruiktAsync(id, Seizoen)).Should().BeTrue("leeg koos het eerstvolgende seizoen");
+        (await ScalarAsync<long>(conn, "SELECT COUNT(*) FROM public.teamsnipperdag WHERE clubcode = @club", ("club", Club))).Should().Be(2);
+    }
+
+    private static async Task<int?> PutSnipperdagAsync(int teamId, string json)
+    {
+        var bytes = System.Text.Encoding.UTF8.GetBytes(json);
+        var context = new DefaultHttpContext();
+        context.Request.Headers["X-Club-Code"] = Club;
+        context.Request.Body = new MemoryStream(bytes);
+        context.Request.ContentLength = bytes.Length;
+        context.Request.ContentType = "application/json";
+        var functie = new Mock<FunctionContext>();
+        functie.Setup(c => c.InstanceServices).Returns(new ServiceCollection().AddLogging().BuildServiceProvider());
+
+        var antwoord = await AdminTeamKenmerkenFunction.PutSnipperdag(context.Request, teamId, functie.Object);
+
+        return (antwoord as ObjectResult)?.StatusCode;
+    }
+
     private static Task<bool> TeamKenmerkRepositoryZet(int teamId, string seizoen, bool gebruikt)
         => TeamKenmerkRepository.ZetSnipperdagAsync(ConnectionString, Club, teamId, seizoen, gebruikt);
 }

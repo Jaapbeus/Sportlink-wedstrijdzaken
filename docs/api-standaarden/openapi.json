@@ -1092,9 +1092,13 @@
             "type": "string",
             "enum": [
               "standaard",
-              "sportlink",
               "handmatig"
-            ]
+            ],
+            "description": "`handmatig` als een beheerder A of B instelde, anders `standaard` (leeg veld = B). Ook als Sportlink de\nmarkering \"A-cat\" meldt blijft een leeg veld B (standaard); zie `sportlinkMeldtCategorieA`.\n"
+          },
+          "sportlinkMeldtCategorieA": {
+            "type": "boolean",
+            "description": "Alleen een hint: de competitienaam in Sportlink draagt \"A-cat\" terwijl de categorie niet handmatig is\ningesteld. Verandert de beoordeling niet.\n"
           },
           "spoor": {
             "type": "string",
@@ -1163,6 +1167,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/TeamRoosterDag"
+            }
+          },
+          "kiesbareWedstrijden": {
+            "type": "array",
+            "description": "Alle wedstrijden die als te verzetten wedstrijd gekozen kunnen worden: geplande wedstrijden na vandaag op elke\nweekdag (ook buiten de vaste speeldag) en afgelaste wedstrijden zonder nieuwe datum, op datum gesorteerd. Zelf\ngeplande oefenwedstrijden zonder wedstrijdcode staan er niet in.\n",
+            "items": {
+              "$ref": "#/components/schemas/TeamRoosterWedstrijd"
             }
           },
           "afgelastZonderNieuweDatum": {
@@ -8546,7 +8557,7 @@
         ],
         "operationId": "zetTeamSnipperdag",
         "summary": "Snipperdag van een team als gebruikt markeren",
-        "description": "Zet of wist de vlag \"snipperdag gebruikt\" van een team voor het seizoen dat de datum van vandaag\nbevat (#2032). Alleen beheerder of rol Wedstrijdzaken. Er wordt geen gebruikersnaam bewaard.\n",
+        "description": "Zet of wist de vlag \"snipperdag gebruikt\" van een team voor het seizoen uit de body, of zonder `seizoen`\nvoor het seizoen dat de datum van vandaag bevat (#2032). Het seizoen moet de vorm `jjjj/jjjj` hebben en een\nseizoen van de club zijn, anders `400` met een Nederlandse melding. Alleen beheerder of rol Wedstrijdzaken.\nEr wordt geen gebruikersnaam bewaard.\n",
         "security": [
           {
             "easyAuth": []
@@ -8574,6 +8585,12 @@
                 "properties": {
                   "gebruikt": {
                     "type": "boolean"
+                  },
+                  "seizoen": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "2026/2027",
+                    "description": "Seizoen dat het rooster toont (`jjjj/jjjj`); leeg = het seizoen waarin vandaag valt."
                   }
                 }
               }

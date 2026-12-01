@@ -12,8 +12,8 @@ namespace SportlinkFunction.Admin;
 
 /// <summary>
 /// Teamkenmerken voor het teamrooster (#2032): KNVB-categorie en "snipperdag gebruikt" per team. Alleen beheerder of
-/// Wedstrijdzaken (<see cref="SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync"/>); het seizoen is dat van vandaag
-/// (Nederlandse datum). De tegenhanger op de Postgres-tier heeft dezelfde routes.
+/// Wedstrijdzaken (<see cref="SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync"/>); de snipperdag geldt voor het seizoen uit de
+/// body (gevalideerd tegen de seizoenen van de club) of, zonder seizoen, dat van vandaag (Nederlandse datum). De tegenhanger op de Postgres-tier heeft dezelfde routes.
 /// </summary>
 public static class AdminTeamKenmerkenFunction
 {
@@ -55,7 +55,8 @@ public static class AdminTeamKenmerkenFunction
             {
                 var cs = SystemUtilities.DatabaseConfig.ConnectionString;
                 return TeamKenmerkEndpointCore.ZetSnipperdagAsync(body, teamId,
-                    async () => (await KiesSeizoenAsync(cs, clubCode, log))?.Naam,
+                    () => new SqlServerTeamRoosterPoort(cs, clubCode, log).HaalSeizoenenOpAsync(),
+                    NederlandseBedrijfsKlok.Vandaag(),
                     (seizoen, gebruikt) => AdminTeamKenmerkenRepository.ZetSnipperdagAsync(clubCode, cs, teamId, seizoen, gebruikt));
             }));
     }

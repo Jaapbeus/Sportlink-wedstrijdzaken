@@ -12,10 +12,7 @@ public static class TeamRoosterBouwer
 
     public static TeamRoosterResultaat Bouw(TeamRoosterInvoer invoer)
     {
-        var gekozen = KiesWedstrijd(invoer);
-        var knvbContext = gekozen is null ? null : MaakContext(invoer, gekozen);
-        var wie = BepaalWie(invoer, knvbContext);
-        var ctx = new RijContext { Gekozen = gekozen, Knvb = knvbContext, KnvbBeslist = wie == WieBeslist.Knvb };
+        var (gekozen, knvbContext, wie, ctx) = MaakRijContext(invoer);
 
         var dagen = SpeeldagDatums(invoer).Select(d => RoosterRijBouwer.Bouw(invoer, d, false, ctx)).ToList();
         if (invoer.DoordeweeksToegestaan && gekozen is not null && wie == WieBeslist.ClubsOnderling)
@@ -31,6 +28,7 @@ public static class TeamRoosterBouwer
             Categorie = invoer.Categorie,
             CategorieIsStandaard = invoer.CategorieIsStandaard,
             CategorieBron = invoer.CategorieBron,
+            SportlinkMeldtCategorieA = invoer.SportlinkMeldtCategorieA,
             Spoor = invoer.Spoor,
             Regio = invoer.Regio,
             KalenderStatus = status,
@@ -45,8 +43,29 @@ public static class TeamRoosterBouwer
             Dagen = Rangschik(dagen),
             AfgelastZonderNieuweDatum = MetStatus(invoer, WedstrijdStatus.Afgelast),
             Gestaakt = MetStatus(invoer, WedstrijdStatus.Gestaakt),
+            KiesbareWedstrijden = Kiesbaar(invoer),
             VeldNogTeControleren = ctx.VeldNogTeControleren.Distinct().Order().ToList(),
         };
+    }
+
+    /// <summary>
+    /// Beoordeelt één gewenste datum voor de gekozen wedstrijd met dezelfde rijregels als het raster: bezet, programma
+    /// onbekend (dekking of publicatie ontbreekt) of vrij met het KNVB-oordeel. Ook een datum buiten de vaste speeldag.
+    /// </summary>
+    public static RoosterDatumBeoordeling BeoordeelDatum(TeamRoosterInvoer invoer, DateOnly datum)
+    {
+        var (_, _, wie, ctx) = MaakRijContext(invoer);
+        var dag = RoosterRijBouwer.Bouw(invoer, datum, false, ctx);
+        return new RoosterDatumBeoordeling(dag, dag.Knvb?.WieBeslist ?? wie);
+    }
+
+    /// <summary>De gekozen wedstrijd, haar KNVB-context, wie beslist en wat alle rijen daarvan delen.</summary>
+    private static (RoosterWedstrijd? Gekozen, KnvbWedstrijdContext? Knvb, WieBeslist? Wie, RijContext Ctx) MaakRijContext(TeamRoosterInvoer invoer)
+    {
+        var gekozen = KiesWedstrijd(invoer);
+        var knvbContext = gekozen is null ? null : MaakContext(invoer, gekozen);
+        var wie = BepaalWie(invoer, knvbContext);
+        return (gekozen, knvbContext, wie, new RijContext { Gekozen = gekozen, Knvb = knvbContext, KnvbBeslist = wie == WieBeslist.Knvb });
     }
 
     private static RoosterWedstrijd? KiesWedstrijd(TeamRoosterInvoer invoer)
@@ -122,6 +141,14 @@ public static class TeamRoosterBouwer
             .ToDictionary(x => x.index, x => x.rang);
         return geordend.Select((d, index) => rang.TryGetValue(index, out var r) ? d with { Rang = r } : d).ToList();
     }
+
+    /// <summary>Elke geplande wedstrijd na vandaag (ook buiten de vaste speeldag) en elke afgelaste; zelf geplande oefenwedstrijden zonder code vallen af.</summary>
+    private static IReadOnlyList<RoosterWedstrijd> Kiesbaar(TeamRoosterInvoer invoer) =>
+        invoer.Wedstrijden
+            .Where(w => !(w.ZelfGepland && w.Wedstrijdcode is null))
+            .Where(w => w.Status == WedstrijdStatus.Afgelast || (w.Status == WedstrijdStatus.Gepland && w.Datum > invoer.Vandaag))
+            .OrderBy(w => w.Datum).ThenBy(w => w.Aanvang)
+            .ToList();
 
     private static IReadOnlyList<RoosterWedstrijd> MetStatus(TeamRoosterInvoer invoer, WedstrijdStatus status) =>
         invoer.Wedstrijden.Where(w => w.Status == status).OrderBy(w => w.Datum).ToList();

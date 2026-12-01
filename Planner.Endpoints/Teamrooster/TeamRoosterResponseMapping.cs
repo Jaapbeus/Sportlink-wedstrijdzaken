@@ -22,9 +22,9 @@ public static class TeamRoosterResponseMapping
         CategorieBron = r.CategorieBron switch
         {
             CategorieBron.Handmatig => "handmatig",
-            CategorieBron.Sportlink => "sportlink",
             _ => "standaard",
         },
+        SportlinkMeldtCategorieA = r.SportlinkMeldtCategorieA,
         Spoor = r.Spoor,
         Regio = r.Regio,
         Kalenderstatus = r.KalenderStatus switch
@@ -44,6 +44,7 @@ public static class TeamRoosterResponseMapping
         AanvangstijdAanwijzing = r.AanvangstijdAanwijzing,
         DekkingBijgewerktOp = r.DekkingBijgewerktOpUtc?.ToUniversalTime(),
         Speeldagen = r.Dagen.Select(Dag).ToList(),
+        KiesbareWedstrijden = r.KiesbareWedstrijden.Select(Wedstrijd).ToList(),
         AfgelastZonderNieuweDatum = r.AfgelastZonderNieuweDatum.Select(Wedstrijd).ToList(),
         Gestaakt = r.Gestaakt.Select(Wedstrijd).ToList(),
         VeldNogTeControleren = r.VeldNogTeControleren.Select(Datum).ToList(),
