@@ -12,14 +12,14 @@ Nooit "afgerond" zonder deze controle.
 Echte browser: console zonder fouten (CSP, "Failed to start platform", 404 in `/_framework/`), `window.Blazor` bestaat, login-redirect of UI, geen foutbanner, na inloggen laadt een pagina met data.
 Faalt één punt: release **niet** geslaagd, direct hotfix vanuit `main`, melden (checklist: `VERSIONING.md` §6b).
 3. **Build-/runtime-/testfouten zijn zelfherstelbaar; een Security Gate-fout of AVG-schending niet**: stop, meld, ga nooit stilzwijgend door of merge zelf.
-4. **Persoonsgegevens, wachtwoorden en tokens nooit in bestanden**, ook niet tijdelijk of in commentaar/docs. Bij twijfel gaat het niet in git. Git-hooks zijn verplicht actief en executable (`git config core.hooksPath .githooks`, `DEVELOPER-SETUP.md` §3).
-4a. **GitHub issues, PR's, comments en review-comments zijn even publiek als de code: harde stop.** Alles blijft permanent (edit-history, externe caches binnen minuten); dit geldt voor alle commits, issues, PR-teksten en reviewcommentaren van beide agents, ook vanuit automatiseringen.
+4. **Persoonsgegevens, wachtwoorden en tokens nooit in bestanden**, ook niet tijdelijk of in commentaar/docs. Bij twijfel niet in git. Git-hooks zijn verplicht actief en executable (`git config core.hooksPath .githooks`, `DEVELOPER-SETUP.md` §3).
+4a. **GitHub issues, PR's, comments en review-comments zijn even publiek als de code: harde stop.** Alles blijft permanent (edit-history, externe caches binnen minuten); dit geldt voor alle commits, issues, PR-teksten en reviewcommentaren van beide agents, ook van automatiseringen.
 Verboden in ELKE GitHub-communicatie: echte Azure-resourcenamen (gebruik `func-[clubcode]-sportlink`, `swa-[clubcode]-sportlink`), de SWA-URL (`[swa-url].azurestaticapps.net`), tenant-/client-ID (`[TENANT_ID]`, `[CLIENT_ID]`), SQL-servernaam/-database (`[sql-servernaam]`, `[database-naam]`), club-domein of e-mailadres van een lid/medewerker (`[club-domein]`) en elke andere waarde die de club identificeert.
 Beschrijf een bevinding als type + bestand + regel, nooit met de waarde (`SECURITY.md`).
 Scan vóór `gh issue create|comment` en `gh pr create|comment` op clubnaam, resourcenaam, domein, IP, e-mailadres en GUID; bij twijfel een placeholder.
 **Een tekst zonder waarden kan een vindaanwijzing zijn:** van een **nog niet verholpen** bevinding horen bevestigde status, omvang, tijdvenster en vindplaats **niet** in een publiek issue, ook niet als er geen waarde in staat en ook niet als de vindplaats afgeschermd is; benoem klasse en codepad, de rest gaat naar de besloten notitie tot het risico weg is (`SECURITY.md`).
 Een verzamelissue **verwijst** daarnaar en herhaalt de inhoud nooit.
-5. **De Security Gate is leidend**: zolang `Security Gate — blokkeert merge bij fout` rood is wordt niets gemerged, ook al is de rest groen.
+5. **De Security Gate is leidend**: zolang `Security Gate — blokkeert merge bij fout` rood is wordt niets gemerged, ook bij groene rest.
 6. **Elke implementatiesessie werkt in een eigen geverifieerde worktree** (S0); in de hoofd-checkout nooit een branch wisselen of schrijven (read-only review/onderzoek vraagt geen implementatiebranch). Zonder toegewezen taak of bij overlap: geen eigen claim, de eigenaar beslist; zoek of maak het issue vóór implementatie. Protocol: `SECURITY.md`.
 
 ## Kostenbeleid — absolute grens
@@ -36,7 +36,7 @@ Rollen per taak: Software Architect (structuur/eenvoud), Solution Architect (Fun
 
 ## Codex ↔ Claude Code — gescheiden eigenaarschap
 
-Beide mogen implementeren en reviewen; per taak precies één implementer, de ander is onafhankelijk reviewer (ook voor werkinstructies, skills, automatiseringen).
+Beide mogen implementeren en reviewen; per taak precies één implementer, de ander reviewt onafhankelijk (ook voor werkinstructies, skills, automatiseringen).
 
 1. **Inventariseer vóór iedere wijziging**: branch, HEAD, werkboomstatus, `git worktree list --porcelain`, issues, open PR's; zoek open én gesloten issues vóór een nieuw issue. Bestaande wijzigingen zijn van hun eigenaar: nooit resetten of opruimen.
 2. **Leg de opdracht vast bij het issue**: implementer, unieke sessie, reviewer, fase (`implementatie`/`review`/`verwerking`/`eigenaarsbesluit`), scope, verwachte bestanden, branch, absoluut worktreepad, afhankelijkheden.
@@ -47,14 +47,14 @@ Elke implementatie, ook instructie-/docs-/CI-werk, heeft vooraf een issue met pr
 5. **Wijzig alleen eigen werk**: geen commits, pushes, rebases, cherry-picks of cleanup op andermans branch/worktree; overdracht alleen met vastgelegde nieuwe implementer, sessie en status.
 
 **Bevoegdheden.** Binnen een toegewezen taak mogen beide agents code, tests, config, scripts en docs wijzigen, een eigen worktree/branch maken, committen, pushen, PR's openen en issues/labels (`type:`, `priority:`, `discipline:`, `source:`) beheren; `source:` wijzigt niet bij een andere implementer/reviewer, `status:`: zie Labels.
-Een ontbrekende tool of onuitgevoerde check telt nooit als geslaagd; rapporteer wat wel/niet draaide.
-Een onderzoeks- of reviewopdracht (leg probleem/impact, bewijs, stappen, acceptatiecriteria, risico's vast) verleent geen implementatieopdracht.
+Een ontbrekende tool of onuitgevoerde check is nooit geslaagd; rapporteer wat wel/niet draaide.
+Een onderzoeks- of reviewopdracht (leg probleem/impact, bewijs, stappen, acceptatiecriteria, risico's vast) is geen implementatieopdracht.
 **Merge en deployment vereisen aparte eigenaarsautorisatie**: opdracht, groene CI, review of `turn:`-label is geen toestemming; alleen een door de eigenaar gestarte `/release` of `/autonoom --release` autoriseert merges/deploy/tag binnen die procedure, plus de zelfmerge-regel hieronder.
-Werk na andere merges je eigen branch bij vanaf de afgesproken basis en herhaal de verificatie.
+Werk na andere merges je branch bij op de afgesproken basis en herhaal de verificatie.
 
 **Review en `turn:`.** `turn: codex`/`claude-code`/`owner` = wie aan zet is volgens de vastgelegde fase/implementer/reviewer; een label alleen is geen toestemming om te implementeren. Hoogstens één `turn:` (remove+add in één operatie). Na een merge naar `develop`: `status: awaiting-release`, geen `turn:`.
-1. Implementer vraagt review: leg fase `review`, één gekoppelde open PR, implementer, reviewer en aangeboden head-SHA vast; wissel de beurt. Geen pushes op die SHA tot teruggave of annulering. Een directe eigenaarsopdracht voor review mag ook.
-2. Reviewer beoordeelt read-only, eenmaal per SHA, met prioriteit, locatie, reden, benodigde verificatie; geen autofix in de implementer-worktree (een detached review-worktree mag, zonder gedeelde services te verstoren). Reviewcommentaar volgt regel 4a.
+1. Implementer vraagt review: leg fase `review`, één gekoppelde open PR, implementer, reviewer en aangeboden head-SHA vast; wissel de beurt. Fasecomment-sjabloon: `CONTRIBUTING.md` (#2040). Geen pushes op die SHA tot teruggave of annulering. Een directe eigenaarsopdracht voor review mag ook.
+2. Reviewer beoordeelt read-only, eenmaal per SHA, met prioriteit, locatie, reden, benodigde verificatie; geen autofix in de implementer-worktree (een detached review-worktree mag, zonder gedeelde services te storen). Reviewcommentaar volgt regel 4a.
 3. Reviewer geeft terug: SHA, uitkomst, volgende beurt; fase `verwerking`, beurt naar de implementer, ook zonder bevindingen. Bij ontbrekende/meerdere PR-koppelingen, gewijzigde SHA, toegangsfout of onveilige inhoud: niets publiceren of relabelen, blokkade aan de eigenaar, raak geen andere issues/PR's aan.
 4. Implementer verwerkt elke bevinding als "opgelost (commit)" of "niet overgenomen (reden)"; nieuwe review = nieuwe SHA én bewuste aanvraag. Hoogstens drie rondes per PR; ontbreekt daarna een schone review op de head, dan fase `eigenaarsbesluit` + `turn: owner`.
 
@@ -129,7 +129,7 @@ Fasecomment (overdracht), `status:` (levenscyclus; automatiek, één per issue; 
 Alleen strong refs (`#NNN` in PR-titel of achter `Closes #N`) wijzigen een issue.
 **Een merge naar `develop` sluit het issue nooit** en de agent roept daarna nooit `gh issue close` aan (uitzondering: hotfix-PR naar `main` na merge en groene `close-released-issues.yml`).
 
-**GitHub-taal.** Schrijf nieuwe issue-/PR-titels, bodies, comments/reviewcomments en workflow-uitvoer in het Nederlands; behoud code, vaktermen en letterlijke citaten.
+**GitHub-taal.** Schrijf nieuwe issue-/PR-titels, bodies, (review)comments en workflow-uitvoer in het Nederlands; behoud code, vaktermen en letterlijke citaten.
 
 ## Multi-club (publieke repository)
 
