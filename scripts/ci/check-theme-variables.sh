@@ -43,7 +43,7 @@ gebruikt="$(grep -oE 'var\(--theme-[a-z0-9-]+' "$zonder_commentaar" \
 
 # 1. Elke gebruikte variabele moet gedefinieerd zijn.
 for naam in $gebruikt; do
-    if ! echo "$gedefinieerd" | grep -qxF -- "$naam"; then
+    if ! grep -qxF -- "$naam" <<<"$gedefinieerd"; then
         echo "::error file=$CSS::Variabele $naam wordt gebruikt met var() maar nergens gedefinieerd. Een ontbrekende CSS-variabele faalt stil: de eigenschap valt weg zonder foutmelding."
         fouten=$((fouten + 1))
     fi
@@ -58,15 +58,15 @@ for naam in $gedefinieerd; do
         *-light|*-dark) continue ;;
     esac
 
-    if ! echo "$gedefinieerd" | grep -qxF -- "${naam}-light"; then
+    if ! grep -qxF -- "${naam}-light" <<<"$gedefinieerd"; then
         echo "::error file=$CSS::$naam heeft geen ${naam}-light. Elke themakleur heeft een variant per modus nodig."
         fouten=$((fouten + 1))
     fi
-    if ! echo "$gedefinieerd" | grep -qxF -- "${naam}-dark"; then
+    if ! grep -qxF -- "${naam}-dark" <<<"$gedefinieerd"; then
         echo "::error file=$CSS::$naam heeft geen ${naam}-dark. Elke themakleur heeft een variant per modus nodig."
         fouten=$((fouten + 1))
     fi
-    if ! echo "$donker_blok" | grep -qE "^[[:space:]]*${naam}[[:space:]]*:"; then
+    if ! grep -qE "^[[:space:]]*${naam}[[:space:]]*:" <<<"$donker_blok"; then
         echo "::error file=$CSS::$naam wordt niet geherdefinieerd in het :root[data-theme=\"dark\"]-blok. Zonder die regel houdt de donkere modus de lichte waarde."
         fouten=$((fouten + 1))
     fi
