@@ -1,6 +1,6 @@
 -- Speelschema per poule voor het teamrooster (#2045): het hoogste speelnummer uit /poule-indeling, alleen 12 of 14
 -- (anders NULL = geen schema). Sleutel is de poulecode, dus een team in een nieuwe poule erft nooit een oude waarde.
--- Geen persoonsgegevens. Postgres: migratie 059.
+-- Geen persoonsgegevens. Postgres: migratie 060.
 CREATE TABLE [dbo].[PouleSpeelschema] (
     [ClubCode]    NVARCHAR(20) NOT NULL,      -- geen DEFAULT: clubnaam hoort niet in het schema (#598)
     [PouleCode]   BIGINT       NOT NULL,

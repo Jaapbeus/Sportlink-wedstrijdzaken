@@ -4965,7 +4965,7 @@ END
 GO
 
 -- #2045: speelschema per poule (hoogste speelnummer uit /poule-indeling, alleen 12 of 14) voor het teamrooster
--- van seniorenteams. Postgres: migratie 059.
+-- van seniorenteams. Postgres: migratie 060.
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE object_id = OBJECT_ID('dbo.PouleSpeelschema'))
 BEGIN
     CREATE TABLE [dbo].[PouleSpeelschema] (

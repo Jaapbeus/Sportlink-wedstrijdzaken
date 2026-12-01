@@ -5141,7 +5141,7 @@ Additief, op beide tiers (zelfde kolommen):
 |---|---|---|
 | `poulespeelschema` | `PouleSpeelschema` | Per club en poulecode het speelschema (`12` of `14`, anders NULL = geen schema), het aantal teams in de poule en het moment van ophalen (UTC). Geen persoonsgegevens |
 
-**Postgres:** migratie `059_poulespeelschema.sql` met `ENABLE ROW LEVEL SECURITY` en zonder policies (#1198).
+**Postgres:** migratie `060_poulespeelschema.sql` met `ENABLE ROW LEVEL SECURITY` en zonder policies (#1198).
 **SQL Server:** `Database/dbo/Tables/PouleSpeelschema.sql` en het idempotente blok in
 `Database/Script.PostDeployment1.sql`. De sync vult de tabel uit `/poule-indeling` (zie
 [SPORTLINK-DATASERVICE.md](SPORTLINK-DATASERVICE.md)); het teamrooster leest hem via de poort. Sleutel is de poulecode, dus

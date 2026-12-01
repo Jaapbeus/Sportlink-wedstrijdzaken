@@ -1,4 +1,4 @@
--- 059_poulespeelschema.sql — #2045: speelschema per poule voor het teamrooster (senioren).
+-- 060_poulespeelschema.sql — #2045: speelschema per poule voor het teamrooster (senioren).
 --
 -- Uitsluitend additief (expand/contract, docs/ARCHITECTUUR-DATABASE-TIERS.md): de vorige code merkt er niets van.
 -- Identifier-casing: lowercase, ongequote (§3). SQL Server-tegenhanger: Database/dbo/Tables/PouleSpeelschema.sql
