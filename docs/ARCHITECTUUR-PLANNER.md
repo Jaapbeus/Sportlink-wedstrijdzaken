@@ -777,11 +777,32 @@ club en de bestaande veldcontrole).
    uitgesloten (interne, optionele invoer; het publieke verzoek en de standaardwerking blijven gelijk).
 4. **KNVB**: spoor en categorie (A of B; leeg telt als B, standaard) bepalen de regelset
    (`KnvbRegelsets.VoorSeizoen`). Alleen een kalender met status `gecontroleerd` geeft een oordeel; `concept`,
-   `alleen-startdatum` of geen kalender geeft `onbekend`.
+   `alleen-startdatum` of geen kalender geeft `onbekend`. Voor senioren kiest het speelschema van de poule van de
+   reguliere competitie het spoor (`senioren-a|b-schema12|14`, #2045): de sync haalt per seniorenpoule
+   `/poule-indeling` op en `PouleSpeelschema` neemt het hoogste speelnummer, alleen 12 of 14 telt. Is het schema
+   onbekend, dan blijft het spoor `senioren-a|b` zonder kalender (*kalender ontbreekt*); de poort levert het via
+   `ITeamRoosterPoort.HaalSpeelschemaOpAsync`.
+   **Feestdagenregel (#2045).** Een doordeweekse kandidaat zonder rij in de kalender die op een Nederlandse feestdag
+   valt (`Planner.Shared/Knvb/NederlandseFeestdagen.cs`: Nieuwjaarsdag, Goede Vrijdag, Tweede Paasdag, Koningsdag,
+   Bevrijdingsdag, Hemelvaartsdag, Tweede Pinksterdag, Eerste en Tweede Kerstdag) krijgt `onbekend` met akkoord van
+   tegenstander en KNVB ("Feestdag zonder vermelding in de speeldagenkalender; alleen in overleg met de KNVB."). De KNVB-kalenders
+   markeren deze dagen als vrij of voorwaardelijk speelbaar; een feestdag mét rij volgt de rij. De kalender West 2026/2027 is
+   sinds migratie 061 `gecontroleerd` (Codex-broncontrole plus eigenaar-steekproef), dus daar geldt het concept-uitzonderingspad
+   hieronder niet meer.
+
+**Andere speeldag (#2045).** Een team waarvan de speeldag in Sportlink (`his.teams.speeldag`, reguliere competitie) een
+andere dag is dan de clubinstelling Speeldag (vrijdag, "Week", ...) staat niet in de teamkeuze van de pagina (opt-in
+`GET /beheer/teams/keuzelijst?voor=teamrooster`; andere pagina's houden de volledige lijst) en krijgt in het
+e-mailantwoord geen voorstellen. Een lege of onbekende speeldag verbergt niets. De regel staat in
+`Planner.Shared/Teamrooster/TeamSpeeldag.cs`; de poort levert de teksten via `HaalTeamSpeeldagenOpAsync`.
 
 **Voorstelbaar en rang.** Een dag is voorstelbaar als hij vrij is, het veldoordeel `slot` of `uitwedstrijd` is
 (niet `vol`, `voorlopig` of `niet-gecontroleerd`), het KNVB-oordeel `past` is en de clubs onderling beslissen
-(`wieBeslist` = `clubs`). Met een `concept`-kalender is dus geen enkele dag voorstelbaar. `RoosterVoorstellen.Kies` sorteert op `rang`, laat doordeweekse dagen weg en geeft bij
+(`wieBeslist` = `clubs`). Met een `concept`-kalender is dus geen enkele dag voorstelbaar, ook niet op de pagina. Enige
+uitzondering (#2045): het e-mailantwoord in **reviewmodus** (een beoordelaar ziet elk antwoord) behandelt een
+`concept`-kalender voor de voorstellen als bruikbaar (`HaalVoorstellenOpAsync`, `ConceptKalenderGebruikt`) en doet hoogstens
+drie voorstellen; de reviewmail waarschuwt dat de KNVB-kalender niet is gecontroleerd en dat de beoordelaar de KNVB-regels zelf
+naloopt. Rechtstreeks verzenden blijft zonder voorstellen bij `concept`, en `alleen-startdatum` geeft nooit voorstellen. `RoosterVoorstellen.Kies` sorteert op `rang`, laat doordeweekse dagen weg en geeft bij
 rechtstreeks verzenden voor een team met standaardcategorie niets terug. Pagina en e-mail gebruiken dezelfde keuze.
 
 **Besluiten.** WZ-ADR-013 (Sportlink is bron van waarheid): het rooster leest alleen de Sportlink-kopie en

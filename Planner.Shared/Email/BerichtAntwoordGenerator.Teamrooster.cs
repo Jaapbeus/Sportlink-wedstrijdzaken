@@ -13,6 +13,14 @@ public static partial class BerichtAntwoordGenerator
         return placeholders;
     }
 
+    /// <summary>De wedstrijd, <c>bijlage_zin</c> en <c>reden_zin</c> (een voorafgaande spatie plus de reden, of leeg; #2045).</summary>
+    public static Dictionary<string, string> RoosterGeenVoorstellenPlaceholders(IAntwoordWedstrijd? wedstrijd, bool knvbBijlage, string? reden)
+    {
+        var placeholders = RoosterWedstrijdPlaceholders(wedstrijd, knvbBijlage);
+        placeholders["reden_zin"] = string.IsNullOrWhiteSpace(reden) ? "" : " " + reden.Trim();
+        return placeholders;
+    }
+
     /// <summary>De wedstrijd, <c>bijlage_zin</c> en <c>voorstellen</c>: de data met veld, tijd, benodigd akkoord en de slotzin.</summary>
     public static Dictionary<string, string> RoosterVoorstellenPlaceholders(
         IAntwoordWedstrijd? wedstrijd, IReadOnlyList<RoosterAntwoordVoorstel> voorstellen, bool knvbBijlage)
@@ -126,6 +134,10 @@ public static partial class BerichtAntwoordGenerator
                 + VoorstellenTekst(aantekening.Alternatieven);
         return tekst;
     }
+
+    /// <summary>De waarschuwing in het reviewblok (alleen coördinator) dat de voorstellen uit een niet-gecontroleerde conceptkalender komen (#2045).</summary>
+    internal static string TeamroosterWaarschuwingRegel(BerichtClassificatie classificatie)
+        => string.IsNullOrWhiteSpace(classificatie.TeamroosterWaarschuwing) ? "" : $"LET OP: {classificatie.TeamroosterWaarschuwing}\n";
 
     /// <summary>De regel in het reviewblok (alleen coördinator): team, wedstrijd en de pagina Teamrooster.</summary>
     internal static string TeamroosterReviewRegel(BerichtClassificatie classificatie)

@@ -48,6 +48,10 @@ public sealed class KnvbRegelset2026_2027 : IKnvbRegelset
         var dag = ZoekDag(kalender!, kandidaat);
         if (dag is null && kandidaat.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
             return b.Onbekend(AkkoordNodig.Geen, null, "Deze datum staat niet in de speeldagenkalender van het spoor.");
+        // Een feestdag zonder rij is geen gewone weekdag: de KNVB-kalender markeert die dagen als vrij of voorwaardelijk.
+        if (dag is null && NederlandseFeestdagen.IsDoordeweekseFeestdag(kandidaat))
+            return b.Onbekend(AkkoordNodig.Tegenstander | AkkoordNodig.Knvb, null,
+                "Feestdag zonder vermelding in de speeldagenkalender; alleen in overleg met de KNVB.");
         if (dag?.Dagtype is KalenderDagtype.Vrij or KalenderDagtype.Nacompetitie)
             return b.Onbekend(AkkoordNodig.Tegenstander | AkkoordNodig.Knvb, null, "KNVB-vrij weekend; alleen in overleg.");
         b = b.MetInhaaldag(dag?.Dagtype is KalenderDagtype.Inhaal or KalenderDagtype.InhaalOfBeker);

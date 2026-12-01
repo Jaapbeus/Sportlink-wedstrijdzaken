@@ -18,7 +18,7 @@ public static class TeamRoosterBouwer
         if (invoer.DoordeweeksToegestaan && gekozen is not null && wie == WieBeslist.ClubsOnderling)
             dagen.AddRange(DoordeweekseDagen(invoer, dagen, ctx));
 
-        var status = invoer.Kalender?.Status ?? KalenderStatus.Ontbreekt;
+        var status = invoer.ConceptKalenderGebruikt ? KalenderStatus.Concept : invoer.Kalender?.Status ?? KalenderStatus.Ontbreekt;
         return new TeamRoosterResultaat
         {
             Team = invoer.Team,
@@ -32,6 +32,7 @@ public static class TeamRoosterBouwer
             Spoor = invoer.Spoor,
             Regio = invoer.Regio,
             KalenderStatus = status,
+            ConceptKalenderGebruikt = invoer.ConceptKalenderGebruikt,
             GekozenWedstrijd = gekozen,
             Situatie = knvbContext?.Situatie,
             Fase = gekozen is null ? null : FaseHerkenning.Herken(gekozen.Competitie, gekozen.Klasse, gekozen.Poule),

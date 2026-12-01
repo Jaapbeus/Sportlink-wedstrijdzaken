@@ -123,6 +123,7 @@ internal static class AdminApiPadenGolden
         """MaakLeermomentAsync | POST api/beheer/leermomenten | {"origineelVerzoekType":null,"juistVerzoekType":"","samenvatting":"","herkomstVerwerkingId":null}""",
         """VerwijderLeermomentAsync | DELETE api/beheer/leermomenten/3 | """,
         """GetTeamKeuzelijstAsync | GET api/beheer/teams/keuzelijst | """,
+        """GetTeamKeuzelijstVoorTeamroosterAsync | GET api/beheer/teams/keuzelijst?voor=teamrooster | """,
         """MaakTeamAliasAsync | POST api/beheer/teamaliassen | {"ruweTekst":"","teamId":0,"herkoppel":false,"bevestigDubbelzinnig":false,"herkomstVerwerkingId":null,"reden":null}""",
         """GetOnbekendeTeamTekstenAsync | GET api/beheer/onbekende-teamteksten?limit=100&status=open | """,
         """ZetOnbekendeTeamTekstStatusAsync | PUT api/beheer/onbekende-teamteksten/3/status | {"status":"afgehandeld"}""",

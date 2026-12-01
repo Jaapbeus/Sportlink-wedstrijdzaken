@@ -127,7 +127,7 @@ public partial class Teamrooster : ClubSelectorPageBase
         var generatie = _teamsGuard.Start(clubCode);
         _teamsLaden = true;
         _teamsFout = null;
-        var result = await LerenApi.GetTeamKeuzelijstAsync();
+        var result = await LerenApi.GetTeamKeuzelijstVoorTeamroosterAsync();
         if (!IsActueleClubLoad(_teamsGuard, generatie, clubCode)) return;
         if (result.Success) _teams = result.Data ?? new();
         else _teamsFout = result.ErrorMessage ?? "Ophalen teams mislukt.";

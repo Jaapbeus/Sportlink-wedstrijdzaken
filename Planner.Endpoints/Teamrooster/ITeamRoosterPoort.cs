@@ -44,6 +44,18 @@ public interface ITeamRoosterPoort
 
     Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync();
 
+    /// <summary>
+    /// Het speelschema (12 of 14, uit <c>/poule-indeling</c>, #2045) van de poule van de reguliere competitie van het
+    /// team; null als de poule niet eenduidig is, nog niet is opgehaald of geen bekend schema heeft. Alleen nodig voor senioren.
+    /// </summary>
+    Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team);
+
+    /// <summary>
+    /// De speeldagteksten van Sportlink (<c>/teams</c>, reguliere competitie) van het team; leeg = onbekend (#2045). Zie
+    /// <see cref="TeamSpeeldag.IsAndereDag"/>: een team met een andere dag dan de club krijgt geen voorstellen.
+    /// </summary>
+    Task<IReadOnlyList<string>> HaalTeamSpeeldagenOpAsync(RoosterTeam team);
+
     /// <summary>Is de snipperdag van het team in dit seizoen gebruikt?</summary>
     Task<bool> IsSnipperdagGebruiktAsync(int teamId, string seizoen);
 

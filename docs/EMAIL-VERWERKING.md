@@ -805,7 +805,7 @@ minimaal {deadlineDagen} dagen voor de wedstrijd worden ingediend.
 #### Wedstrijdbepaling, voorstellen uit het teamrooster en Verzet-zonder-datum (#561, #2032)
 
 Het herplanpad bepaalt de wedstrijd en de voorgestelde data op beide databasetiers met het teamrooster
-(`docs/TEAMROOSTER.md`). De volgorde staat in `Planner.Endpoints/Teamrooster/HerplanRoosterVerwerking.cs`; de tiers
+(`docs/ARCHITECTUUR-PLANNER.md`, sectie "Teamrooster: vooranalyse vóór de beschikbaarheidscheck"). De volgorde staat in `Planner.Endpoints/Teamrooster/HerplanRoosterVerwerking.cs`; de tiers
 leveren alleen de poort (`PostgresTeamRoosterPoort` / `SqlServerTeamRoosterPoort`) en hun eigen planneraanroepen.
 
 1. **Wedstrijdbepaling.** Kandidaten zijn alle wedstrijden van het team in het seizoen van de datum uit het bericht
@@ -821,6 +821,16 @@ leveren alleen de poort (`PostgresTeamRoosterPoort` / `SqlServerTeamRoosterPoort
    voorstelbare data in de volgorde van de pagina Teamrooster (`HaalVoorstellenOpAsync`, hoogstens 12 veldchecks; bij
    rechtstreeks verzenden, dus zonder reviewmodus, nooit voor een team met "B (standaard)"). Het venster van 8 weken en het
    zaterdagenfilter van de oude voorzet bestaan niet meer; doordeweekse data worden nooit per e-mail voorgesteld.
+   - **Conceptkalender in reviewmodus** (#2045): heeft het spoor een kalender met status `concept` en staat de reviewmodus aan
+     (`EmailReviewModusActief`), dan worden hoogstens drie data voorgesteld op basis van die conceptkalender (ook de
+     alternatieven bij een gewenste datum). De reviewmail begint met een regel `LET OP: De KNVB-kalender van dit spoor is nog niet
+     gecontroleerd ... Loop de KNVB-regels zelf na`; die regel staat nooit in de tekst aan het team, en die tekst beweert geen
+     gecontroleerd KNVB-oordeel. Rechtstreeks verzenden (geen reviewmodus) stelt bij `concept` niets voor; `alleen-startdatum`
+     nooit. De pagina Teamrooster blijft bij `concept` *onbekend* tonen.
+   - **Andere speeldag** (#2045): speelt het team volgens Sportlink (`/teams`, reguliere competitie) op een andere dag dan de
+     clubinstelling Speeldag (bijvoorbeeld vrijdag of "Week"), dan volgt `herplan_geen_voorstellen` met de reden in
+     `{{reden_zin}}`, ook bij een gewenste datum (dan zonder alternatieven): het rooster zou de verkeerde dag tonen. Een lege of
+     onbekende speeldag telt niet als andere dag. Pagina en e-mail volgen dezelfde regel (`TeamSpeeldag`).
    - **De KNVB plant opnieuw in** (`herplan_knvb_plant_opnieuw`): geen data.
    - **Voorstellen gevonden** (`herplan_voorstellen`): per datum veld en starttijd (bij een uitwedstrijd "de thuisclub bevestigt
      veld en tijd"), het benodigde akkoord in gewone taal, "de oefenwedstrijd van het team moet dan wijken" waar dat geldt en de

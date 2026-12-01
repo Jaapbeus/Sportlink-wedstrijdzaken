@@ -34,7 +34,7 @@ info:
     `/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.
 
     Alle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.
-  version: 3.20.3.0
+  version: 3.20.4.0
   contact:
     name: Sportlink Wedstrijdzaken
     url: https://github.com/jaapbeus/Sportlink-wedstrijdzaken
@@ -6373,6 +6373,16 @@ paths:
         Actieve teams van de club met `teamId` en canonieke naam (#1568 deel C), voor het koppelen van een
         teamtekst aan een team (`POST /beheer/teamaliassen`). `GET /beheer/teams` geeft alleen de namen.
         Sinds #2032 leesbaar voor elke ingelogde gebruiker (de Teamrooster-pagina vult er de teamkeuze mee).
+        Met `voor=teamrooster` ontbreken de teams waarvan de speeldag in Sportlink (`/teams`) een andere dag is dan de
+        clubinstelling Speeldag (bijvoorbeeld vrijdag of "Week"); een lege of onbekende speeldag verbergt een team niet (#2045).
+      parameters:
+        - name: voor
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [teamrooster]
+          description: Opt-in filter voor de teamkeuze van het teamrooster; zonder de parameter blijft de lijst ongewijzigd.
       security:
         - easyAuth: []
       responses:
