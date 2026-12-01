@@ -50,7 +50,7 @@ public sealed record SportlinkVeldplannerStatus(bool Geraadpleegd, string Reden,
 
     /// <summary>Vermeldt bij de bestaande terugval dat de databasekopie kan afwijken van Sportlink.</summary>
     public SportlinkVeldplannerStatus MetDatabasekopie()
-        => Reden is RedenDemoclub or RedenExtensieUit or RedenEgressGeblokkeerd
+        => Geraadpleegd || Reden is RedenDemoclub or RedenExtensieUit or RedenEgressGeblokkeerd
             ? this
             : this with { Toelichting = Toelichting + " De Planning toont de databasekopie, die kan afwijken van Sportlink." };
 

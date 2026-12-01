@@ -195,9 +195,33 @@ public class VeldplannerOverlayCoreTests
             resultaat.Sportlink.Toelichting.Should().Contain("De Planning toont de databasekopie, die kan afwijken van Sportlink.");
     }
 
+    [Theory]
+    [InlineData(SportlinkVeldplannerStatus.RedenDemoclub, false)]
+    [InlineData(SportlinkVeldplannerStatus.RedenExtensieUit, false)]
+    [InlineData(SportlinkVeldplannerStatus.RedenEgressGeblokkeerd, false)]
+    [InlineData(SportlinkVeldplannerStatus.RedenGeenAccommodatie, true)]
+    [InlineData(SportlinkVeldplannerStatus.RedenClientNietGeconfigureerd, true)]
+    [InlineData(SportlinkVeldplannerStatus.RedenKoppelingVerlopen, true)]
+    public void MetDatabasekopie_VoegtWaarschuwingToeVoorDeJuisteRedenen(string reden, bool waarschuwing)
+    {
+        var status = SportlinkVeldplannerStatus.Terugval(reden);
+        var verwacht = waarschuwing
+            ? status with { Toelichting = status.Toelichting + " De Planning toont de databasekopie, die kan afwijken van Sportlink." }
+            : status;
+
+        status.MetDatabasekopie().Should().Be(verwacht);
+    }
+
     [Fact]
-    public async Task SamenvoegAsync_Geslaagd_HeeftStatusGeraadpleegd()
-        => (await SamenvoegMetStatus(Client("F-16").Object, "CLUB", Naam("F-16"), false, new Regel("A - B", "09:30", PublicMatchId: "M-A"))).Sportlink.Geraadpleegd.Should().BeTrue();
+    public async Task SamenvoegAsync_Geslaagd_BehoudtDeStatusZonderDatabasewaarschuwing()
+    {
+        var antwoord = await SamenvoegMetStatus(Client("F-16").Object, "CLUB", Naam("F-16"), true,
+            new Regel("A - B", "09:30", PublicMatchId: "M-A"));
+        var status = antwoord.Sportlink;
+        status.GeraadpleegdOpUtc.Should().NotBeNull();
+        status.Should().Be(SportlinkVeldplannerStatus.Ok(status.GeraadpleegdOpUtc!.Value));
+        status.MetDatabasekopie().Should().Be(status);
+    }
 
     [Fact]
     public async Task SamenvoegAsync_Democlub_VraagNooitNaarSportlink()
