@@ -66,6 +66,28 @@ public class HerplanRoosterAndereSpeeldagTests
         // 13 december is vrij op de kalender maar de gewenste datum is bezet; een ander team zou alternatieven krijgen.
         var json = await Verwerk(["Vrijdag"], gewenst: "2026-12-12");
 
-        (json["roosterAantekening"]?["alternatieven"] as JArray ?? []).Should().BeEmpty();
+        // Codex-review #2048 (P3): het veld heet "Alternatieven"; zonder dat veld faalt de test in plaats van groen te blijven.
+        ((JArray)json["roosterAantekening"]!["Alternatieven"]!).Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task ClubSpeeldag_MetGewensteDatum_KrijgtWelAlternatieven()
+    {
+        // Controle bij de vorige test: dezelfde vraag voor een team op de clubspeeldag levert alternatieven op.
+        var json = await Verwerk(["Zaterdag"], gewenst: "2026-12-12");
+
+        ((JArray)json["roosterAantekening"]!["Alternatieven"]!).Should().NotBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("zaterdag speeldag")]
+    [InlineData("Onbekend")]
+    public async Task OnbekendeSpeeldagwaarde_StelltDatumsVoorAlsAltijd(string speeldag)
+    {
+        // Codex-review #2048 (P3): een niet herkende waarde sluit een team niet uit.
+        var json = await Verwerk([speeldag]);
+
+        json["roosterVoorstellen"].Should().NotBeNull();
+        json["roosterGeenVoorstellen"]?.Value<bool>().Should().NotBe(true);
     }
 }

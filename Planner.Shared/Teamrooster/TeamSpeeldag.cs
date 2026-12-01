@@ -25,12 +25,32 @@ public static class TeamSpeeldag
     }
 
     /// <summary>
-    /// Waar als er speeldagen bekend zijn en geen ervan de clubspeeldag is (hoofdletterongevoelig; "Week" telt als een
-    /// andere dag). Zonder bekende speeldag: onwaar. Heeft een team meerdere vermeldingen, dan verbergt alleen
-    /// het ontbreken van de clubdag in al die vermeldingen.
+    /// Waar als er herkenbare speeldagen zijn en geen ervan de clubspeeldag is (hoofdletterongevoelig; "Week" telt als een
+    /// andere dag). Een onbekende waarde telt niet mee (Codex-review #2048): zonder herkenbare speeldag blijft het team
+    /// zichtbaar en krijgt het voorstellen. Heeft een team meerdere vermeldingen, dan verbergt alleen het ontbreken van
+    /// de clubdag in al die herkenbare vermeldingen.
     /// </summary>
     public static bool IsAndereDag(IReadOnlyCollection<string> speeldagen, DayOfWeek clubSpeeldag)
-        => speeldagen.Count > 0 && !speeldagen.Any(s => SpeeldagInstelling.NaarDag(s.Trim().ToLowerInvariant()) == clubSpeeldag);
+    {
+        var herkend = speeldagen.Select(s => s.Trim().ToLowerInvariant()).Where(IsHerkend).ToList();
+        return herkend.Count > 0 && !herkend.Any(s => Weekdagen.TryGetValue(s, out var dag) && dag == clubSpeeldag);
+    }
+
+    /// <summary>"Week" staat in Sportlink voor doordeweeks: herkend, maar nooit de (zaterdag- of zondag)clubdag.</summary>
+    private const string Doordeweeks = "week";
+
+    private static readonly Dictionary<string, DayOfWeek> Weekdagen = new()
+    {
+        ["maandag"] = DayOfWeek.Monday,
+        ["dinsdag"] = DayOfWeek.Tuesday,
+        ["woensdag"] = DayOfWeek.Wednesday,
+        ["donderdag"] = DayOfWeek.Thursday,
+        ["vrijdag"] = DayOfWeek.Friday,
+        ["zaterdag"] = DayOfWeek.Saturday,
+        ["zondag"] = DayOfWeek.Sunday,
+    };
+
+    private static bool IsHerkend(string speeldag) => speeldag == Doordeweeks || Weekdagen.ContainsKey(speeldag);
 
     /// <summary>De teams uit <paramref name="teams"/> die een andere speeldag hebben dan de club (voor de teamkeuze van het rooster).</summary>
     public static HashSet<int> TeamIdsMetAndereDag(

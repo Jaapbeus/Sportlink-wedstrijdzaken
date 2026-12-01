@@ -23,6 +23,21 @@ public class TeamSpeeldagTests
     public void IsAndereDag_ZonderBekendeSpeeldag_VerbergtNooit()
         => TeamSpeeldag.IsAndereDag([], DayOfWeek.Saturday).Should().BeFalse();
 
+    [Theory]
+    [InlineData("Onbekend")]
+    [InlineData("zaterdag speeldag")]
+    [InlineData("-")]
+    public void IsAndereDag_OnbekendeWaarde_VerbergtNiet(string speeldag)
+        => TeamSpeeldag.IsAndereDag([speeldag], DayOfWeek.Saturday).Should().BeFalse("een onbekende waarde laat de keuze open (Codex-review #2048)");
+
+    [Fact]
+    public void IsAndereDag_OnbekendeWaardeNaastEenBekendeAndereDag_VerbergtWel()
+        => TeamSpeeldag.IsAndereDag(["Onbekend", "Vrijdag"], DayOfWeek.Saturday).Should().BeTrue();
+
+    [Fact]
+    public void IsAndereDag_ZondagclubEnZondag_VerbergtNiet()
+        => TeamSpeeldag.IsAndereDag(["Zondag"], DayOfWeek.Sunday).Should().BeFalse();
+
     [Fact]
     public void IsAndereDag_MeerdereVermeldingenMetDeClubdag_VerbergtNiet()
         => TeamSpeeldag.IsAndereDag(["Vrijdag", "Zaterdag"], DayOfWeek.Saturday).Should().BeFalse();
@@ -43,7 +58,7 @@ public class TeamSpeeldagTests
     public void TeamIdsMetAndereDag_GelijkeAndereEnLegeSpeeldag()
     {
         var teams = new[] { (1, "AllStars 1"), (2, "AllStars 35+1"), (3, "AllStars 2"), (4, "AllStars 3") };
-        var rijen = new[] { Rij("AllStars 1", "Zaterdag"), Rij("AllStars S35+1", "Vrijdag"), Rij("AllStars 2", null) };
+        var rijen = new[] { Rij("AllStars 1", "Zaterdag"), Rij("AllStars S35+1", "Vrijdag"), Rij("AllStars 2", null), Rij("AllStars 3", "Onbekend") };
         var aliassen = new[] { (2, "AllStars S35+1") };
 
         var verborgen = TeamSpeeldag.TeamIdsMetAndereDag(teams, aliassen, rijen, DayOfWeek.Saturday);
