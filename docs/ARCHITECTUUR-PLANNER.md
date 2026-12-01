@@ -782,6 +782,13 @@ club en de bestaande veldcontrole).
    `/poule-indeling` op en `PouleSpeelschema` neemt het hoogste speelnummer, alleen 12 of 14 telt. Is het schema
    onbekend, dan blijft het spoor `senioren-a|b` zonder kalender (*kalender ontbreekt*); de poort levert het via
    `ITeamRoosterPoort.HaalSpeelschemaOpAsync`.
+   **Feestdagenregel (#2045).** Een doordeweekse kandidaat zonder rij in de kalender die op een Nederlandse feestdag
+   valt (`Planner.Shared/Knvb/NederlandseFeestdagen.cs`: Nieuwjaarsdag, Goede Vrijdag, Tweede Paasdag, Koningsdag,
+   Bevrijdingsdag, Hemelvaartsdag, Tweede Pinksterdag, Eerste en Tweede Kerstdag) krijgt `onbekend` met akkoord van
+   tegenstander en KNVB ("Feestdag zonder vermelding in de speeldagenkalender; alleen in overleg met de KNVB."). De KNVB-kalenders
+   markeren deze dagen als vrij of voorwaardelijk speelbaar; een feestdag mét rij volgt de rij. De kalender West 2026/2027 is
+   sinds migratie 061 `gecontroleerd` (Codex-broncontrole plus eigenaar-steekproef), dus daar geldt het concept-uitzonderingspad
+   hieronder niet meer.
 
 **Andere speeldag (#2045).** Een team waarvan de speeldag in Sportlink (`his.teams.speeldag`, reguliere competitie) een
 andere dag is dan de clubinstelling Speeldag (vrijdag, "Week", ...) staat niet in de teamkeuze van de pagina (opt-in
