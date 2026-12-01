@@ -147,6 +147,9 @@ jobs:
       - name: Tier-pariteit — zelfde routes op beide tiers
         run: bash scripts/ci/check-tier-pariteit.sh
 
+      - name: Tier-pariteit — naamparen en echte afwijkingen getest
+        run: bash scripts/ci/check-tier-pariteit.test.sh
+
       # #1474: Verify-AzureAuthSetup.ps1 mag niet alle tenant-gebruikers dumpen wanneer de
       # admin-parameter leeg is. Deze guard controleert of de IsNullOrWhiteSpace()-guard er staat,
       # en of Layer 4 van het script de werkelijke AuthGate-implementatie volgt.
