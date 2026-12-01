@@ -39,6 +39,11 @@ public class SqlServerTeamRoosterPoortIntegrationTests
         (await Zet("Oost")).Should().BeTrue();
         (await Zet("Oost")).Should().BeTrue();
         (await Poort().HaalTeamRegioOpAsync(id, Seizoen)).Should().Be("Oost");
+        (await SportlinkFunction.Admin.AdminTeamKenmerkenRepository.ZetRegioAsync(
+            "ALLSTARS", TeamRoosterSqlOmgeving.ConnectionString, id, Seizoen, null)).Should().BeFalse();
+        var andereClub = new SqlServerTeamRoosterPoort(TeamRoosterSqlOmgeving.ConnectionString, "ALLSTARS", NullLogger.Instance);
+        (await andereClub.HaalTeamRegioOpAsync(id, Seizoen)).Should().BeNull();
+        (await Poort().HaalTeamRegioOpAsync(id, Seizoen)).Should().Be("Oost");
         (await Poort().HaalTeamRegioOpAsync(anderId, Seizoen)).Should().BeNull();
         (await Poort().HaalTeamRegioOpAsync(id, "2101/2102")).Should().BeNull();
         (await Zet(null)).Should().BeTrue();

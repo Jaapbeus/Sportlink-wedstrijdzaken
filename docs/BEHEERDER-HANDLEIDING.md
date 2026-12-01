@@ -1396,11 +1396,12 @@ telt als B en staat als *B (standaard)*. Een handmatige keuze wint van de catego
 competitietekst volgt. Daarnaast het vakje *Snipperdag gebruikt* (per team en seizoen). Kies **Opslaan** per rij.
 Wijzigen kan alleen een beheerder of wedstrijdzaken; anderen krijgen een melding.
 
-Kies boven het teamgrid het seizoen. Onder **KNVB-regio** volgt elk team standaard de regio uit de clubinstellingen.
+Kies boven het teamgrid het seizoen. Onder **KNVB-kalender** volgt elk team standaard de regio uit de clubinstellingen.
 Kies bijvoorbeeld **Oost** voor team 6 in 2026/2027 en sla de rij op. Bij een clubstandaard West gebruiken de overige
 teams West. In het volgende seizoen volgt ook team 6 weer de clubstandaard, tenzij u daar opnieuw een regio kiest.
 Met **Volg clubstandaard** wist u een eerdere keuze. Het teamrooster toont de gebruikte regio naast het kalenderspoor.
-Voor Oost 2026/2027 is senioren categorie B, schema 12, beschikbaar.
+**Alleen afwijkingen** toont teams met een opgeslagen regio die afwijkt van de clubstandaard. Sla gewijzigde rijen op
+of kies **Wijzigingen verwerpen** voordat u van seizoen wisselt. Voor Oost 2026/2027 is senioren categorie B, schema 12, beschikbaar.
 
 ### Clubspeeldag en doordeweekse data (`/instellingen`, App instellingen)
 
@@ -1430,27 +1431,20 @@ begeleiding van het eigen team afgestemd te worden. In plaats daarvan verstuurt 
 automatisch een antwoord naar de tegenstander met:
 
 - de begeleiding van het eigen team in **BCC**, zodat beide teams het onderling kunnen afstemmen;
-- de KNVB-speeldagenkalender-PDF van het huidige seizoen als **bijlage**;
+- de beschikbare KNVB-speeldagenkalender van het team voor het wedstrijdseizoen als **bijlage**;
 - een paar concrete zaterdagen in de tekst waarop het eigen team volgens het huidige programma nog
   geen wedstrijd heeft, als voorzet voor het overleg.
 
 | Instelling | Gedrag |
 |---|---|
-| **KNVB-kalender bij verzet-verzoek van tegenstander** (schakelaar, standaard **aan**) | Uit: geen bijlage/BCC/datumvoorstel — de bestaande herplan-afhandeling (alternatieve speeltijden op basis van veldbeschikbaarheid) blijft ongewijzigd van kracht. |
-| **KNVB-regio** (dropdown, standaard **niet ingesteld**) | Bepaalt welke van de zes KNVB-speeldagenkalenders wordt meegestuurd. **Staat deze op "niet ingesteld", dan wordt de hele nieuwe flow overgeslagen** — er is bewust geen standaardregio in code, elke club vult de eigen regio hier zelf in. |
+| **KNVB-kalender bij verzet-verzoek van tegenstander** (schakelaar, standaard **aan**) | Schakel de kalenderbijlage en de bijbehorende BCC aan de begeleiding in of uit. Het teamrooster bepaalt welke datums kunnen worden voorgesteld. |
+| **KNVB-regio** (dropdown, standaard **niet ingesteld**) | Deze clubstandaard geldt voor teams die voor het wedstrijdseizoen geen eigen regio hebben. Als beide keuzes leeg zijn, ontbreekt de regio en gaat het antwoord zonder kalenderbijlage uit. |
 
 ### Wanneer instellen?
 
 Vul de KNVB-regio in zodra bekend is in welk KNVB-district de club uitkomt (West, Noord, Oost,
-Zuid, Landelijk of LandelijkJeugd voor landelijke jeugdteams). Zonder deze instelling verandert er
-niets aan het bestaande gedrag bij herplanverzoeken.
-
-### Beperking huidige versie
-
-De regio geldt voor de hele club (één instelling, geen per-team-regio). Clubs met teams in
-meerdere districten (bijv. een landelijk seniorenteam naast jeugd in een regionaal district)
-krijgen dus voor alle teams dezelfde kalender mee. Per-team-regio is een toekomstige uitbreiding
-zodra teamregio automatisch uit Sportlink-data kan worden afgeleid.
+Zuid, Landelijk of LandelijkJeugd voor landelijke jeugdteams). Speelt een team in een ander district,
+kies dan in **Teamkenmerken** voor dat seizoen de eigen KNVB-kalender.
 
 ---
 

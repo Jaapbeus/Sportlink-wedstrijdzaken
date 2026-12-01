@@ -30,7 +30,7 @@ else
         <div>
             <label for="kalenderSeizoen" class="form-label">Seizoen</label>
             <select id="kalenderSeizoen" class="form-select" value="@_seizoen"
-                    disabled="@(_seizoenen.Count == 0 || _rijen.Any(r => r.Bezig))"
+                    disabled="@(_seizoenen.Count == 0 || BezigMetOpslaan || HeeftWijzigingen)"
                     @onchange="e => LaadAsync(e.Value?.ToString())">
                 @foreach (var seizoen in _seizoenen)
                 {
@@ -38,6 +38,14 @@ else
                 }
             </select>
         </div>
+        @if (HeeftWijzigingen)
+        {
+            <div>
+                Sla de gewijzigde rijen op voordat u van seizoen wisselt.
+                <button type="button" class="btn btn-link btn-sm" disabled="@BezigMetOpslaan"
+                        @onclick="VerwerpWijzigingen">Wijzigingen verwerpen</button>
+            </div>
+        }
         <span>Clubstandaard: @(_clubRegio ?? "Niet ingesteld")</span>
         <label><input type="checkbox" class="form-check-input" @bind="_alleenAfwijkingen" /> Alleen afwijkingen</label>
     </div>

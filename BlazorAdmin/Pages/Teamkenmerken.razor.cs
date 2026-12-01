@@ -24,8 +24,17 @@ public partial class Teamkenmerken : ClubSelectorPageBase
         set => _zoek = value ?? "";
     }
 
+    private bool HeeftWijzigingen => _rijen.Any(r => r.IsGewijzigd);
+    private bool BezigMetOpslaan => _rijen.Any(r => r.Bezig);
+
+    private void VerwerpWijzigingen()
+    {
+        foreach (var rij in _rijen.Where(r => r.IsGewijzigd))
+            rij.Herstel();
+    }
+
     private IEnumerable<TeamkenmerkRij> ZichtbareRijen => _rijen.Where(r =>
-        (!_alleenAfwijkingen || r.Opgeslagen.KalenderRegio is not null)
+        (!_alleenAfwijkingen || r.Opgeslagen.KalenderRegio is { } regio && regio != _clubRegio)
         && r.Opgeslagen.Teamnaam.Contains(_zoek.Trim(), StringComparison.OrdinalIgnoreCase));
 
     protected override Task OnInitializedAsync() => LaadAsync();

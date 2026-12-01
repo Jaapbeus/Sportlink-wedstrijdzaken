@@ -135,7 +135,7 @@ public static partial class TeamRoosterOrkestratie
         var speelschema = KnvbSporen.IsSenioren(team.LeeftijdsCategorie, referentie?.Competitie, referentie?.Klasse)
             ? await poort.HaalSpeelschemaOpAsync(team) : null;
         var spoor = KnvbSporen.Bepaal(team.LeeftijdsCategorie, categorie, referentie?.Competitie, referentie?.Klasse, speelschema);
-        var regio = await poort.HaalTeamRegioOpAsync(team.TeamId, seizoen.Naam) ?? instellingen.KnvbRegio?.Trim();
+        var regio = await poort.HaalTeamRegioOpAsync(team.TeamId, seizoen.Naam) ?? instellingen.IngesteldeKalenderRegio;
         var kalender = regio is null || spoor is null ? null : await poort.HaalKalenderOpAsync(seizoen.Naam, regio, spoor);
         // Alleen status concept; alleen-startdatum en ontbrekend blijven altijd zonder voorstellen.
         var conceptGebruikt = conceptKalenderToestaan && kalender is { Status: KalenderStatus.Concept };

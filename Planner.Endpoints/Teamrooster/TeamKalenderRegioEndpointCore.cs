@@ -23,7 +23,7 @@ public static class TeamKalenderRegioEndpointCore
         {
             Seizoen = seizoen,
             Seizoenen = seizoenen.OrderByDescending(s => s.Van).Select(s => s.Naam).ToList(),
-            ClubRegio = (await poort.HaalClubInstellingenOpAsync()).KnvbRegio,
+            ClubRegio = (await poort.HaalClubInstellingenOpAsync()).IngesteldeKalenderRegio,
             Teams = await leesTeams(seizoen)
         });
     }
