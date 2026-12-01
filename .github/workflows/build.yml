@@ -772,9 +772,9 @@ jobs:
               RAISERROR('dbo.KnvbKalenderVersie mist spoorversies voor 2026/2027 — de seed is niet gelopen (#2032).', 16, 1);
           IF (SELECT COUNT(*) FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2027/2028') < 6
               RAISERROR('dbo.KnvbKalenderVersie mist de startdatums van 2027/2028 (#2032).', 16, 1);
-          -- 450 cellen uit de seed plus de 19 van de aanvulling (Postgres 058 + 059).
-          IF (SELECT COUNT(*) FROM [dbo].[KnvbKalenderSpoorDag] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West') <> 469
-              RAISERROR('dbo.KnvbKalenderSpoorDag 2026/2027 West heeft niet de verwachte 469 rijen (#2032).', 16, 1);
+          -- 450 cellen uit de seed, 19 van de aanvulling en 12 nacompetitiedagen (Postgres 058 + 059 + 062).
+          IF (SELECT COUNT(*) FROM [dbo].[KnvbKalenderSpoorDag] WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West') <> 481
+              RAISERROR('dbo.KnvbKalenderSpoorDag 2026/2027 West heeft niet de verwachte 481 rijen (#2032, #2045).', 16, 1);
 
           -- Speeltijden moeten voor de primaire club bestaan, niet alleen voor de democlub (#740).
           IF NOT EXISTS (SELECT 1 FROM [dbo].[Speeltijden] WHERE [ClubCode] <> 'ALLSTARS')

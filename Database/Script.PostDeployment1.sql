@@ -4960,6 +4960,28 @@ UPDATE [dbo].[KnvbKalenderVersie]
  WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Status] = 'concept';
 GO
 
+-- #2045 nacompetitie: de meerdaagse NC-blokken 1-3 en 8-10 juni 2027 van senioren categorie A (schema 14 en 12),
+-- per dag (Codex-review ronde 1 op PR #2048). Postgres: migratie 062. Idempotent per rij; alleen toevoegen.
+INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+SELECT v.[Seizoen], v.[Regio], v.[Spoor], v.[Datum], v.[DagType], v.[Fase]
+FROM (VALUES
+        ('2026/2027','West','senioren-a-schema14','2027-06-01','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-02','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-03','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-08','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-09','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-10','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-01','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-02','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-03','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-08','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-09','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-10','NC',NULL)
+) AS v ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderSpoorDag] d
+                  WHERE d.[Seizoen] = v.[Seizoen] AND d.[Regio] = v.[Regio] AND d.[Spoor] = v.[Spoor] AND d.[Datum] = v.[Datum]);
+GO
+
 IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2027/2028' AND [Regio] = 'West')
 BEGIN
     INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])

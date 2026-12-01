@@ -133,7 +133,10 @@ eigenaar beoordeelt ze bij de steekproef):
 | `o23-b` | 10 en 24 oktober 2026 | "WD NJ (M) / Inh." en "WD NJ (N) / Inh." | Afhankelijk van regio en schoolvakantie |
 | `pupillen` | 12 december 2026 | "Uitwijk" | Niet letterlijk "Inhaal"; geen vastgelegde mapping |
 | `meiden` | 5 juni 2027 | "Final League" | Geen vastgelegde mapping naar NC of competitie |
-| `senioren-a-schema14`, `senioren-a-schema12` | 1-3 en 8-10 juni 2027 | "NC" (meerdaagse blokken) | Meerdaagse blokken passen niet in de enkelvoudige datumtabel |
+
+De meerdaagse nacompetitieblokken van senioren categorie A (1-3 en 8-10 juni 2027, schema 14 en 12) staan sinds
+migratie `062_knvbkalender_nacompetitie.sql` per dag als `NC` in de kalender (#2045), zodat een doordeweekse
+kandidaat daarin nooit een positief oordeel krijgt.
 
 Ook niet overgenomen: de kolom meiden categorie A (eigenaarsbesluit: pas als de club zo'n team heeft), de
 vrijdagtoernooien en de opmerkingenkolom. De kerstweekenden 26 december en 2 januari hebben geen PDF-rij.

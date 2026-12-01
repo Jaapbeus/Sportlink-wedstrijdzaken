@@ -48,17 +48,18 @@ public class KnvbKalenderSeedConformiteitTests
     private static List<string> PostgresRijen()
         => Rijen(PostgresRij, Lees("Database.Postgres/migrations/058_knvbkalenderspoor_seed.sql"))
             .Concat(Rijen(PostgresRij, Lees("Database.Postgres/migrations/059_knvbkalenderspoor_aanvulling.sql")))
+            .Concat(Rijen(PostgresRij, Lees("Database.Postgres/migrations/062_knvbkalender_nacompetitie.sql")))
             .ToList();
 
     private static List<string> SqlServerRijen() => Rijen(SqlServerRij, Lees("Database/Script.PostDeployment1.sql"));
 
     [Fact]
-    public void BeideTiers_ZaaienDezelfde469CellenZonderDubbeleSleutel()
+    public void BeideTiers_ZaaienDezelfde481CellenZonderDubbeleSleutel()
     {
         var postgres = PostgresRijen();
         var sqlServer = SqlServerRijen();
 
-        postgres.Should().HaveCount(469, "450 cellen uit 058 plus 19 uit 059");
+        postgres.Should().HaveCount(481, "450 cellen uit 058, 19 uit 059 en 12 nacompetitiedagen uit 062");
         sqlServer.Should().BeEquivalentTo(postgres, "beide gebouwde tiers zijn gelijkwaardig");
         postgres.Select(r => string.Join('|', r.Split('|').Take(2))).Should().OnlyHaveUniqueItems();
     }
@@ -118,6 +119,38 @@ public class KnvbKalenderSeedConformiteitTests
 
         uitkomst.Oordeel.Should().NotBe(DatumOordeel.Onbekend,
             "met de cel uit 059 staat 10 oktober in de kalender; zonder die cel was het oordeel onbekend");
+    }
+
+    [Theory]
+    [InlineData("senioren-a-schema14", "2027-06-01")]
+    [InlineData("senioren-a-schema14", "2027-06-02")]
+    [InlineData("senioren-a-schema14", "2027-06-03")]
+    [InlineData("senioren-a-schema14", "2027-06-08")]
+    [InlineData("senioren-a-schema14", "2027-06-09")]
+    [InlineData("senioren-a-schema14", "2027-06-10")]
+    [InlineData("senioren-a-schema12", "2027-06-01")]
+    [InlineData("senioren-a-schema12", "2027-06-02")]
+    [InlineData("senioren-a-schema12", "2027-06-03")]
+    [InlineData("senioren-a-schema12", "2027-06-08")]
+    [InlineData("senioren-a-schema12", "2027-06-09")]
+    [InlineData("senioren-a-schema12", "2027-06-10")]
+    public void NacompetitieblokSeniorenA_GeeftNooitEenPositiefOordeel(string spoor, string kandidaat)
+    {
+        // #2045 (Codex ronde 1 op PR #2048): de meerdaagse NC-blokken staan per dag in 062.
+        var uitkomst = Beoordeel(spoor, TeamCategorie.A, "Senioren", "Reserve", "Reserve 1e klasse", fase: null,
+            origineel: "2027-06-12", kandidaat: kandidaat, vandaag: "2026-12-01");
+
+        uitkomst.Oordeel.Should().Be(DatumOordeel.Onbekend);
+        uitkomst.Reden.Should().Be("KNVB-vrij weekend; alleen in overleg.");
+    }
+
+    [Fact]
+    public void GewoneDoordeweekseDagNaHetNacompetitieblok_ValtNietOnderDeNacompetitieregel()
+    {
+        var uitkomst = Beoordeel("senioren-a-schema14", TeamCategorie.A, "Senioren", "Reserve", "Reserve 1e klasse", fase: null,
+            origineel: "2027-06-12", kandidaat: "2027-06-16", vandaag: "2026-12-01");
+
+        uitkomst.Reden.Should().NotBe("KNVB-vrij weekend; alleen in overleg.");
     }
 
     private static KnvbUitkomst Beoordeel(
