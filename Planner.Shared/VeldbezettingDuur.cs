@@ -23,7 +23,6 @@ namespace Planner.Shared;
 /// wedstrijden is geen speeltijd en telt dus niet apart mee (eigenaarsbesluit #1561). Een uitzondering per
 /// duur is bewust niet gebouwd. Sinds #1563 neemt de Planning de exacte blokduur rechtstreeks uit de Sportlink-veldplanner over (<c>VeldplannerOverlayCore</c>); deze regel is daarmee alleen nog de terugval als Sportlink niet bereikbaar is of de wedstrijd niet kent.
 /// </para>
-/// <para>Deze regel hoort bij de Planning (WZ-ADR-014).</para>
 /// </summary>
 public static class VeldbezettingDuur
 {
