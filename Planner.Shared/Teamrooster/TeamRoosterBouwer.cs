@@ -51,12 +51,19 @@ public static class TeamRoosterBouwer
     /// <summary>
     /// Beoordeelt één gewenste datum voor de gekozen wedstrijd met dezelfde rijregels als het raster: bezet, programma
     /// onbekend (dekking of publicatie ontbreekt) of vrij met het KNVB-oordeel. Ook een datum buiten de vaste speeldag.
+    /// <paramref name="clubHorizon"/> is de laatste datum van het clubprogramma (zoals bij het raster); erna is de veldbezetting voorlopig.
     /// </summary>
-    public static RoosterDatumBeoordeling BeoordeelDatum(TeamRoosterInvoer invoer, DateOnly datum)
+    public static RoosterDatumBeoordeling BeoordeelDatum(TeamRoosterInvoer invoer, DateOnly datum, DateOnly? clubHorizon = null)
     {
         var (_, _, wie, ctx) = MaakRijContext(invoer);
         var dag = RoosterRijBouwer.Bouw(invoer, datum, false, ctx);
-        return new RoosterDatumBeoordeling(dag, dag.Knvb?.WieBeslist ?? wie);
+        var gedekt = DekkingRegel.Beoordeel(invoer.Jobs, datum, invoer.NuUtc, invoer.MaxDekkingsLeeftijd).Gedekt
+            && clubHorizon is { } horizon && datum <= horizon;
+        return new RoosterDatumBeoordeling(dag, dag.Knvb?.WieBeslist ?? wie)
+        {
+            CategorieIsStandaard = invoer.CategorieIsStandaard,
+            ClubVeldVoorlopig = !gedekt,
+        };
     }
 
     /// <summary>De gekozen wedstrijd, haar KNVB-context, wie beslist en wat alle rijen daarvan delen.</summary>

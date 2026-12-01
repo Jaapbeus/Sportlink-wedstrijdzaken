@@ -13,7 +13,7 @@ namespace Planner.Endpoints.Tests.Teamrooster;
 /// Herplannen naar een gewenste datum (#2032, reviewronde 1): de KNVB-beslissing en de dekking bepalen of de datum positief
 /// mag worden gepresenteerd, en bij een uitwedstrijd wordt het eigen veld niet gecontroleerd. Getoetst op de uiteindelijke mailtekst.
 /// </summary>
-public class HerplanRoosterGewensteDatumTests
+public partial class HerplanRoosterGewensteDatumTests
 {
     private const string GewensteZaterdag = "2027-01-23";
 
@@ -75,10 +75,10 @@ public class HerplanRoosterGewensteDatumTests
         Type = VerzoekType.HerplanVerzoek, TeamNaam = "ALLSTARS 1", Datum = datum, GewensteDatum = gewenst, NamensWie = NamensWie.Tegenstander,
     };
 
-    private static async Task<(JObject Json, string Mail)> Verwerk(FakeTeamRoosterPoort poort, Tier tier, string datum = "2026-12-05", string gewenst = GewensteZaterdag)
+    private static async Task<(JObject Json, string Mail)> Verwerk(FakeTeamRoosterPoort poort, Tier tier, string datum = "2026-12-05", string gewenst = GewensteZaterdag, bool rechtstreeks = false)
     {
         var json = await HerplanRoosterVerwerking.VerwerkAsync(
-            poort, Bericht(datum, gewenst), new HerplanRoosterOpties(3, false, Vandaag, Nu), tier.Funcs);
+            poort, Bericht(datum, gewenst), new HerplanRoosterOpties(3, rechtstreeks, Vandaag, Nu), tier.Funcs);
         var bron = new Bron();
         await TemplateAntwoordBouwer.BouwAsync("HerplanVerzoek", json, bron, null);
         return (JObject.Parse(json), bron.Mail);

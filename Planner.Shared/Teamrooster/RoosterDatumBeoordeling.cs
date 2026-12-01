@@ -18,4 +18,26 @@ public sealed record RoosterDatumBeoordeling(RoosterDag Dag, WieBeslist? WieBesl
     /// </summary>
     public bool IsPositief => Dag.Status == DagStatus.Vrij
         && Dag.Knvb is { Oordeel: DatumOordeel.Past, WieBeslist: Knvb.WieBeslist.ClubsOnderling };
+
+    /// <summary>Het KNVB-categorieveld van het team is leeg (geldt als B, standaard).</summary>
+    public bool CategorieIsStandaard { get; init; }
+
+    /// <summary>De veldbezetting van de club is voor deze datum nog voorlopig: geen of verouderde dekking, of de datum ligt na de clubhorizon (zoals <see cref="VeldOordeel.Voorlopig"/> in het raster).</summary>
+    public bool ClubVeldVoorlopig { get; init; }
+
+    /// <summary>
+    /// Waarom een anders positieve datum toch niet bevestigd mag worden, anders <c>null</c>. Rechtstreeks verzenden met een
+    /// leeg categorieveld (ook uit: de categorie bepaalt de KNVB-regels) en, voor een thuiswedstrijd, een voorlopige clubveldbezetting.
+    /// In reviewmodus blijft de standaardcategorie acceptabel.
+    /// </summary>
+    public string? NietBevestigdReden(bool rechtstreeksVerzenden, bool uit)
+    {
+        if (!IsPositief)
+            return null;
+        if (rechtstreeksVerzenden && CategorieIsStandaard)
+            return "De KNVB-categorie van het team is nog niet ingesteld.";
+        if (!uit && ClubVeldVoorlopig)
+            return "De veldbezetting van de club is voor deze datum nog voorlopig.";
+        return null;
+    }
 }

@@ -129,15 +129,17 @@ public static class RoosterAntwoordJson
 
     /// <summary>De aantekening bij een beoordeelde datum, met de status van de dag en wie beslist (voor de bevestigingscontrole).</summary>
     public static RoosterAantekening Aantekening(
-        DateOnly datum, RoosterDatumBeoordeling? beoordeling, bool uit, IReadOnlyList<RoosterDag> alternatieven)
+        DateOnly datum, RoosterDatumBeoordeling? beoordeling, bool uit, IReadOnlyList<RoosterDag> alternatieven,
+        string? nietBevestigdReden = null)
     {
         var basis = Aantekening(datum, beoordeling?.Dag.Knvb, alternatieven);
         if (beoordeling is null)
             return basis with { Status = "onbekend", Uit = uit };
         return basis with
         {
-            Status = beoordeling.Dag.Status switch { DagStatus.Bezet => "bezet", DagStatus.Vrij => "vrij", _ => "programma-onbekend" },
-            StatusReden = beoordeling.Dag.StatusReden,
+            Status = nietBevestigdReden is not null ? "programma-onbekend"
+                : beoordeling.Dag.Status switch { DagStatus.Bezet => "bezet", DagStatus.Vrij => "vrij", _ => "programma-onbekend" },
+            StatusReden = nietBevestigdReden ?? beoordeling.Dag.StatusReden,
             WieBeslist = beoordeling.WieBeslist switch { WieBeslist.ClubsOnderling => "clubs", WieBeslist.Knvb => "knvb", _ => "onbekend" },
             Uit = uit,
         };

@@ -14,6 +14,6 @@ public static partial class TeamRoosterOrkestratie
         ITeamRoosterPoort poort, TeamRoosterVraag vraag, DateOnly datum, DateOnly vandaag, DateTimeOffset nuUtc)
     {
         var (_, voorbereiding) = await BereidVoorAsync(poort, vraag, vandaag, nuUtc);
-        return voorbereiding is null ? null : TeamRoosterBouwer.BeoordeelDatum(voorbereiding.Invoer, datum);
+        return voorbereiding is null ? null : TeamRoosterBouwer.BeoordeelDatum(voorbereiding.Invoer, datum, voorbereiding.ClubHorizon);
     }
 }

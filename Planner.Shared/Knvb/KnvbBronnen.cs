@@ -25,7 +25,7 @@ internal static class KnvbBronnen2026
         new("A-jeugd-voorjaar", "Jeugd divisies en hoofdklasse: uiterste datum voorjaarsreeks",
             [Handboek("15 mei 2027"), Assist("16 mei 2027")]),
         new("A-mannen-standaard", "Standaardteams mannen (2e divisie t/m 5e klasse): vóór de eerstkomende speelronde",
-            [Handboek("vóór de eerstkomende speelronde"), Assist("na 1 mei niet naar een latere datum (tegenspraak: handboek noemt geen grens, dus Onbekend)")]),
+            [Handboek("vóór de eerstkomende speelronde"), Assist("wedstrijden oorspronkelijk na 1 mei (vanaf 2 mei) niet naar een latere datum (tegenspraak: handboek noemt geen grens, dus Onbekend)")]),
         new("A-reserve-o23-vrouwen", "Reserve hoofdklasse t/m reserve 2e klasse, O23-divisie, vrouwen top/hoofd/1e klasse: twee weken; 2e klasse vrouwen: drie weken; vanaf 1 mei niet naar later",
             [Handboek("14 dagen (vrouwen 2e klasse: 21 dagen); wedstrijd van 1 mei of later gaat niet naar later")]),
         new("A-laatste-speeldag", "De laatste competitiespeeldag verplaatst niet",

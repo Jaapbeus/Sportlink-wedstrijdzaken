@@ -181,9 +181,15 @@ public class KnvbRegelsCategorieATests
     [InlineData("2027-05-08", "2027-05-15", DatumOordeel.PastNiet)]
     [InlineData("2027-05-08", "2027-05-05", DatumOordeel.Past)]
     [InlineData("2027-04-30", "2027-05-01", DatumOordeel.PastNiet)]
-    [InlineData("2027-05-01", "2027-05-05", DatumOordeel.Onbekend)]
+    [InlineData("2027-04-30", "2027-05-05", DatumOordeel.PastNiet)] // vrijdag: volgende ronde is 1 mei
+    [InlineData("2027-04-30", "2027-04-28", DatumOordeel.Past)]
+    [InlineData("2027-05-01", "2027-05-05", DatumOordeel.Past)]
+    [InlineData("2027-05-01", "2027-05-08", DatumOordeel.PastNiet)]
     [InlineData("2027-05-01", "2027-04-28", DatumOordeel.Past)]
-    public void MannenStandaard_NaEersteMeiNietNaarLater_IsTegenspraak(string origineel, string kandidaat, DatumOordeel verwacht)
+    [InlineData("2027-05-02", "2027-05-05", DatumOordeel.Onbekend)]
+    [InlineData("2027-05-02", "2027-05-08", DatumOordeel.PastNiet)]
+    [InlineData("2027-05-02", "2027-04-28", DatumOordeel.Past)]
+    public void MannenStandaard_AlleenNaEersteMeiTegenspraak_AndersHandboek(string origineel, string kandidaat, DatumOordeel verwacht)
     {
         var uitkomst = Beoordeel(MannenA(origineel), kandidaat, "2027-04-20");
 

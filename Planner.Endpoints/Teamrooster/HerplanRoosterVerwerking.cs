@@ -115,12 +115,15 @@ public static class HerplanRoosterVerwerking
         if (beoordeling?.KnvbPlantOpnieuw == true)
             return RoosterAntwoordJson.KnvbPlantOpnieuw(wedstrijd);
 
-        var bevestigd = beoordeling?.IsPositief == true;
+        // Dezelfde eigenaarsvoorwaarde als zonder datum: rechtstreeks verzenden vraagt een bewust gekozen categorie, en een
+        // voorlopige clubveldbezetting (na de horizon) is nooit positief. Dan geen eigenveldcontrole en geen positief antwoord.
+        var nietBevestigdReden = beoordeling?.NietBevestigdReden(opties.RechtstreeksVerzenden, wedstrijd.Uit);
+        var bevestigd = beoordeling?.IsPositief == true && nietBevestigdReden is null;
         if (!bevestigd || wedstrijd.Uit)
         {
             var zonderVeld = bevestigd ? [] : await AlternatievenAsync(poort, vraag, opties, gewensteDatum);
             return RoosterAntwoordJson.GewensteDatumZonderVeld(
-                wedstrijd, gewenst, RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, wedstrijd.Uit, zonderVeld));
+                wedstrijd, gewenst, RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, wedstrijd.Uit, zonderVeld, nietBevestigdReden));
         }
 
         var beschikbaarheid = await tier.ControleerGewensteDatumAsync(gewenst);

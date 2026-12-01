@@ -24,7 +24,7 @@ internal static class KnvbRegelsCategorieA
                 $"De bronnen spreken elkaar tegen: het {KnvbBronnen2026.HandboekNaam} sluit alleen de laatste speeldag van verplaatsen uit, "
                 + $"{KnvbBronnen2026.AssistNaam} sluit de laatste twee speeldagen uit. Dit is de een-na-laatste speeldag.");
         if (niveau == KnvbNiveau.MannenStandaard && kandidaat > c.OorspronkelijkeDatum
-            && c.OorspronkelijkeDatum >= new DateOnly(jaren.Value.Tweede, 5, 1))
+            && c.OorspronkelijkeDatum > new DateOnly(jaren.Value.Tweede, 5, 1))
             return NaEersteMei(b, speeldagen, sleutel, kandidaat);
 
         return niveau switch
@@ -40,7 +40,7 @@ internal static class KnvbRegelsCategorieA
     {
         var volgende = speeldagen.Where(d => d > sleutel).DefaultIfEmpty().Min();
         if (volgende != default && KnvbHulp.WeekendSleutel(kandidaat) >= volgende)
-            return b.PastNiet(Akkoord, null, "Een wedstrijd van 1 mei of later moet vóór de eerstvolgende speelronde worden gespeeld en kan niet naar een latere datum.");
+            return b.PastNiet(Akkoord, null, "Een wedstrijd na 1 mei moet vóór de eerstvolgende speelronde worden gespeeld en kan niet naar een latere datum.");
         return b.Onbekend(Akkoord, null,
                 $"De bronnen spreken elkaar tegen: {KnvbBronnen2026.AssistNaam} laat standaardteams mannen na 1 mei niet naar een latere datum verplaatsen, "
                 + $"het {KnvbBronnen2026.HandboekNaam} noemt die grens niet voor standaardteams.");
