@@ -73,10 +73,10 @@ public static class TraceOpslagProjectie
                 ["plannerResponseVlag"] = Woord, ["reden"] = Vast(EmailTraceOpslag.BuitenScopeReden)
             }),
         [TraceCodes.HerplanUitkomst] = new(["Herplanverzoek: wedstrijd en datum"],
-            Vast("Geen wedstrijd gevonden voor team en datum", "Team of datum ontbreekt voor het herplanverzoek", "Wedstrijd gevonden"),
+            Vast("Geen wedstrijd gevonden voor team en datum", "Team of datum ontbreekt voor het herplanverzoek", "Wedstrijd gevonden", "Meerdere wedstrijden komen in aanmerking"),
             new Dictionary<string, Regex>
             {
-                ["uitkomst"] = Vast("gelukt", "geen-wedstrijd", "onvoldoende-gegevens"), ["wedstrijdGevonden"] = JaNee,
+                ["uitkomst"] = Vast("gelukt", "geen-wedstrijd", "onvoldoende-gegevens", "wedstrijd-onduidelijk"), ["wedstrijdGevonden"] = JaNee,
                 ["datumAanwezig"] = JaNee, ["sjabloon"] = Sleutel
             }),
         [TraceCodes.Sjabloon] = new(["Antwoordsjabloon"], new(@"^(Ingebouwd sjabloon|Databasesjabloon) [A-Za-z0-9_.\-]{1,60}$", RegexOptions.Compiled),

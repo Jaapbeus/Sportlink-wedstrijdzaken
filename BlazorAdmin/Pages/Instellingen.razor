@@ -398,6 +398,32 @@ else
                 </small>
             </div>
         </div>
+        <div class="row">
+            <div class="col-md-6 mb-3">
+                <label class="form-label" for="speeldag">Speeldag</label>
+                <select class="form-select" id="speeldag" @bind="settings.Speeldag">
+                    <option value="zaterdag">Zaterdag</option>
+                    <option value="zondag">Zondag</option>
+                </select>
+                <small class="form-text text-muted">
+                    De dag waarop de club speelt. Het teamrooster toont deze dag als speeldag.
+                    Standaard zaterdag.
+                </small>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="form-check form-switch mt-2">
+                    <input class="form-check-input" type="checkbox" id="doordeweeksToegestaan"
+                           @bind="settings.DoordeweeksToegestaan" />
+                    <label class="form-check-label" for="doordeweeksToegestaan">
+                        Doordeweekse data tonen op het teamrooster
+                    </label>
+                </div>
+                <small class="form-text text-muted">
+                    Aan: het teamrooster toont ook doordeweekse data. Die hebben altijd het akkoord van de
+                    tegenstander nodig en staan nooit in een automatisch e-mailvoorstel. Standaard uit.
+                </small>
+            </div>
+        </div>
 
         <button type="submit" class="btn btn-primary" disabled="@saving">
             @(saving ? "Opslaan..." : "Opslaan")

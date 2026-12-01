@@ -51,10 +51,7 @@ internal sealed class TemplateAntwoordBron : ITemplateAntwoordBron
             tegenstander ?? _classificatie.Tegenstander ?? "", _classificatie, _bericht, _clubSettings);
 
     // De ingebouwde tekst staat in de catalogus (#1780): daar is dit ook de standaardtekst in het formulier.
-    public (string onderwerp, string body) DatumOnbekend()
-        => BerichtResponseGenerator.BouwAangepasteAntwoord(
-            new EmailTemplate(AntwoordSjabloonSleutels.DatumOnbekend, "", AntwoordSjabloonCatalogus.Zoek(AntwoordSjabloonSleutels.DatumOnbekend)!.StandaardBody),
-            _classificatie, _bericht, _clubSettings);
+    public (string onderwerp, string body) DatumOnbekend() => StandaardSjabloonAntwoord(AntwoordSjabloonSleutels.DatumOnbekend, new Dictionary<string, string>());
 
     public (string onderwerp, string body) MultiDatum(IReadOnlyList<(string datum, JToken? response)> resultaten)
         => BerichtResponseGenerator.BouwMultiDatumBeschikbaarheidAntwoord(
@@ -99,6 +96,10 @@ internal sealed class TemplateAntwoordBron : ITemplateAntwoordBron
             BerichtResponseGenerator.BouwAangepasteAntwoord(
                 template, _classificatie, _bericht, _clubSettings, extraPlaceholders, gecontroleerdDagdeel));
     }
+
+    // #2032: antwoorden zonder eigen ingebouwde tekst; de standaardtekst is die van de catalogus.
+    public (string onderwerp, string body) StandaardSjabloonAntwoord(string sleutel, IDictionary<string, string> placeholders)
+        => BerichtResponseGenerator.BouwAangepasteAntwoord(new EmailTemplate(sleutel, "", AntwoordSjabloonCatalogus.Zoek(sleutel)!.StandaardBody), _classificatie, _bericht, _clubSettings, placeholders);
 
     public (string onderwerp, string body) TeamContactStandaard()
         => BerichtResponseGenerator.BouwTeamContactAutoReply(_classificatie, _bericht, _clubSettings);

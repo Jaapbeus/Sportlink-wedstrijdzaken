@@ -31,6 +31,37 @@ public class AppSettingsValidatieCoreTests
     }
 
     [Theory]
+    [InlineData("zaterdag", true)]
+    [InlineData("zondag", true)]
+    [InlineData("Zaterdag", false)]
+    [InlineData("maandag", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void Speeldag_AlleenZaterdagOfZondag(string? waarde, bool geldig)
+    {
+        var uitkomst = Valideer("Speeldag", waarde);
+
+        if (geldig) uitkomst.Should().BeNull();
+        else IsFout(uitkomst, "Speeldag");
+    }
+
+    [Theory]
+    [InlineData("0", true)]
+    [InlineData("1", true)]
+    [InlineData("true", true)]
+    [InlineData("false", true)]
+    [InlineData("ja", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void DoordeweeksToegestaan_AlleenExpliciete_AanUitWaarde(string? waarde, bool geldig)
+    {
+        var uitkomst = Valideer("DoordeweeksToegestaan", waarde);
+
+        if (geldig) uitkomst.Should().BeNull();
+        else IsFout(uitkomst, "DoordeweeksToegestaan");
+    }
+
+    [Theory]
     [InlineData("0 0 4 * * *", true)]
     [InlineData("* * * * * *", true)]
     [InlineData("0 4 * * *", false)]

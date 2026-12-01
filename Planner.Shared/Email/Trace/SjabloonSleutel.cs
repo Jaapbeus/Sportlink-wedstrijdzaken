@@ -13,7 +13,10 @@ public static class SjabloonSleutel
         BeschikbaarheidVoorwaarden.HandmatigePlanningVlag, TemplateAntwoordBouwer.HandmatigeTeamBeoordelingVlag,
         "wedstrijdAlIngepland", "teamOnbekend", "datumOnbekend", "multiDatum"
     };
-    private static readonly string[] HerplanVlaggen = { "herplanTeLaat", "verzetZonderDatum" };
+    private static readonly string[] HerplanVlaggen = {
+        "herplanTeLaat", "verzetZonderDatum",
+        "wedstrijdVerduidelijking", "knvbPlantOpnieuw", "roosterVoorstellen", "roosterGewensteDatum", "roosterGeenVoorstellen"
+    };
 
     /// <summary>Naam van de eerste "true"-vlag in het plannerresponse, of de standaardtak.</summary>
     public static string PlannerTak(string plannerResponseJson)
@@ -43,6 +46,7 @@ public static class SjabloonSleutel
             var root = doc.RootElement;
             if (root.ValueKind != JsonValueKind.Object) return ("onvoldoende-gegevens", false, false);
             if (root.TryGetProperty("error", out _)) return ("onvoldoende-gegevens", false, false);
+            if (root.TryGetProperty("wedstrijdVerduidelijking", out var v) && v.ValueKind == JsonValueKind.True) return ("wedstrijd-onduidelijk", false, true);
             if (root.TryGetProperty("gevonden", out var g) && g.ValueKind == JsonValueKind.False) return ("geen-wedstrijd", false, true);
             if (root.TryGetProperty("wedstrijd", out var w) && w.ValueKind == JsonValueKind.Object) return ("gelukt", true, true);
         }

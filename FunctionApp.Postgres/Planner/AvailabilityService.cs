@@ -1,8 +1,10 @@
 using FunctionApp.Postgres.Planner.Repositories;
 using Microsoft.Extensions.Logging;
+using Planner.Endpoints.Teamrooster;
 using Planner.Shared;
 using Planner.Shared.Email;
 using Planner.Shared.Planning;
+using Planner.Shared.Teamrooster;
 
 namespace FunctionApp.Postgres.Planner;
 
@@ -22,8 +24,19 @@ namespace FunctionApp.Postgres.Planner;
 /// </summary>
 public static class AvailabilityService
 {
-    public static async Task<CheckAvailabilityResponse> CheckAvailabilityAsync(
+    public static Task<CheckAvailabilityResponse> CheckAvailabilityAsync(
         string connectionString, CheckAvailabilityRequest request, ILogger log, string? clubCode)
+        => CheckAvailabilityAsync(connectionString, request, log, clubCode, uitTeSluitenOefenwedstrijd: null);
+
+    /// <summary>
+    /// De berekening zelf. <paramref name="uitTeSluitenOefenwedstrijd"/> (#2032, alleen het teamrooster) is de eigen
+    /// oefenwedstrijd die voor deze check niet meetelt: ze valt weg uit de teamconflictcontrole én uit de
+    /// veldbezetting, zodat het veld dat zij nu bezet vrij lijkt voor de nieuwe datum. Een tweede boeking op
+    /// hetzelfde veld blijft gewoon staan. Null (de standaard) laat het antwoord ongewijzigd.
+    /// </summary>
+    internal static async Task<CheckAvailabilityResponse> CheckAvailabilityAsync(
+        string connectionString, CheckAvailabilityRequest request, ILogger log, string? clubCode,
+        RoosterWedstrijd? uitTeSluitenOefenwedstrijd)
     {
         var response = new CheckAvailabilityResponse();
         var cc = PostgresClubScope.Resolve(clubCode);
@@ -47,7 +60,7 @@ public static class AvailabilityService
             return response;
         }
 
-        var teamConflictResponse = await CheckTeamConflictAsync(connectionString, request, date, cc, response);
+        var teamConflictResponse = await CheckTeamConflictAsync(connectionString, request, date, cc, response, uitTeSluitenOefenwedstrijd);
         if (teamConflictResponse != null) return teamConflictResponse;
 
         var availableFields = await PlannerAvailabilityRepository.GetAvailableFieldsAsync(connectionString, date, cc);
@@ -64,6 +77,7 @@ public static class AvailabilityService
 
         var occupations = await PlannerAvailabilityRepository.GetFieldOccupationsAsync(connectionString, date, cc);
         var velden = await PlannerSettingsRepository.GetVeldenAsync(connectionString, cc);
+        occupations = OefenwedstrijdUitsluiting.Filter(occupations, uitTeSluitenOefenwedstrijd, velden);
         var teamRules = new List<TeamRegel>();
         if (!string.IsNullOrEmpty(request.TeamNaam))
             teamRules = await TeamRulesRepository.GetTeamRulesAsync(connectionString, request.TeamNaam, cc);
@@ -268,11 +282,18 @@ public static class AvailabilityService
     /// <c>CheckAvailabilityAsync</c> verder met het zoeken naar een slot.
     /// </summary>
     private static async Task<CheckAvailabilityResponse?> CheckTeamConflictAsync(
-        string connectionString, CheckAvailabilityRequest request, DateOnly date, string cc, CheckAvailabilityResponse response)
+        string connectionString, CheckAvailabilityRequest request, DateOnly date, string cc, CheckAvailabilityResponse response,
+        RoosterWedstrijd? uitTeSluitenOefenwedstrijd)
     {
         if (string.IsNullOrEmpty(request.TeamNaam)) return null;
 
         var teamWedstrijden = await PlannerMatchRepository.GetTeamMatchesOnDateAsync(connectionString, request.TeamNaam, date, cc);
+        if (uitTeSluitenOefenwedstrijd is not null && teamWedstrijden.TeamHerkend)
+        {
+            var velden = await PlannerSettingsRepository.GetVeldenAsync(connectionString, cc);
+            teamWedstrijden = TeamWedstrijdenOpDatum.Herkend(
+                OefenwedstrijdUitsluiting.Filter(teamWedstrijden.Wedstrijden, uitTeSluitenOefenwedstrijd, velden));
+        }
         return PasTeamControleToe(teamWedstrijden, request, date, response) ? response : null;
     }
 

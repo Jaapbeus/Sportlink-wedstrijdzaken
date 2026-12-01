@@ -191,6 +191,7 @@ public sealed class TraceBuilder
             {
                 "geen-wedstrijd" => "Geen wedstrijd gevonden voor team en datum",
                 "onvoldoende-gegevens" => "Team of datum ontbreekt voor het herplanverzoek",
+                "wedstrijd-onduidelijk" => "Meerdere wedstrijden komen in aanmerking",
                 _ => "Wedstrijd gevonden"
             },
             zeker ? ZekerheidsNiveau.Zeker : ZekerheidsNiveau.Onzeker,

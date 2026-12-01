@@ -67,7 +67,10 @@
 	[EmailReviewModusActief] BIT NOT NULL DEFAULT 1,
 	[EmailReviewOntvanger] NVARCHAR(320) NULL,
 	[EmailInstellingenGeimporteerd] BIT NOT NULL DEFAULT 0,
-	[EmailInstellingenBeheerderGewijzigd] BIT NOT NULL DEFAULT 0
+	[EmailInstellingenBeheerderGewijzigd] BIT NOT NULL DEFAULT 0,
+	-- #2032: dag waarop de club speelt (zaterdag/zondag) en of doordeweekse dagen in het teamrooster staan. Postgres: migratie 057.
+	[Speeldag] VARCHAR(10) NOT NULL CONSTRAINT [DF_AppSettings_Speeldag] DEFAULT 'zaterdag' CONSTRAINT [CK_AppSettings_Speeldag] CHECK ([Speeldag] IN ('zaterdag','zondag')),
+	[DoordeweeksToegestaan] BIT NOT NULL CONSTRAINT [DF_AppSettings_DoordeweeksToegestaan] DEFAULT 0
 	-- Geen primaire sleutel op ClubCode: die uniciteit wordt al sinds #324 afgedwongen door
 	-- UQ_AppSettings_ClubCode in Script.PostDeployment1.sql. Het probleem dat Postgres-migratie 025
 	-- (#1218) oploste — twee rijen met dezelfde ClubCode, waarna een TOP 1-query er stilzwijgend

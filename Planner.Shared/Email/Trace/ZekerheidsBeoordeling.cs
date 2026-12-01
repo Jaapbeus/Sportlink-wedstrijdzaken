@@ -63,9 +63,12 @@ public static class ZekerheidsBeoordeling
     private static IEnumerable<string> HerplanRedenen(List<TraceStap> lijst)
         => lijst.Where(s => s.Code == TraceCodes.HerplanUitkomst
                 && s.Details.TryGetValue("uitkomst", out var u) && u != "gelukt")
-            .Select(s => s.Details["uitkomst"] == "geen-wedstrijd"
-                ? "Voor het herplanverzoek is geen wedstrijd gevonden"
-                : "Het herplanverzoek mist team of datum");
+            .Select(s => s.Details["uitkomst"] switch
+            {
+                "geen-wedstrijd" => "Voor het herplanverzoek is geen wedstrijd gevonden",
+                "wedstrijd-onduidelijk" => "Het herplanverzoek kan over meerdere wedstrijden gaan; de afzender wordt om verduidelijking gevraagd",
+                _ => "Het herplanverzoek mist team of datum",
+            });
 
     /// <summary>
     /// Een antwoord dat de afzender om het team of de datum vraagt gaat ter review. De trace noemt het ingebouwde

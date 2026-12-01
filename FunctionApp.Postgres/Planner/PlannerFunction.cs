@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Planner.Endpoints.Deel;
 using Planner.Endpoints.AutoPlan;
+using Planner.Endpoints.Teamrooster;
 using Planner.Shared;
 using Planner.Shared.Email;
 using Planner.Shared.Planning;
@@ -83,6 +84,7 @@ public static partial class PlannerFunction
 
     /// <summary>
     /// Teamrooster: per zaterdag tot het seizoenseinde of het team vrij is, en de wedstrijdenlijst.
+    /// Met <c>?weergave=speeldagen</c> (#2032) het rooster per speeldag, voor elke ingelogde gebruiker.
     /// Met <c>?format=html</c> een leesbare pagina in plaats van JSON — zelfde twee vormen als op de
     /// SQL Server-tier.
     /// </summary>
@@ -92,6 +94,10 @@ public static partial class PlannerFunction
         FunctionContext context)
     {
         var log = context.GetLogger("GetTeamSchedule");
+        if (TeamRoosterEndpointCore.IsSpeeldagenWeergave(req.Query))
+            return AdminEndpoint.ExecuteAuthenticatedAsync(req, log, "teamrooster ophalen",
+                clubCode => TeamRoosterAsync(req, log, clubCode));
+
         return AdminEndpoint.ExecuteAsync(req, log, "teamrooster ophalen",
             async clubCode =>
             {

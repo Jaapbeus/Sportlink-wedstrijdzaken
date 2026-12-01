@@ -105,12 +105,15 @@ verwerking plaats.
 | `GET` | `/beheer/health` | **Admin** | Gedetailleerde healthinformatie voor diagnose; via `AdminEndpoint.ExecuteZonderDatabaseAsync` |
 | `GET` | `/postgres/sync-matches` | **Admin** | Handmatige Sportlink-synchronisatie — **Postgres-tier (productie)**. Alleen de vastgelegde Sportlink-dataservice mag als bron zijn ingesteld; een andere basis-URL stopt de sync vóór uitgaand verkeer (`207`, fase `configuratie`). Antwoordt `200`, `207` (deelstappen mislukt, `lastsynctimestamp` niet bijgewerkt), `409` (andere sync actief) of `500`. Bestaat niet op de SQL Server-tier |
 | `GET` | `/sync-matches` | **Admin** | Handmatige Sportlink-synchronisatie — **SQL Server-tier**, dezelfde basis-URL-regel en parameters (`reset`, `season`). Antwoordt `200`, `207` (deelstappen mislukt, `LastSyncTimestamp` niet bijgewerkt, #1779), `409` (andere sync actief) of `500`. Bestaat niet op de Postgres-tier |
-| `GET/PUT` | `/beheer/settings` | **Admin** | Club-instellingen ophalen/opslaan (incl. Sportlink Web Extension-schakelaar, seizoensstartmaand `SeasonStartMonth` 1–12 per club en `OptimalisatieAanvang` als nullable clubbrede starttijd voor veldoptimalisatie). De optimizer gebruikt deze tijd als basis, houdt latere teamvoorkeuren aan en valt bij leeg terug op de bestaande standaardtijden per leeftijdscategorie (#1979). `FetchSchedule` in een PUT moet een niet-lege, uitvoerbare zesvelden-CRON van maximaal 50 tekens zijn; anders 400 zonder de invoer in de foutmelding. E-mailverwerking, reviewmodus en één reviewadres worden per club uit de database gelezen (#1977); ontbrekend of onleesbaar betekent verwerking uit/review aan. Review uitschakelen vereist `bevestigReviewUitzetten=true` en wordt geaudit; het adres zelf niet. Alleen daadwerkelijk gewijzigde e-mailvelden staan in schrijfaudit en `gewijzigdeVelden`; een beheerderactie initialiseert de veilige e-mailstand ook bij een voorheen onveilige rij. Een e-mailveld schrijven vóór de vereiste schemawijziging geeft `409`; andere instellingsvelden blijven schrijfbaar. Een weggelaten veld blijft ongewijzigd |
+| `GET/PUT` | `/beheer/settings` | **Admin** | Club-instellingen ophalen/opslaan (incl. de clubspeeldag `Speeldag` `zaterdag`/`zondag` en `DoordeweeksToegestaan`, beide #2032; Sportlink Web Extension-schakelaar, seizoensstartmaand `SeasonStartMonth` 1–12 per club en `OptimalisatieAanvang` als nullable clubbrede starttijd voor veldoptimalisatie). De optimizer gebruikt deze tijd als basis, houdt latere teamvoorkeuren aan en valt bij leeg terug op de bestaande standaardtijden per leeftijdscategorie (#1979). `FetchSchedule` in een PUT moet een niet-lege, uitvoerbare zesvelden-CRON van maximaal 50 tekens zijn; anders 400 zonder de invoer in de foutmelding. E-mailverwerking, reviewmodus en één reviewadres worden per club uit de database gelezen (#1977); ontbrekend of onleesbaar betekent verwerking uit/review aan. Review uitschakelen vereist `bevestigReviewUitzetten=true` en wordt geaudit; het adres zelf niet. Alleen daadwerkelijk gewijzigde e-mailvelden staan in schrijfaudit en `gewijzigdeVelden`; een beheerderactie initialiseert de veilige e-mailstand ook bij een voorheen onveilige rij. Een e-mailveld schrijven vóór de vereiste schemawijziging geeft `409`; andere instellingsvelden blijven schrijfbaar. Een weggelaten veld blijft ongewijzigd |
 | `GET` | `/beheer/geocode` | **Admin** | Adres → GPS-coördinaten opzoeken voor de accommodatie-instelling |
 | `GET` | `/beheer/sync/status` | **Admin** | Status van de laatste Sportlink-synchronisatie, plus optioneel `?jobId=` voor een specifieke sync-job (#1138) |
 | `POST` | `/beheer/sync/trigger` | **Admin** | Synchronisatie starten via een Storage Queue-job (#1138) — geeft direct een `jobId` terug, geen fire-and-forget meer. Optionele body `{"reset":true,"season":2025}` haalt het hele seizoen opnieuw op vanaf de seizoensstart (#1352); ongeldig seizoen of een seizoen zonder seizoensrij → 400 (#1461) |
 | `GET` | `/beheer/teams` | **Admin** | Teamlijst ophalen |
-| `GET` | `/beheer/teams/keuzelijst` | **Admin** | Actieve teams met `teamId` + canonieke naam, voor het koppelen van een teamtekst aan een team (#1568) |
+| `GET` | `/beheer/teams/keuzelijst` | **Admin/User** | Actieve teams met `teamId` + canonieke naam, voor het koppelen van een teamtekst aan een team (#1568); sinds #2032 voor elke ingelogde gebruiker leesbaar (de Teamrooster-pagina gebruikt hem) |
+| `GET` | `/beheer/teams/kenmerken` | **Admin/Wedstrijdzaken** | Per team `teamId`, `teamnaam`, `leeftijdsCategorie`, `categorie` (`A`/`B`/`null`) en `snipperdagGebruikt`, voor het seizoen dat de datum van vandaag bevat (#2032) |
+| `PUT` | `/beheer/teams/{teamId}/categorie` | **Admin/Wedstrijdzaken** | Body `{ "categorie": "A"\|"B"\|null }`; `null` of leeg wist de keuze (telt als B, standaard); iets anders geeft `400` (#2032) |
+| `PUT` | `/beheer/teams/{teamId}/snipperdag` | **Admin/Wedstrijdzaken** | Body `{ "gebruikt": true\|false, "seizoen": "jjjj/jjjj" }`; `seizoen` is optioneel (leeg = het seizoen dat de datum van vandaag bevat) en moet een seizoen van de club zijn, anders `400`; er wordt geen gebruikersnaam bewaard (#2032) |
 | `GET` | `/beheer/templates` | **Admin** | Alle e-mailtemplates per berichttype ophalen |
 | `PUT` | `/beheer/templates/{key}` | **Admin** | Eén e-mailtemplate opslaan |
 | `POST` | `/beheer/templates/{key}/reset` | **Admin** | Eén e-mailtemplate terugzetten naar standaard |
@@ -147,7 +150,7 @@ verwerking plaats.
 | `GET` | `/planner/pdf-export` | **Admin/User** | Of PDF-export voor de gekozen club aan staat: `{ "pdfExportIngeschakeld": bool }` — Planning toont de PDF-knop alleen dan, ook voor de rol `user` (#1459) |
 | `GET` | `/planner/menu-toegang` | **Admin/User** | Menu-sleutels die de ingelogde gebruiker mag zien: `{ "featureKeys": ["menu.planning", …], "sportlinkExtensieActief": bool }` — `admin` krijgt alle, andere rollen de sleutels die hun rol in "Rechten per rol" aan heeft staan (zonder DEBUG); `sportlinkExtensieActief` is de niet-gevoelige menuvlag voor de Sportlink Web Extension (zodat niet-admins hem krijgen zonder `/beheer/settings`). Alleen UI-gemak voor het hoofdmenu; elk endpoint autoriseert zelf (#1647) |
 | `GET` | `/planner/veldbezetting?datum=` | **Admin/User** | Wedstrijden op een datum, zonder optimalisatie-berekening — voedt de Planning-pagina, sinds #1400 generiek zichtbaar voor elke ingelogde gebruiker |
-| `GET` | `/planner/team-schedule` | **Admin** | Wedstrijdschema per team — gescoped op `X-Club-Code` header |
+| `GET` | `/planner/team-schedule` | **Admin** (zonder `weergave`), **Admin/User** (`weergave=speeldagen`) | Wedstrijdschema per team — gescoped op `X-Club-Code` header. Zonder `weergave`: het zaterdagoverzicht (`?team=`, optioneel `format=html`); `seizoenEinde` is het einde van het seizoen dat de datum van vandaag bevat (#2032, was het laatste einde in de seizoenstabel). Met `weergave=speeldagen` (#2032): het teamrooster, zie de sectie *Teamrooster* hieronder |
 | `GET` | `/beheer/teambegeleiding` | **Admin + user** | Alle teams met begeleiding in database (#1330: elke ingelogde rol) |
 | `GET` | `/beheer/teambegeleiding/{team}` | **Admin + user** | Begeleiders van team: naam, rol, functie, e-mailadres en telefoonnummer (#1330: elke ingelogde rol). Elke opvraging komt in het inzagelog `avg.TeambegeleidingInzageLog` (wie, wanneer, welk team, aantal rijen; geen gegevens van de begeleiders); lukt het vastleggen niet, dan `500` zonder gegevens (#1701) |
 | `POST` | `/beheer/teambegeleiding/doorsturen` | **Admin + user** | Vraag doorsturen (BCC coördinator). `ontvangers` bepaalt de ontvangers (max 15, gevalideerd, uitsluitingslijst gecontroleerd); voor een andere rol dan `admin` moet elk adres bij het team horen (begeleiders, coördinator of de aanvrager zelf), anders 403; leeg → server-side coach-lookup (#765) (#1330: elke ingelogde rol). Max 3 verzendingen per gebruiker per 10 minuten, anders 429; alleen een daadwerkelijke verzending telt (een mislukte verzending geeft haar eigen slot terug), `admin` valt erbuiten; de teller is in-memory en geldt per instantie (bij uitschalen of na een herstart kan het totaal hoger uitvallen; geen globale kwotering) (#1671) |
@@ -1091,6 +1094,48 @@ Reden-codes (`sportlink.reden`): `Ok` (geraadpleegd), en bij terugval `Democlub`
 `SportlinkFout` en `Onverwacht`. `koppelingHerstelNodig` is `true` bij `KoppelingVerlopen` en `RolNietGekoppeld`.
 
 ---
+
+## GET /api/planner/team-schedule?weergave=speeldagen — teamrooster (#2032)
+
+Vooranalyse vóór de beschikbaarheidscheck (`POST /api/planner/check-availability`), die ze nooit vervangt.
+Leesbaar voor elke ingelogde gebruiker. Alle velden hieronder staan ook in `openapi.yaml` (`TeamRoosterResponse`).
+
+### Query-parameters
+
+| Parameter | Verplicht | Betekenis |
+|---|---|---|
+| `weergave` | ja | `speeldagen` |
+| `teamId` of `team` | een van beide | Team-id (wint) of exacte teamnaam |
+| `wedstrijdcode` | nee | De wedstrijd die verplaatst of ingehaald wordt; zonder waarde kiest de server er een |
+| `veldVanaf` | nee | Eerste datum (`yyyy-MM-dd`) voor de veldcontrole |
+| `veldAantal` | nee | Aantal speeldagen met veldcontrole, standaard 8, maximaal 12 |
+
+`404` bij een onbekend team of een club zonder seizoen. Datums zijn `yyyy-MM-dd`, tijden `HH:mm`,
+`dekkingBijgewerktOp` is ISO-8601 UTC.
+
+### Antwoord (200)
+
+Kop: `team`, `teamId`, `seizoen` (`2026/2027`), `seizoenEinde`, `speeldag` (`zaterdag`|`zondag`),
+`categorie` (`A`|`B`), `categorieIsStandaard`, `categorieBron` (`standaard`|`handmatig`; een leeg veld is B/standaard), `sportlinkMeldtCategorieA` (hint: Sportlink meldt "A-cat" bij een leeg veld), `spoor`,
+`regio`, `kalenderstatus` (`ontbreekt`|`alleen-startdatum`|`concept`|`gecontroleerd`), `gekozenWedstrijd`,
+`situatie` (`verplaatsen`|`inhalen`|`null`), `fase`, `reeks`, `wieBeslist` (`clubs`|`knvb`|`onbekend`|`null`),
+`melding`, `snipperdag`, `aanvangstijdAanwijzing`, `dekkingBijgewerktOp`. Lijsten: `speeldagen`,
+`kiesbareWedstrijden` (alle geplande wedstrijden na vandaag op elke weekdag plus afgelaste, op datum), `afgelastZonderNieuweDatum`, `gestaakt`, `veldNogTeControleren` (datums).
+
+- **Wedstrijd:** `wedstrijdcode`, `datum`, `aanvangsTijd`, `thuisUit` (`thuis`|`uit`), `tegenstander`, `type`
+  (`competitie`|`beker`|`oefenwedstrijd`), `status` (`gepland`|`afgelast`|`gestaakt`|`gespeeld`), `competitie`,
+  `veld`, `accommodatie`, `zelfGepland`.
+- **Dag:** `datum`, `doordeweeks`, `status` (`bezet`|`vrij`|`programma-onbekend`), `statusReden`, `wedstrijden`,
+  `heeftOefenwedstrijd`, `fase`, `veld`, `knvb`, `voorstelbaar`, `nietVoorstelbaarReden`, `rang`.
+- **Veld:** `oordeel` (`niet-gecontroleerd`|`slot`|`vol`|`voorlopig`|`uitwedstrijd`), `veldNaam`, `aanvangsTijd`,
+  `afwijkendVanGebruikelijk`, `mogelijkAlsOefenwedstrijdWijkt`, `reden`.
+- **KNVB:** `oordeel` (`past`|`past-niet`|`onbekend`), `wieBeslist`, `akkoordNodig` (`tegenstander`, `knvb`,
+  `thuisclub`, `melden-bij-knvb`), `uitersteDatum`, `reden`, `isInhaaldag`.
+- **Snipperdag:** `inAanmerking`, `gebruikt`, `seizoensGrens`, `aanvraagDeadline` (datum), `melding`.
+
+Een dag met een competitie- of bekerwedstrijd (thuis of uit) is `bezet`; een oefenwedstrijd telt als vrij met een
+notitie. Een onbekende kalender, onbekend spoor of onbekende regel geeft `onbekend`, nooit een gok. Zolang de
+kalender de status `concept` heeft is elk KNVB-oordeel `onbekend`. Gegevens ouder dan 48 uur tellen niet als dekking.
 
 ## Beheer — Teamaliassen
 

@@ -246,6 +246,14 @@ vastgelegde categorie van het team steunt, en blijft weg zolang die onbekend is.
    - SQL Server: `dbo.KnvbKalenderDag` via `Database/Script.PostDeployment1.sql`
 5. Voeg CHANGELOG-entry toe onder `### Changed`
 
+**Ook de regelset van het teamrooster (#2032).** De KNVB-regels voor het teamrooster staan als gegevens met
+bronnen (document, vindplaats, waarde per bron) in `Planner.Shared/Knvb/` (`KnvbRegelset2026_2027`,
+`KnvbBronnen`, `KnvbRegelsets.VoorSeizoen`); er bestaat alleen een regelset voor `2026/2027`. Bij elke
+seizoensstart hoort daar bij: (a) een nieuwe regelset voor het nieuwe seizoen met de bronversies (Handboek
+competitie en KNVB Assist), tegenspraak tussen bronnen zichtbaar laten; (b) de kalender per spoor in een nieuwe
+migratie met status `concept` (zie `docs/knvb-speeldagenkalenders/README.md`). Zonder regelset of kalender geeft het
+rooster `onbekend`, nooit een gok.
+
 **Bronnen:**
 - [KNVB verplaatsen van wedstrijden](https://www.knvb.nl/assist-wedstrijdsecretarissen/veldvoetbal/regelen-dagelijkse-praktijk/verplaatsen-van-wedstrijden)
 - [KNVB speeldagenkalenders](https://www.knvb.nl/assist-wedstrijdsecretarissen/veldvoetbal/seizoensplanning/speeldagenkalenders)

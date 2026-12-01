@@ -24,6 +24,10 @@ public static class AntwoordSjabloonSleutels
     public const string HerplanTeLaat = "herplan_te_laat";
     public const string VerzetZonderDatum = "verzet_zonder_datum";
     public const string HerplanGewensteDatum = "herplan_gewenste_datum";
+    public const string HerplanWedstrijdOnduidelijk = "herplan_wedstrijd_onduidelijk";
+    public const string HerplanKnvbPlantOpnieuw = "herplan_knvb_plant_opnieuw";
+    public const string HerplanVoorstellen = "herplan_voorstellen";
+    public const string HerplanGeenVoorstellen = "herplan_geen_voorstellen";
 }
 
 /// <summary>Eén overschrijfbaar antwoord: wanneer het geldt, welke placeholders het kent en de standaardtekst voor het formulier.</summary>
@@ -42,7 +46,7 @@ public sealed record AntwoordSjabloonInfo(
     string StandaardOnderwerp,
     string StandaardBody);
 
-/// <summary>De twaalf overschrijfbare antwoorden, in de volgorde van de beheerpagina.</summary>
+/// <summary>De overschrijfbare antwoorden, in de volgorde van de beheerpagina.</summary>
 public static class AntwoordSjabloonCatalogus
 {
     /// <summary>Placeholders die elk sjabloon kent (<c>BerichtAntwoordGenerator.BouwAangepasteAntwoord</c>).</summary>
@@ -118,6 +122,34 @@ public static class AntwoordSjabloonCatalogus
             AlleenMetWedstrijd + " {{mogelijkheden}} zegt of er ruimte is op de gewenste datum, met de beschikbare velden en tijden.",
             "",
             "{{aanhef}} {{voornaam}},\n\nDe wedstrijd {{wedstrijd}} staat momenteel gepland op {{wedstrijd_datum}} om {{wedstrijd_aanvangstijd}} op {{wedstrijd_veld}}.\n\n{{mogelijkheden}}"),
+
+        new(AntwoordSjabloonSleutels.HerplanWedstrijdOnduidelijk, "Herplanning",
+            "Het herplanverzoek kan over meer dan één wedstrijd van het team gaan; de afzender wordt gevraagd welke wedstrijd bedoeld wordt.",
+            ["kandidaten"],
+            GaatTerReview + " {{kandidaten}} bevat per wedstrijd de datum, de aanvangstijd, thuis of uit en de tegenstander.",
+            "",
+            "{{aanhef}} {{voornaam}},\n\nBedankt voor je bericht. Er komen meerdere wedstrijden van {{team}} in aanmerking:\n\n{{kandidaten}}\n\nLaat je ons weten om welke wedstrijd het gaat? Dan kijken we verder."),
+
+        new(AntwoordSjabloonSleutels.HerplanKnvbPlantOpnieuw, "Herplanning",
+            "De KNVB plant de wedstrijd zelf opnieuw in; er worden geen data voorgesteld.",
+            [.. WedstrijdPlaceholders, "bijlage_zin"],
+            AlleenMetWedstrijd + " {{bijlage_zin}} is alleen gevuld als de KNVB-kalender als bijlage meegaat.",
+            "",
+            "{{aanhef}} {{voornaam}},\n\nBedankt voor je bericht over de wedstrijd {{wedstrijd}} van {{wedstrijd_datum}}.\n\nDe KNVB plant deze wedstrijd opnieuw in. Daarom stellen we zelf geen data voor. Zodra de nieuwe datum bekend is, staat die in het programma.\n\n{{bijlage_zin}}"),
+
+        new(AntwoordSjabloonSleutels.HerplanVoorstellen, "Herplanning",
+            "Het herplanverzoek noemt geen nieuwe datum en het teamrooster vond hoogstens drie data die kunnen.",
+            [.. WedstrijdPlaceholders, "voorstellen", "bijlage_zin"],
+            AlleenMetWedstrijd + " {{voorstellen}} bevat per datum veld en tijd (bij een uitwedstrijd: dat de thuisclub veld en tijd bevestigt), het benodigde akkoord en de zin dat de tegenstander nog akkoord moet gaan.",
+            "",
+            "{{aanhef}} {{voornaam}},\n\nBedankt voor je bericht over de wedstrijd {{wedstrijd}} van {{wedstrijd_datum}}.\n\nWe kunnen de volgende data voorstellen:\n\n{{voorstellen}}\n\n{{bijlage_zin}}"),
+
+        new(AntwoordSjabloonSleutels.HerplanGeenVoorstellen, "Herplanning",
+            "Het herplanverzoek noemt geen nieuwe datum en het teamrooster vond (nog) geen data die automatisch voorgesteld mogen worden.",
+            [.. WedstrijdPlaceholders, "bijlage_zin"],
+            AlleenMetWedstrijd + " {{bijlage_zin}} is alleen gevuld als de KNVB-kalender als bijlage meegaat.",
+            "",
+            "{{aanhef}} {{voornaam}},\n\nBedankt voor je bericht over de wedstrijd {{wedstrijd}} van {{wedstrijd_datum}}.\n\nOp dit moment kunnen we nog geen datum automatisch voorstellen. We komen hier zo snel mogelijk bij je op terug.\n\n{{bijlage_zin}}"),
 
         new(AntwoordSjabloonSleutels.TeamContactOpvragen, "Teambegeleiding",
             "Iemand vraagt naar de contactpersoon van een team; de vraag wordt doorgestuurd naar de begeleider.",
