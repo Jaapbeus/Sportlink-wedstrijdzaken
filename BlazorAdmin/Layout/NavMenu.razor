@@ -111,6 +111,14 @@
                 </NavLink>
             </div>
         }
+        @if (Zichtbaar.Mag(MenuKeys.Teamrooster))
+        {
+            <div class="nav-item px-3">
+                <NavLink class="nav-link" href="teamrooster">
+                    <i class="bi bi-calendar3 me-1" aria-hidden="true"></i> Teamrooster
+                </NavLink>
+            </div>
+        }
         @if (Zichtbaar.Mag(MenuKeys.VeldOptimalisatie))
         {
             <div class="nav-item px-3">
@@ -152,6 +160,14 @@
                             <div class="nav-item">
                                 <NavLink class="nav-link py-1" href="voorkeurstijden" title="Team voorkeurstijden">
                                     <i class="bi bi-clock-history me-1" aria-hidden="true"></i> <span class="nav-label">Team voorkeurstijden</span>
+                                </NavLink>
+                            </div>
+                        }
+                        @if (Zichtbaar.Mag(MenuKeys.Teamkenmerken))
+                        {
+                            <div class="nav-item">
+                                <NavLink class="nav-link py-1" href="instellingen/teamkenmerken" title="Teamkenmerken">
+                                    <i class="bi bi-list-check me-1" aria-hidden="true"></i> <span class="nav-label">Teamkenmerken</span>
                                 </NavLink>
                             </div>
                         }

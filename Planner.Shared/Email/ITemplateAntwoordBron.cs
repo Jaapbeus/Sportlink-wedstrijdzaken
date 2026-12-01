@@ -61,6 +61,13 @@ public interface ITemplateAntwoordBron
     Task<(string onderwerp, string body)?> ProbeerSjabloonAsync(
         string sleutel, IDictionary<string, string>? extraPlaceholders = null, string? gecontroleerdDagdeel = null);
 
+    /// <summary>
+    /// Het antwoord met de standaardtekst van <paramref name="sleutel"/> uit <see cref="AntwoordSjabloonCatalogus"/>, voor
+    /// antwoorden zonder eigen ingebouwde tekst (#2032). De tiers geven de catalogustekst door aan hun antwoordgenerator.
+    /// </summary>
+    (string onderwerp, string body) StandaardSjabloonAntwoord(string sleutel, IDictionary<string, string> placeholders)
+        => throw new NotSupportedException("Deze bron kent geen catalogusantwoorden.");
+
     (string onderwerp, string body) TeamContactStandaard();
 
     (string onderwerp, string body) BevestigingStandaard();

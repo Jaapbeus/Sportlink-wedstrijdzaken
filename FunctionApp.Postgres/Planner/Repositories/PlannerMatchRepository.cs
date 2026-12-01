@@ -18,9 +18,9 @@ internal static class PlannerMatchRepository
     /// <para>
     /// <b>Twee vertaalpunten die er toe doen.</b> Het origineel is een T-SQL-batch met een
     /// <c>DECLARE @teamId</c> plus een vroege <c>RETURN</c>; dat bestaat in Postgres niet buiten een
-    /// functie of DO-blok. Het is hier één query met een CTE die hetzelfde <c>COALESCE</c> van twee
-    /// scalaire subquery's doet — vindt die niets, dan levert de CTE <c>NULL</c> en matcht geen
-    /// enkele rij, wat exact het gedrag van de <c>RETURN</c> is.
+    /// functie of DO-blok. Hier zoekt <see cref="ZoekTeamIdAsync"/> eerst het team (een <c>COALESCE</c> van twee
+    /// scalaire subquery's) en leest <see cref="SchrijfwijzenVanTeamAsync"/> daarna de namen — vindt de eerste
+    /// niets, dan is er geen schrijfwijze, wat exact het gedrag van de <c>RETURN</c> is.
     /// </para>
     /// <para>
     /// En #820: elke sleutelvergelijking staat in <c>UPPER(...)</c>. Op de SQL Server-tier doet de
@@ -29,42 +29,60 @@ internal static class PlannerMatchRepository
     /// stilzwijgend nul resultaten geven. Zelfde patroon als <c>TeamCandidateRepository</c>.
     /// </para>
     /// </summary>
-    private static async Task<List<string>> TeamSchrijfwijzenAsync(
+    internal static async Task<List<string>> TeamSchrijfwijzenAsync(
         NpgsqlConnection conn, string clubCode, string? teamNaam)
     {
-        var resultaten = new List<string>();
+        var teamId = await ZoekTeamIdAsync(conn, clubCode, teamNaam);
+        return teamId is null ? [] : await SchrijfwijzenVanTeamAsync(conn, clubCode, teamId.Value);
+    }
+
+    /// <summary>
+    /// Het actieve team bij een schrijfwijze: eerst de genormaliseerde teamnaam, dan een gevalideerde alias
+    /// (#700, #820: elke sleutelvergelijking in <c>UPPER(...)</c>). Null als niets past. Gedeeld door
+    /// <see cref="TeamSchrijfwijzenAsync"/> en het teamrooster (#2032), zodat die niet twee keer dezelfde
+    /// aliasregels hebben.
+    /// </summary>
+    internal static async Task<int?> ZoekTeamIdAsync(NpgsqlConnection conn, string clubCode, string? teamNaam)
+    {
         var sleutel = TeamNaamNormalisatie.NormaliseerVoorVergelijking(teamNaam, clubCode);
-        if (sleutel.Length == 0) return resultaten;
+        if (sleutel.Length == 0) return null;
 
         await using var cmd = new NpgsqlCommand(@"
-            WITH gevonden AS (
-                SELECT COALESCE(
-                    (SELECT t.teamid
-                       FROM public.teams t
-                      WHERE t.clubcode = @clubcode
-                        AND UPPER(t.teamnaamgenormaliseerd) = UPPER(@sleutel)
-                        AND t.isactief = TRUE
-                      LIMIT 1),
-                    (SELECT a.teamid
-                       FROM public.teamaliassen a
-                       INNER JOIN public.teams t2 ON t2.teamid = a.teamid AND t2.isactief = TRUE
-                      WHERE a.clubcode = @clubcode
-                        AND a.status = 'validated'
-                        AND (UPPER(a.ruwetekst) = UPPER(@ruwetekst)
-                          OR UPPER(a.ruwetekstgenormaliseerd) = UPPER(@sleutel))
-                      LIMIT 1)
-                ) AS teamid
-            )
-            SELECT t.teamnaam
-              FROM public.teams t INNER JOIN gevonden g ON g.teamid = t.teamid
-            UNION
-            SELECT a.ruwetekst
-              FROM public.teamaliassen a INNER JOIN gevonden g ON g.teamid = a.teamid
-             WHERE a.clubcode = @clubcode AND a.status = 'validated'
+            SELECT COALESCE(
+                (SELECT t.teamid
+                   FROM public.teams t
+                  WHERE t.clubcode = @clubcode
+                    AND UPPER(t.teamnaamgenormaliseerd) = UPPER(@sleutel)
+                    AND t.isactief = TRUE
+                  LIMIT 1),
+                (SELECT a.teamid
+                   FROM public.teamaliassen a
+                   INNER JOIN public.teams t2 ON t2.teamid = a.teamid AND t2.isactief = TRUE
+                  WHERE a.clubcode = @clubcode
+                    AND a.status = 'validated'
+                    AND (UPPER(a.ruwetekst) = UPPER(@ruwetekst)
+                      OR UPPER(a.ruwetekstgenormaliseerd) = UPPER(@sleutel))
+                  LIMIT 1))
         ", conn);
         cmd.Parameters.AddWithValue("clubcode", clubCode);
         cmd.Parameters.AddWithValue("sleutel", sleutel);
         cmd.Parameters.AddWithValue("ruwetekst", (teamNaam ?? "").Trim());
+        return await cmd.ExecuteScalarAsync() is int teamId ? teamId : null;
+    }
+
+    /// <summary>De canonieke teamnaam plus elke gevalideerde alias van één team.</summary>
+    internal static async Task<List<string>> SchrijfwijzenVanTeamAsync(NpgsqlConnection conn, string clubCode, int teamId)
+    {
+        var resultaten = new List<string>();
+        await using var cmd = new NpgsqlCommand(@"
+            SELECT t.teamnaam FROM public.teams t WHERE t.teamid = @teamid
+            UNION
+            SELECT a.ruwetekst
+              FROM public.teamaliassen a
+             WHERE a.teamid = @teamid AND a.clubcode = @clubcode AND a.status = 'validated'
+        ", conn);
+        cmd.Parameters.AddWithValue("clubcode", clubCode);
+        cmd.Parameters.AddWithValue("teamid", teamId);
 
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
@@ -83,7 +101,7 @@ internal static class PlannerMatchRepository
     /// rij op de SQL Server-tier gewoon meetelt.
     /// </para>
     /// </summary>
-    private static string[] Vergelijkingssleutels(IReadOnlyList<string> schrijfwijzen) =>
+    internal static string[] Vergelijkingssleutels(IReadOnlyList<string> schrijfwijzen) =>
         schrijfwijzen.Select(s => s.Trim().ToUpperInvariant()).Distinct().ToArray();
 
     /// <inheritdoc cref="TeamSchrijfwijzenAsync"/>
@@ -242,7 +260,7 @@ internal static class PlannerMatchRepository
 
         await using (var cmd = new NpgsqlCommand($@"
             SELECT m.kaledatum::date, m.aanvangstijd, COALESCE(s.wedstrijdtotaal, 0),
-                   m.veld, m.wedstrijd
+                   m.veld, m.wedstrijd, m.wedstrijdcode
             FROM his.matches m
             LEFT JOIN his.teams t ON t.teamnaam = m.teamnaam
                  AND {PostgresClubScope.HisFilter("t")}
@@ -276,6 +294,7 @@ internal static class PlannerMatchRepository
                     EindTijd = start.AddMinutes(duur),
                     VeldNummer = PlannerShared.VindVeldNummer(veldRuw, velden),
                     Wedstrijd = naam,
+                    Wedstrijdcode = reader.IsDBNull(5) ? null : reader.GetInt64(5),
                     Bron = "Competitie"
                 });
             }
@@ -283,7 +302,7 @@ internal static class PlannerMatchRepository
 
         await using (var cmd2 = new NpgsqlCommand(@"
             SELECT gw.datum, gw.aanvangstijd, gw.wedstrijdduurminuten, gw.veldnummer,
-                   COALESCE(gw.teamnaam, '') || ' - ' || COALESCE(gw.tegenstander, '')
+                   COALESCE(gw.teamnaam, '') || ' - ' || COALESCE(gw.tegenstander, ''), gw.sportlinkwedstrijdcode
             FROM planner.geplandewedstrijden gw
             WHERE gw.datum = @date
               AND gw.status <> 'Geannuleerd'
@@ -307,6 +326,7 @@ internal static class PlannerMatchRepository
                     EindTijd = aanvang.AddMinutes(duur),
                     VeldNummer = reader2.GetInt32(3),
                     Wedstrijd = reader2.GetString(4),
+                    Wedstrijdcode = reader2.IsDBNull(5) ? null : reader2.GetInt64(5),
                     Bron = "Planner"
                 });
             }

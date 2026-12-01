@@ -753,6 +753,43 @@ geen enkele wedstrijd een duur heeft.
 
 ---
 
+## Teamrooster: vooranalyse vóór de beschikbaarheidscheck (#2032)
+
+Het teamrooster (`GET /api/planner/team-schedule?weergave=speeldagen`, pagina *Teamrooster*) beantwoordt vóór de
+beschikbaarheidscheck: op welke speeldagen is een nieuwe datum voor een wedstrijd van dit team denkbaar? Het
+vervangt `POST /api/planner/check-availability` nooit; dat blijft de definitieve controle.
+
+**Opbouw.** Alle beslislogica zit tier-onafhankelijk in `Planner.Shared/Teamrooster/` en `Planner.Shared/Knvb/`;
+`Planner.Endpoints/Teamrooster/TeamRoosterOrkestratie` roept die aan. Een databasetier levert alleen de
+gegevenspoort `ITeamRoosterPoort` (`PostgresTeamRoosterPoort`, `SqlServerTeamRoosterPoort`: team, seizoenen,
+wedstrijden in elke status, dekkingsjobs, KNVB-kalender, clubinstellingen, snipperdag, programmahorizon van de
+club en de bestaande veldcontrole).
+
+**Per speeldag** (de weekdag uit de clubinstelling `Speeldag`, doordeweeks alleen bij `DoordeweeksToegestaan`):
+1. Heeft het team die dag een competitie- of bekerwedstrijd (thuis of uit)? Dan `bezet`, zonder veldcheck. Een
+   oefenwedstrijd telt als vrij, met een notitie.
+2. **Dekking en publicatie.** Is het programma van de dag gepubliceerd? Met een gecontroleerde kalender beslist de
+   programmaperiode van de datum; zonder bruikbare kalender telt alleen een datum tússen twee wedstrijden van
+   dezelfde competitie. Gegevens van een synchronisatie die langer dan 48 uur geleden klaar was, tellen niet als
+   dekking. Zonder dekking of publicatie is de status `programma-onbekend`, nooit `vrij`.
+3. **Veld**: de bestaande beschikbaarheidsberekening, voor hoogstens `veldAantal` dagen (standaard 8, maximaal 12). Na
+   de programmahorizon van de club is het oordeel hooguit `voorlopig`. Een eigen oefenwedstrijd op die dag wordt
+   uitgesloten (interne, optionele invoer; het publieke verzoek en de standaardwerking blijven gelijk).
+4. **KNVB**: spoor en categorie (A of B; leeg telt als B, standaard) bepalen de regelset
+   (`KnvbRegelsets.VoorSeizoen`). Alleen een kalender met status `gecontroleerd` geeft een oordeel; `concept`,
+   `alleen-startdatum` of geen kalender geeft `onbekend`.
+
+**Voorstelbaar en rang.** Een dag is voorstelbaar als hij vrij is, het veldoordeel `slot` of `uitwedstrijd` is
+(niet `vol`, `voorlopig` of `niet-gecontroleerd`), het KNVB-oordeel `past` is en de clubs onderling beslissen
+(`wieBeslist` = `clubs`). Met een `concept`-kalender is dus geen enkele dag voorstelbaar. `RoosterVoorstellen.Kies` sorteert op `rang`, laat doordeweekse dagen weg en geeft bij
+rechtstreeks verzenden voor een team met standaardcategorie niets terug. Pagina en e-mail gebruiken dezelfde keuze.
+
+**Besluiten.** WZ-ADR-013 (Sportlink is bron van waarheid): het rooster leest alleen de Sportlink-kopie en
+schrijft niets terug; een ontbrekend gegeven wordt `onbekend`, niet geraden. WZ-ADR-014 (Planning is geen
+optimalisatie): het rooster gebruikt de bestaande Planning-berekening en voegt geen optimalisatie, buffer of
+Sportlink-speelduur toe. Zie ook `Planner.Shared/Knvb/` voor de regelbronnen en
+[ARCHITECTUUR-DATABASE-TIERS.md](ARCHITECTUUR-DATABASE-TIERS.md) voor het schema.
+
 ## Reschedule Flow (Herplannen)
 
 When an opponent requests to reschedule an existing competition match:

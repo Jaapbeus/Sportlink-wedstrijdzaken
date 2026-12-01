@@ -34,7 +34,7 @@ info:
     `/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.
 
     Alle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.
-  version: 3.20.1.0
+  version: 3.20.2.0
   contact:
     name: Sportlink Wedstrijdzaken
     url: https://github.com/jaapbeus/Sportlink-wedstrijdzaken
@@ -818,6 +818,9 @@ components:
         seizoenEinde:
           type: string
           format: date
+          description: |
+            Einde van het seizoen dat de datum van vandaag (Nederlandse bedrijfsdatum) bevat; niet meer het
+            laatste einde in de seizoenstabel (#2032).
         zaterdagen:
           type: array
           items:
@@ -826,6 +829,270 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TeamScheduleWedstrijd'
+
+    TeamKenmerk:
+      type: object
+      description: Categorie en snipperdagvlag van één team (#2032).
+      properties:
+        teamId:
+          type: integer
+        teamnaam:
+          type: string
+        leeftijdsCategorie:
+          type: string
+          nullable: true
+        categorie:
+          type: string
+          nullable: true
+          enum: [A, B]
+          description: Handmatige categorie; null telt als B (standaard).
+        snipperdagGebruikt:
+          type: boolean
+
+    TeamRoosterResponse:
+      type: object
+      description: |
+        Het teamrooster van `GET /planner/team-schedule?weergave=speeldagen` (#2032). Datums zijn
+        `yyyy-MM-dd`, tijden `HH:mm`, `dekkingBijgewerktOp` is ISO-8601 UTC.
+      properties:
+        team:
+          type: string
+        teamId:
+          type: integer
+          nullable: true
+        seizoen:
+          type: string
+          example: "2026/2027"
+        seizoenEinde:
+          type: string
+          format: date
+          description: Einde van het seizoen dat de datum van vandaag bevat.
+        speeldag:
+          type: string
+          enum: [zaterdag, zondag]
+        categorie:
+          type: string
+          enum: [A, B]
+        categorieIsStandaard:
+          type: boolean
+        categorieBron:
+          type: string
+          enum: [standaard, handmatig]
+          description: |
+            `handmatig` als een beheerder A of B instelde, anders `standaard` (leeg veld = B). Ook als Sportlink de
+            markering "A-cat" meldt blijft een leeg veld B (standaard); zie `sportlinkMeldtCategorieA`.
+        sportlinkMeldtCategorieA:
+          type: boolean
+          description: |
+            Alleen een hint: de competitienaam in Sportlink draagt "A-cat" terwijl de categorie niet handmatig is
+            ingesteld. Verandert de beoordeling niet.
+        spoor:
+          type: string
+          nullable: true
+          description: KNVB-spoor (bijv. pupillen, junioren-a, o23-b); null als het spoor niet te bepalen is.
+        regio:
+          type: string
+          nullable: true
+        kalenderstatus:
+          type: string
+          enum: [ontbreekt, alleen-startdatum, concept, gecontroleerd]
+          description: Alleen bij `gecontroleerd` geeft het rooster een KNVB-oordeel; anders is dat `onbekend`.
+        gekozenWedstrijd:
+          $ref: '#/components/schemas/TeamRoosterWedstrijd'
+        situatie:
+          type: string
+          nullable: true
+          enum: [verplaatsen, inhalen]
+        fase:
+          type: integer
+          nullable: true
+        reeks:
+          type: string
+          nullable: true
+        wieBeslist:
+          type: string
+          nullable: true
+          enum: [clubs, knvb, onbekend]
+        melding:
+          type: string
+          nullable: true
+        snipperdag:
+          $ref: '#/components/schemas/TeamRoosterSnipperdag'
+        aanvangstijdAanwijzing:
+          type: string
+          nullable: true
+        dekkingBijgewerktOp:
+          type: string
+          format: date-time
+          nullable: true
+        speeldagen:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRoosterDag'
+        kiesbareWedstrijden:
+          type: array
+          description: |
+            Alle wedstrijden die als te verzetten wedstrijd gekozen kunnen worden: geplande wedstrijden na vandaag op elke
+            weekdag (ook buiten de vaste speeldag) en afgelaste wedstrijden zonder nieuwe datum, op datum gesorteerd. Zelf
+            geplande oefenwedstrijden zonder wedstrijdcode staan er niet in.
+          items:
+            $ref: '#/components/schemas/TeamRoosterWedstrijd'
+        afgelastZonderNieuweDatum:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRoosterWedstrijd'
+        gestaakt:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRoosterWedstrijd'
+        veldNogTeControleren:
+          type: array
+          items:
+            type: string
+            format: date
+
+    TeamRoosterWedstrijd:
+      type: object
+      nullable: true
+      properties:
+        wedstrijdcode:
+          type: integer
+          format: int64
+          nullable: true
+        datum:
+          type: string
+          format: date
+        aanvangsTijd:
+          type: string
+          nullable: true
+          example: "10:30"
+        thuisUit:
+          type: string
+          enum: [thuis, uit]
+        tegenstander:
+          type: string
+          nullable: true
+        type:
+          type: string
+          enum: [competitie, beker, oefenwedstrijd]
+        status:
+          type: string
+          enum: [gepland, afgelast, gestaakt, gespeeld]
+        competitie:
+          type: string
+          nullable: true
+        veld:
+          type: string
+          nullable: true
+        accommodatie:
+          type: string
+          nullable: true
+        zelfGepland:
+          type: boolean
+
+    TeamRoosterDag:
+      type: object
+      properties:
+        datum:
+          type: string
+          format: date
+        doordeweeks:
+          type: boolean
+        status:
+          type: string
+          enum: [bezet, vrij, programma-onbekend]
+        statusReden:
+          type: string
+          nullable: true
+        wedstrijden:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamRoosterWedstrijd'
+        heeftOefenwedstrijd:
+          type: boolean
+        fase:
+          type: integer
+          nullable: true
+        veld:
+          $ref: '#/components/schemas/TeamRoosterVeld'
+        knvb:
+          $ref: '#/components/schemas/TeamRoosterKnvb'
+        voorstelbaar:
+          type: boolean
+        nietVoorstelbaarReden:
+          type: string
+          nullable: true
+        rang:
+          type: integer
+          nullable: true
+
+    TeamRoosterVeld:
+      type: object
+      nullable: true
+      properties:
+        oordeel:
+          type: string
+          enum: [niet-gecontroleerd, slot, vol, voorlopig, uitwedstrijd]
+        veldNaam:
+          type: string
+          nullable: true
+        aanvangsTijd:
+          type: string
+          nullable: true
+          example: "10:30"
+        afwijkendVanGebruikelijk:
+          type: boolean
+        mogelijkAlsOefenwedstrijdWijkt:
+          type: boolean
+        reden:
+          type: string
+          nullable: true
+
+    TeamRoosterKnvb:
+      type: object
+      nullable: true
+      properties:
+        oordeel:
+          type: string
+          enum: [past, past-niet, onbekend]
+        wieBeslist:
+          type: string
+          enum: [clubs, knvb, onbekend]
+        akkoordNodig:
+          type: array
+          items:
+            type: string
+            enum: [tegenstander, knvb, thuisclub, melden-bij-knvb]
+        uitersteDatum:
+          type: string
+          format: date
+          nullable: true
+        reden:
+          type: string
+          nullable: true
+        isInhaaldag:
+          type: boolean
+
+    TeamRoosterSnipperdag:
+      type: object
+      nullable: true
+      properties:
+        inAanmerking:
+          type: boolean
+        gebruikt:
+          type: boolean
+        seizoensGrens:
+          type: string
+          format: date
+          nullable: true
+        aanvraagDeadline:
+          type: string
+          format: date
+          nullable: true
+          description: Deadline als datum; het tijdstip (23.59 uur) staat in `melding`.
+        melding:
+          type: string
+          nullable: true
 
     # ── Beheer — AppSettings ───────────────────────────────────────────────────
 
@@ -957,6 +1224,19 @@ components:
             Ontbreekt deze waarde, dan wordt de hele KnvbPdfBijlageIngeschakeld-flow overgeslagen —
             er is bewust geen standaardregio in code.
           enum: [West, Noord, Oost, Zuid, Landelijk, LandelijkJeugd]
+        Speeldag:
+          type: string
+          enum: [zaterdag, zondag]
+          default: zaterdag
+          description: |
+            Vaste speeldag van de club (#2032): de dag waarop de club normaal speelt. Het teamrooster
+            (`GET /planner/team-schedule?weergave=speeldagen`) toont de speeldagen op deze weekdag.
+        DoordeweeksToegestaan:
+          type: boolean
+          default: false
+          description: |
+            Mag de club een wedstrijd doordeweeks laten spelen (#2032). Alleen dan neemt het teamrooster
+            een KNVB-inhaaldag op een doordeweekse dag als voorstel op. Standaard uit.
         SportlinkExtensionEnabled:
           type: boolean
           description: |
@@ -1022,6 +1302,7 @@ components:
             - menu.emailtester
             - menu.wijzigingsverzoeken
             - menu.wedstrijdaanmaken
+            - menu.teamrooster
             - menu.instellingen.speeltijden
             - menu.instellingen.velden
             - menu.instellingen.begeleidingimport
@@ -1029,6 +1310,7 @@ components:
             - menu.instellingen.emailtemplates
             - menu.instellingen.thema
             - menu.instellingen.sportlinkextensie
+            - menu.instellingen.teamkenmerken
         Enabled:
           type: boolean
 
@@ -1571,8 +1853,8 @@ components:
         Witte lijst: HerplanDeadlineDagen, BufferMinuten, PlannerAfzenderNaam, CoordinatorNaam,
         CoordinatorFunctie, PlannerEmailAdres, Accommodatie, FetchSchedule, EmailVoetnoot,
         AccommodatiePlaats, AccommodatieLatitude, AccommodatieLongitude, UseRealtimeApi,
-        KnvbPdfBijlageIngeschakeld, KnvbStandaardRegio, SportlinkExtensionEnabled, PdfExportIngeschakeld,
-        ZekerheidspoortActief, SeasonStartMonth, OptimalisatieAanvang, EmailVerwerkingIngeschakeld,
+        KnvbPdfBijlageIngeschakeld, KnvbStandaardRegio, Speeldag, DoordeweeksToegestaan,
+        SportlinkExtensionEnabled, PdfExportIngeschakeld, ZekerheidspoortActief, SeasonStartMonth, OptimalisatieAanvang, EmailVerwerkingIngeschakeld,
         EmailReviewModusActief en EmailReviewOntvanger.
         `OptimalisatieAanvang` is `HH:mm` of null; null bewaart de bestaande terugval op de
         leeftijdscategorie. Booleaanse velden accepteren `0`/`1`/`true`/`false`, anders 400.
@@ -4357,20 +4639,72 @@ paths:
       operationId: getTeamSchedule
       summary: Teamschema ophalen
       description: |
-        Geeft alle wedstrijden voor een team t/m het seizoenseinde, inclusief een overzicht per
-        zaterdag (vrij / oefenwedstrijd / bezet).
+        Twee vormen op dezelfde route.
 
-        Optioneel `?format=html` voor een HTML-weergave.
+        **Zaterdagoverzicht (standaard, alleen beheerder).** Geeft alle wedstrijden voor een team t/m het
+        seizoenseinde, inclusief een overzicht per zaterdag (vrij / oefenwedstrijd / bezet). Optioneel
+        `?format=html` voor een HTML-weergave. `seizoenEinde` is het einde van het seizoen dat de datum van
+        vandaag (Nederlandse bedrijfsdatum) bevat; eerder was dat het laatste einde in de seizoenstabel
+        (#2032, correctie).
+
+        **Teamrooster (`weergave=speeldagen`, elke ingelogde gebruiker, #2032).** Vooranalyse die vóór de
+        bestaande beschikbaarheidscheck draait: per speeldag of het team al een competitie- of
+        bekerwedstrijd heeft (`bezet`), een vrije dag is, of het programma nog onbekend is; met per vrije dag
+        het veldoordeel, het KNVB-oordeel (alleen bij een gecontroleerde kalender) en een rang voor de
+        voorstelbare dagen. Antwoord: `TeamRoosterResponse`. Een oefenwedstrijd maakt een dag niet bezet.
+        Een onbekende kalender, spoor of regel geeft altijd `onbekend`, nooit een gok. Gegevens ouder dan
+        48 uur tellen niet als dekking. Het team wordt gekozen met `teamId` of `team` (naam); `teamId` wint.
+        Niet gevonden team of een club zonder seizoen geeft 404.
       security:
         - easyAuth: []
       parameters:
         - name: team
           in: query
-          required: true
+          required: false
           schema:
             type: string
-          description: Exacte teamnaam
+          description: |
+            Exacte teamnaam. Verplicht bij het zaterdagoverzicht; bij `weergave=speeldagen` een alternatief
+            voor `teamId`.
           example: "[ClubCode] JO13-1"
+        - name: teamId
+          in: query
+          required: false
+          schema:
+            type: integer
+          description: Team-id (uit `GET /beheer/teams/keuzelijst`), alleen bij `weergave=speeldagen` (#2032).
+        - name: weergave
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [speeldagen]
+          description: speeldagen = het teamrooster (`TeamRoosterResponse`) i.p.v. het zaterdagoverzicht (#2032).
+        - name: wedstrijdcode
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+          description: |
+            Alleen bij `weergave=speeldagen`: de wedstrijd die verplaatst of ingehaald wordt. Zonder waarde
+            kiest de server de eerstvolgende te verplaatsen of in te halen wedstrijd.
+        - name: veldVanaf
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+          description: "Alleen bij `weergave=speeldagen`: eerste datum (yyyy-MM-dd) waarvoor de veldcontrole draait."
+        - name: veldAantal
+          in: query
+          required: false
+          schema:
+            type: integer
+            default: 8
+            minimum: 1
+            maximum: 12
+          description: "Alleen bij `weergave=speeldagen`: aantal speeldagen met veldcontrole (standaard 8, maximaal 12)."
         - name: format
           in: query
           required: false
@@ -4380,11 +4714,13 @@ paths:
           description: html = HTML-weergave teruggeven i.p.v. JSON
       responses:
         '200':
-          description: Teamschema
+          description: Teamschema, of bij `weergave=speeldagen` het teamrooster
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/TeamScheduleResponse'
+                oneOf:
+                  - $ref: '#/components/schemas/TeamScheduleResponse'
+                  - $ref: '#/components/schemas/TeamRoosterResponse'
             text/html:
               schema:
                 type: string
@@ -4549,6 +4885,7 @@ paths:
                     - menu.emailtester
                     - menu.wijzigingsverzoeken
                     - menu.wedstrijdaanmaken
+                    - menu.teamrooster
                     - menu.instellingen.speeltijden
                     - menu.instellingen.velden
                     - menu.instellingen.begeleidingimport
@@ -4557,6 +4894,7 @@ paths:
                     - menu.instellingen.thema
                     - menu.instellingen.sportlinkextensie
                     - menu.instellingen.app
+                    - menu.instellingen.teamkenmerken
                 Enabled:
                   type: boolean
       responses:
@@ -6000,6 +6338,7 @@ paths:
       description: |
         Actieve teams van de club met `teamId` en canonieke naam (#1568 deel C), voor het koppelen van een
         teamtekst aan een team (`POST /beheer/teamaliassen`). `GET /beheer/teams` geeft alleen de namen.
+        Sinds #2032 leesbaar voor elke ingelogde gebruiker (de Teamrooster-pagina vult er de teamkeuze mee).
       security:
         - easyAuth: []
       responses:
@@ -6013,8 +6352,121 @@ paths:
                   $ref: '#/components/schemas/TeamKeuzeItem'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /beheer/teams/kenmerken:
+    get:
+      tags: [beheer]
+      operationId: getTeamKenmerken
+      summary: Teamkenmerken (categorie A/B, snipperdag) ophalen
+      description: |
+        Per actief team de KNVB-categorie en of de snipperdag is gebruikt, voor het seizoen dat de datum van
+        vandaag bevat (#2032). Alleen beheerder of rol Wedstrijdzaken.
+      security:
+        - easyAuth: []
+      responses:
+        '200':
+          description: Kenmerken per team
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TeamKenmerk'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /beheer/teams/{teamId}/categorie:
+    put:
+      tags: [beheer]
+      operationId: zetTeamCategorie
+      summary: KNVB-categorie van een team instellen
+      description: |
+        Zet de handmatige categorie (`A` of `B`) van een team, of wist hem met `null`/leeg (telt dan als B,
+        standaard). Een handmatige keuze wint van de categorie die uit de Sportlink-competitietekst volgt
+        (#2032). Alleen beheerder of rol Wedstrijdzaken.
+      security:
+        - easyAuth: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                categorie:
+                  type: string
+                  nullable: true
+                  enum: [A, B]
+      responses:
+        '200':
+          description: Opgeslagen
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /beheer/teams/{teamId}/snipperdag:
+    put:
+      tags: [beheer]
+      operationId: zetTeamSnipperdag
+      summary: Snipperdag van een team als gebruikt markeren
+      description: |
+        Zet of wist de vlag "snipperdag gebruikt" van een team voor het seizoen uit de body, of zonder `seizoen`
+        voor het seizoen dat de datum van vandaag bevat (#2032). Het seizoen moet de vorm `jjjj/jjjj` hebben en een
+        seizoen van de club zijn, anders `400` met een Nederlandse melding. Alleen beheerder of rol Wedstrijdzaken.
+        Er wordt geen gebruikersnaam bewaard.
+      security:
+        - easyAuth: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [gebruikt]
+              properties:
+                gebruikt:
+                  type: boolean
+                seizoen:
+                  type: string
+                  nullable: true
+                  example: "2026/2027"
+                  description: Seizoen dat het rooster toont (`jjjj/jjjj`); leeg = het seizoen waarin vandaag valt.
+      responses:
+        '200':
+          description: Opgeslagen
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
 

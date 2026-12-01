@@ -42,6 +42,7 @@ public partial class RolFeatureInstellingen : ClubSelectorPageBase
         new MatrixRij("Hoofdmenu", MenuKeys.Wijzigingsverzoeken, "Wijzigingsverzoeken",
             "Alleen zichtbaar als de Sportlink Web Extension aan staat.", false),
         new MatrixRij("Hoofdmenu", MenuKeys.VeldOptimalisatie, "Veld optimalisatie", null, false),
+        new MatrixRij("Hoofdmenu", MenuKeys.Teamrooster, "Teamrooster", null, false),
 
         new MatrixRij("Sportlink-acties", "sportlink.kleedkamers", "Kleedkamers toewijzen",
             "Kleedkamer-nummers invoeren en opslaan bij een wedstrijd.", false),
@@ -53,6 +54,8 @@ public partial class RolFeatureInstellingen : ClubSelectorPageBase
         new MatrixRij("WZ Instellingen", MenuKeys.Speeltijden, "Speeltijden", null, false),
         new MatrixRij("WZ Instellingen", MenuKeys.Velden, "Velden", null, false),
         new MatrixRij("WZ Instellingen", MenuKeys.Voorkeurstijden, "Team voorkeurstijden", null, false),
+        new MatrixRij("WZ Instellingen", MenuKeys.Teamkenmerken, "Teamkenmerken",
+            "Categorie A/B en snipperdag per team; wijzigen kan alleen een beheerder of wedstrijdzaken.", false),
 
         new MatrixRij("Admin", MenuKeys.AppInstellingen, "App instellingen", null, false),
         new MatrixRij("Admin", MenuKeys.SportlinkExtensie, "Sportlink Web Extension", null, false),

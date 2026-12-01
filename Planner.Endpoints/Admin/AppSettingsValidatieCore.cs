@@ -1,6 +1,7 @@
 using Cronos;
 using Microsoft.AspNetCore.Mvc;
 using Planner.Shared.Sync;
+using Planner.Shared.Teamrooster;
 
 namespace Planner.Endpoints.Admin;
 
@@ -43,6 +44,14 @@ public static class AppSettingsValidatieCore
             && !string.IsNullOrWhiteSpace(nieuweRegio)
             && !GeldigeKnvbRegios.Contains(nieuweRegio, StringComparer.Ordinal))
             return Fout($"Ongeldige KnvbStandaardRegio: '{nieuweRegio}'. Toegestaan: {string.Join(", ", GeldigeKnvbRegios)}.");
+
+        // #2032: de kolom heeft een check-constraint; alleen "zaterdag" of "zondag" is geldig.
+        if (changes.TryGetValue("Speeldag", out var nieuweSpeeldag) && !SpeeldagInstelling.IsGeldig(nieuweSpeeldag))
+            return Fout("Speeldag moet zaterdag of zondag zijn.");
+
+        // #2032: NOT NULL; alleen een expliciete aan/uit-waarde is geldig.
+        if (changes.TryGetValue("DoordeweeksToegestaan", out var nieuweDoordeweeks) && nieuweDoordeweeks is not ("0" or "1" or "true" or "false"))
+            return Fout("DoordeweeksToegestaan moet 0/1 (aan/uit) zijn.");
 
         // #1437: de kolom is 100 tekens breed; een te lange waarde geeft anders een databasefout (500).
         if (changes.TryGetValue("SportlinkSpelactiviteit", out var nieuweActiviteit) && nieuweActiviteit is { Length: > MaxSpelactiviteitLengte })

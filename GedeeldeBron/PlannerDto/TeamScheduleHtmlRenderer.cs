@@ -1,16 +1,14 @@
 using System.Text;
 
+// Gedeelde bron (#1856, #2032): de HTML-weergave van het teamschema, door beide databasetiers link-gecompileerd
+// (voorheen een woordelijke kopie per tier). De naamruimte per tier blijft die van de tier.
+#if PLANNER_DTO_POSTGRES
 namespace FunctionApp.Postgres.Planner;
+#else
+namespace SportlinkFunction.Planner;
+#endif
 
-/// <summary>
-/// Bouwt de HTML-weergave van een teamrooster (#888).
-/// <para>
-/// De renderer gebruikt de tier-eigen <c>TeamScheduleResponse</c> en blijft daarom naast die DTO's
-/// staan. Verhuizen naar <c>Planner.Shared/</c> vereist ook het delen van dat response-type en zijn
-/// onderliggende typen; die aparte refactor-afweging staat in
-/// <c>docs/ARCHITECTUUR-DATABASE-TIERS.md</c> §25.
-/// </para>
-/// </summary>
+/// <summary>Bouwt de HTML-weergave van een teamrooster (#888).</summary>
 public static class TeamScheduleHtmlRenderer
 {
     private static readonly System.Globalization.CultureInfo NL = new("nl-NL");

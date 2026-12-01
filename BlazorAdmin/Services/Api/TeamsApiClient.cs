@@ -1,4 +1,5 @@
 using BlazorAdmin.Models;
+using Planner.Shared.Teamrooster;
 
 namespace BlazorAdmin.Services;
 
@@ -20,6 +21,20 @@ public sealed class TeamsApiClient
     /// </summary>
     public async Task<ApiResult<TeamHerstelDto>> HerstelTeamlijstAsync()
         => await _t.PostAsync<TeamHerstelDto>("api/beheer/teams/herstel", new { });
+
+    // ── Teamkenmerken (#2032): categorie A/B en "snipperdag gebruikt", alleen beheerder of wedstrijdzaken ──
+
+    public async Task<ApiResult<List<TeamKenmerkDto>>> GetTeamKenmerkenAsync()
+        => await _t.GetAsync<List<TeamKenmerkDto>>("api/beheer/teams/kenmerken");
+
+    /// <param name="categorie"><c>A</c>, <c>B</c> of <c>null</c> (leeg telt als B, "standaard").</param>
+    public async Task<ApiResult<object>> ZetTeamCategorieAsync(int teamId, string? categorie)
+        => await _t.PutAsync<object>($"api/beheer/teams/{teamId}/categorie", new { categorie });
+
+    /// <param name="seizoen">Seizoen "yyyy/yyyy" waarop de vlag slaat (het seizoen uit het rooster); <c>null</c> = server bepaalt.</param>
+    public async Task<ApiResult<object>> ZetTeamSnipperdagAsync(int teamId, bool gebruikt, string? seizoen = null)
+        => await _t.PutAsync<object>($"api/beheer/teams/{teamId}/snipperdag",
+            string.IsNullOrWhiteSpace(seizoen) ? new { gebruikt } : (object)new { gebruikt, seizoen });
 
     // ── Voorkeurstijden ──
 

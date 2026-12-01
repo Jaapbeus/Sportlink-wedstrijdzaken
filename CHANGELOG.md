@@ -18,15 +18,24 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
-### Fixed
-- De CI-guard voor themavariabelen meldt aanwezige CSS-variabelen niet meer sporadisch als ontbrekend (#2039).
+### Added
+- **Teamrooster** (#2032). De nieuwe pagina *Teamrooster* en `GET /api/planner/team-schedule?weergave=speeldagen` tonen als vooranalyse vóór de beschikbaarheidscheck per speeldag of het team al een competitie- of bekerwedstrijd heeft, of de dag vrij is of het programma nog onbekend is, met per vrije dag het veldoordeel, het KNVB-oordeel en een rang voor de voorstelbare dagen. Elke ingelogde gebruiker mag het rooster lezen; een onbekende kalender, spoor of regel geeft altijd *onbekend*. Op beide databasetiers.
+- **KNVB-regels en kalender per spoor** (#2032). De regels voor 2026/2027 staan als gegevens met bronnen in `Planner.Shared/Knvb/`; de speeldagenkalender is per spoor opgeslagen (`knvbkalenderversie`, `knvbkalenderspoordag`). De overgenomen kalender (regio West) heeft de status *concept* tot de eigenaar hem heeft gecontroleerd; zolang is elk KNVB-oordeel *onbekend*. De kalender is na een volledige broncontrole aangevuld met negentien eenduidige cellen (1 mei 2027, Hemelvaartsdag 6 mei 2027 en 10 oktober 2026 voor junioren A divisie; Postgres migratie `059_knvbkalenderspoor_aanvulling.sql`, SQL Server in `Script.PostDeployment1.sql`); de bewust niet overgenomen cellen staan met reden in `docs/knvb-speeldagenkalenders/README.md`.
+- **Clubinstellingen Speeldag en Doordeweeks toegestaan** (#2032) op de pagina App instellingen: de vaste speeldag (zaterdag of zondag) en of een doordeweekse datum op het rooster mag staan.
+- **Teamkenmerken** (#2032). De pagina *Teamkenmerken* en de endpoints `GET /api/beheer/teams/kenmerken`, `PUT /api/beheer/teams/{teamId}/categorie` en `PUT /api/beheer/teams/{teamId}/snipperdag` leggen per team de KNVB-categorie (A of B; leeg telt als B, standaard) en of de snipperdag is gebruikt vast. Wijzigen kan alleen een beheerder of wedstrijdzaken. Twee nieuwe menusleutels: `menu.teamrooster` en `menu.instellingen.teamkenmerken`.
 
 ### Changed
 - De fasecomment van een overdracht heeft nu letterlijke sjablonen in `CONTRIBUTING.md` (reviewaanvraag aan Codex of Claude Code, reviewteruggave, eindtoestand vóór de merge), met de regel dat een kop of samenvattende zin de velden niet vervangt. Een reviewaanvraag als kop plus zin werd door de beurtbewaking niet herkend (#2040).
 - De bewaartermijn van het mutatie-auditlog (365 dagen, per club instelbaar) is door de eigenaar bevestigd als definitief beleid; de DPO-besluiten over de relatiecode-prefill in `docs/SPORTLINK-WEB-EXTENSION.md` §8 zijn daarmee vastgelegd. Alleen documentatie en een commentaarwijziging, geen gedragswijziging (#2033).
 - `HANDOFF.md` bevat alleen nog de open punten na release v3.20.1.0; oudere overdrachten staan in de git-geschiedenis en in de gesloten issues (#2035).
 - De SQL Server-integratietests van de teambegeleiding-import (`TeambegeleidingImportRequestLimitTests`) draaien nu ook in de CI-stap tegen de wegwerpdatabase, zodat ze niet meer alleen lokaal worden gecontroleerd (#2034).
+- **E-mailantwoord op een herplanverzoek** (#2032). De wedstrijd wordt bepaald uit alle wedstrijden van het team (thuis én uit, ook afgelast); bij meerdere kandidaten vraagt het antwoord welke wedstrijd bedoeld is. Zonder gewenste datum geeft het antwoord hoogstens drie voorstelbare data uit het teamrooster met veld, tijd en benodigd akkoord, of meldt dat de KNVB opnieuw inplant of dat nog niets automatisch voor te stellen is; met een gewenste datum noemt het antwoord die datum alleen positief als hij vrij is, binnen de KNVB-regels valt, de clubs zelf beslissen en er een veld is; anders zegt het dat de datum nog niet bevestigd kan worden en noemt het alternatieven. Bij een uitwedstrijd wordt geen eigen veld gecontroleerd. De "te laat"-controle geldt alleen voor een geplande wedstrijd. Vier nieuwe overschrijfbare sjablonen (`herplan_wedstrijd_onduidelijk`, `herplan_knvb_plant_opnieuw`, `herplan_voorstellen`, `herplan_geen_voorstellen`); de reviewmail noemt team en wedstrijd en verwijst naar de pagina Teamrooster. Op beide databasetiers.
+- `GET /api/beheer/teams/keuzelijst` is leesbaar voor elke ingelogde gebruiker, zodat het Teamrooster het teamkeuzeveld kan vullen (#2032).
 - De ongebruikte Sportlink-duurhelper en het achterhaalde commentaar over Veld optimalisatie zijn verwijderd (zie issue #1964).
+
+### Fixed
+- `seizoenEinde` van `GET /api/planner/team-schedule` is nu het einde van het seizoen dat de datum van vandaag bevat; eerder was het het laatste einde in de seizoenstabel, waardoor het schema te ver doorliep (#2032).
+- De CI-guard voor themavariabelen meldt aanwezige CSS-variabelen niet meer sporadisch als ontbrekend (#2039).
 
 ## [3.20.1.0] — 2026-11-30
 

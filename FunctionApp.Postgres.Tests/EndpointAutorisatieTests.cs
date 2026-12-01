@@ -99,6 +99,10 @@ public class EndpointAutorisatieTests
         "SportlinkMatchGet",
         "SportlinkMatchPublicMatchIdGet",
         "PdfExportStatus",
+        // #2032: het teamrooster is voor elke ingelogde gebruiker; de teamkeuzelijst waarmee het een team kiest ook.
+        // GetTeamSchedule staat hier bewust NIET op: alleen ?weergave=speeldagen is open (TeamRoosterEndpointAutorisatieTests),
+        // zonder weergave blijft het admin-only.
+        "AdminTeamsKeuzelijst",
         // #1647: menu-toegang voor elke ingelogde rol (de matrix zelf is admin-only).
         "MenuToegangGet",
         // #764: de feedbackwidget is open voor elke ingelogde rol; een melding van een gewone

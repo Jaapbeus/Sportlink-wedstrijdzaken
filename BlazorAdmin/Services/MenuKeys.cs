@@ -14,10 +14,12 @@ public static class MenuKeys
     public const string Teamaliassen = "menu.teamaliassen";
     public const string Wijzigingsverzoeken = "menu.wijzigingsverzoeken";
     public const string WedstrijdAanmaken = "menu.wedstrijdaanmaken";
+    public const string Teamrooster = "menu.teamrooster";
     public const string Speeltijden = "menu.instellingen.speeltijden";
     public const string Velden = "menu.instellingen.velden";
     public const string BegeleidingImport = "menu.instellingen.begeleidingimport";
     public const string Voorkeurstijden = "menu.instellingen.voorkeurstijden";
+    public const string Teamkenmerken = "menu.instellingen.teamkenmerken";
     public const string EmailTemplates = "menu.instellingen.emailtemplates";
     public const string Thema = "menu.instellingen.thema";
     public const string SportlinkExtensie = "menu.instellingen.sportlinkextensie";

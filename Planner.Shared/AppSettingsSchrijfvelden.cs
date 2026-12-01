@@ -9,7 +9,7 @@ public static class AppSettingsSchrijfvelden
         "PlannerAfzenderNaam", "CoordinatorNaam", "CoordinatorFunctie", "PlannerEmailAdres",
         "Accommodatie", "FetchSchedule", "EmailVoetnoot",
         "AccommodatiePlaats", "AccommodatieLatitude", "AccommodatieLongitude",
-        "UseRealtimeApi", "KnvbPdfBijlageIngeschakeld", "KnvbStandaardRegio",
+        "UseRealtimeApi", "KnvbPdfBijlageIngeschakeld", "KnvbStandaardRegio", "Speeldag", "DoordeweeksToegestaan",
         "SportlinkExtensionEnabled", "SportlinkDryRun", "SportlinkSpelactiviteit", "PdfExportIngeschakeld", "ZekerheidspoortActief", "SeasonStartMonth", "OptimalisatieAanvang",
         "EmailVerwerkingIngeschakeld", "EmailReviewModusActief", "EmailReviewOntvanger"
     });
