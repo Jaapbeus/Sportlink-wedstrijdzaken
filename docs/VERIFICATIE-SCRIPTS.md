@@ -135,6 +135,16 @@ dbo.VeldTraining             — Id, VeldNummer, DagVanWeek, VanTijd, TotTijd, O
    → Eerst `.\scripts\dev\Start-Debug.ps1` (dit wacht zelf tot de services klaar zijn),
    daarna `.\scripts\dev\Test-App.ps1`
 
+### Verificatielus vóór overdracht
+
+Voer de volgende controles in deze volgorde uit. Reserveer de gedeelde runtime vóór gebruik of werk in een volledig geïsoleerde runtime.
+
+1. Bouw `FunctionApp.Postgres/FunctionApp.Postgres.csproj -c Debug`. Bouw ook `FunctionApp/fa-dev-sportlink-01.csproj` als de SQL Server-tier geraakt is (`dotnet build`).
+2. **BlazorAdmin bouwen.** Gebruik `dotnet build BlazorAdmin/BlazorAdmin.csproj` uitsluitend voor buildfouten vóór het starten van de dev-server. Stop, clean en herstart daarna. Bouw nooit tijdens een draaiende dev-server of erna.
+3. Draai `scripts/dev/Test-App.ps1 -Fix`, `Stop-Debug.ps1 -Clean` en `Start-Debug.ps1`; gebruik nooit `Stop-Process -Name dotnet`. Verifieer `/api/health` (200 en versie) en draai `Test-App.ps1` met live services.
+4. Verifieer dat `dotnet publish BlazorAdmin/BlazorAdmin.csproj -c Release` geen import-map of inline `<script>` bevat (ARCHITECTUUR §8.2.3 rij 12).
+5. Test in een echte browser de versie in de header en laden van `/instellingen`, zonder foutbanner “An unhandled error has occurred”. Sluit af met `Stop-Debug.ps1`.
+
 ### Exit codes
 
 - `0` — geen fouten; controleer de samenvatting op `SKIPPED` voordat je volledigheid claimt
@@ -182,6 +192,13 @@ houden dat tegen, en één in [.github/workflows/deploy.yml](../.github/workflow
 `IF OBJECT_ID('his.…') IS NOT NULL`-guard, en de vier views die op `his.*` of `dbo.DateTable`
 leunen worden via dynamische SQL aangemaakt. Op een database waar de eerste sync nog niet gelopen
 heeft, worden die blokken netjes overgeslagen; de volgende deploy maakt ze aan.
+
+### Release-instructies lokaal toetsen
+
+Voer vanuit de repositoryroot `pwsh -NoProfile -File scripts/dev/Test-ReleaseDeploycontrole.ps1`
+uit met PowerShell 7 en jq. De proef doorloopt de opdrachten uit R6 en R7 met gesimuleerde Git-,
+GitHub- en browserresultaten. De controles voor een echte release staan in
+[de gedeelde deployprocedure](../.agents/skills/release/references/deploycontrole.md).
 
 ### GitHub-automatisering: `issue-status.test.js`
 
