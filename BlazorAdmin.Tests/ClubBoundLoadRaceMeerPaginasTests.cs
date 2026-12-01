@@ -5,9 +5,6 @@ using BlazorAdmin.Models;
 using BlazorAdmin.Pages;
 using BlazorAdmin.Services;
 using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.RenderTree;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 using Xunit;
 
@@ -544,8 +541,9 @@ public sealed partial class ClubBoundLoadRaceMeerPaginasTests
         // Pagina's roepen StateHasChanged aan; zonder renderer-koppeling gooit Blazor "render handle is not yet assigned".
         if (property == "ClubSelector" && instance is IComponent component && !Renderers.TryGetValue(instance, out _))
         {
-            var renderer = new SwallowingRenderer();
-            renderer.Koppel(component);
+            // Deze tests controleren paginastaat; markup gebruikt services die hier ontbreken.
+            var renderer = new InlineComponentTestRenderer(negeerRenderfouten: true);
+            renderer.Attach(component);
             Renderers.Add(instance, renderer);
         }
         SetProperty(instance, property, value);
@@ -556,25 +554,7 @@ public sealed partial class ClubBoundLoadRaceMeerPaginasTests
     private static void SetField(object instance, string field, object? value) =>
         instance.GetType().GetField(field, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(instance, value);
 
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, SwallowingRenderer> Renderers = new();
-
-    private sealed class SwallowingRenderer() : Renderer(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance)
-    {
-        public override Dispatcher Dispatcher { get; } = new InlineDispatcher();
-        public void Koppel(IComponent component) => AssignRootComponentId(component);
-        protected override void HandleException(Exception exception) { /* markup-rendering zonder services is niet de bedoeling van deze tests */ }
-        protected override Task UpdateDisplayAsync(in RenderBatch renderBatch) => Task.CompletedTask;
-    }
-
-    /// <summary>Voert alles inline uit: de tests sturen de pagina's zelf aan vanuit één logische thread.</summary>
-    private sealed class InlineDispatcher : Dispatcher
-    {
-        public override bool CheckAccess() => true;
-        public override Task InvokeAsync(Action workItem) { workItem(); return Task.CompletedTask; }
-        public override Task InvokeAsync(Func<Task> workItem) => workItem();
-        public override Task<TResult> InvokeAsync<TResult>(Func<TResult> workItem) => Task.FromResult(workItem());
-        public override Task<TResult> InvokeAsync<TResult>(Func<Task<TResult>> workItem) => workItem();
-    }
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, InlineComponentTestRenderer> Renderers = new();
 
     private static void SetProperty(object instance, string property, object value) =>
         instance.GetType().GetProperty(property, BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(instance, value);

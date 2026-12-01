@@ -1,4 +1,5 @@
 using System.Data.Common;
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Planner.Shared;
@@ -33,7 +34,7 @@ public static class ClubMatchEndpointCore
     /// Bewust tekengericht en niet via een regex met <c>$</c>: dat anker laat een afsluitende regeleinde door, en
     /// zo'n waarde mag nooit in de audit komen.
     /// </summary>
-    private static bool IsBruikbaarAuditPublicMatchId(string? id)
+    private static bool IsBruikbaarAuditPublicMatchId([NotNullWhen(true)] string? id)
         => !string.IsNullOrEmpty(id)
            && id.Length <= AuditPublicMatchIdMaxLengte
            && id.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_');
