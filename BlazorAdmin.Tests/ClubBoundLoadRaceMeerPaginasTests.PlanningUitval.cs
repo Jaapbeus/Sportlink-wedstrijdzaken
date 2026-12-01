@@ -73,6 +73,33 @@ public sealed partial class ClubBoundLoadRaceMeerPaginasTests
         Assert.Empty(Get<List<VeldbezettingItemDto>>(page, "_veldbezetting"));
     }
 
+    [Fact]
+    public async Task Planning_BehoudtDeBestaandeWeergaveTijdensVerversenVanEenConfiguratiestatus()
+    {
+        var (club, _, transport) = await CreateContextAsync();
+        var page = new Planning();
+        Set(page, "ClubSelector", club);
+        Set(page, "PlanningApi", new PlanningApiClient(transport));
+        var antwoord = ApiResult<VeldbezettingAntwoordDto>.Ok(new()
+        {
+            Sportlink = new() { Reden = "GeenAccommodatie" },
+            Wedstrijden = [new() { TeamNaam = "Team A" }]
+        });
+        var volgende = new TaskCompletionSource<ApiResult<VeldbezettingAntwoordDto>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var aanvragen = 0;
+        using var cache = new PlanningVoorlaadCache((_, _) => aanvragen++ == 0 ? Task.FromResult(antwoord) : volgende.Task);
+        SetField(page, "_voorladen", cache);
+
+        await CallAsync(page, "LoadVeldbezettingAsync");
+        var verversen = CallAsync(page, "LoadVeldbezettingAsync");
+        Assert.Equal("Team A", Get<List<VeldbezettingItemDto>>(page, "_veldbezetting").Single().TeamNaam);
+        Assert.True(Get<bool>(page, "_veldbezettingVernieuwen"));
+
+        volgende.SetResult(antwoord);
+        await verversen;
+        Assert.False(Get<bool>(page, "_bevroren"));
+    }
+
     private static ApiResult<VeldbezettingAntwoordDto> VeldbezettingOk(string? team)
         => ApiResult<VeldbezettingAntwoordDto>.Ok(new()
         {

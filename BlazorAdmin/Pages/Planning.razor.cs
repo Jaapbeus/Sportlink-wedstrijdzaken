@@ -104,7 +104,8 @@ public partial class Planning : ClubSelectorPageBase
         _voorladen.KiesClub(dag.Club);
         _voorladen.StopVoorladen();
         var generatie = _veldbezettingLoadGuard.Start(dag.Club);
-        if (_getoondeDag != dag)
+        var andereDag = _getoondeDag != dag;
+        if (andereDag)
         {
             _getoondeDag = dag;
             _toonAanmaken = _bevroren = false;
@@ -112,9 +113,10 @@ public partial class Planning : ClubSelectorPageBase
         }
         var kopie = _voorladen.Lees(dag.Datum) ?? _geslaagdeDagen.GetValueOrDefault(dag);
         BewaarGeslaagdeDag(dag, kopie);
-        ToonWedstrijden(kopie);
+        if (andereDag || kopie != null)
+            ToonWedstrijden(kopie);
         _veldbezettingError = null;
-        _veldbezettingBezig = kopie == null && !_bevroren;
+        _veldbezettingBezig = kopie == null && !_bevroren && _sportlinkStatus == null && _veldbezetting.Count == 0;
         _veldbezettingVernieuwen = !_veldbezettingBezig;
         StateHasChanged();
         try
