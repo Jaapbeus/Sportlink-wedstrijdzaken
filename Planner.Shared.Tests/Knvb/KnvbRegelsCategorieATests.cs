@@ -179,14 +179,14 @@ public class KnvbRegelsCategorieATests
     [Theory]
     [InlineData("2027-05-08", "2027-05-12", DatumOordeel.Onbekend)]
     [InlineData("2027-05-08", "2027-05-15", DatumOordeel.PastNiet)]
-    [InlineData("2027-05-08", "2027-05-05", DatumOordeel.Past)]
+    [InlineData("2027-05-08", "2027-05-04", DatumOordeel.Past)]
     [InlineData("2027-04-30", "2027-05-01", DatumOordeel.PastNiet)]
-    [InlineData("2027-04-30", "2027-05-05", DatumOordeel.PastNiet)] // vrijdag: volgende ronde is 1 mei
+    [InlineData("2027-04-30", "2027-05-04", DatumOordeel.PastNiet)] // vrijdag: volgende ronde is 1 mei; 4 mei en niet de feestdag 5 mei (#2045)
     [InlineData("2027-04-30", "2027-04-28", DatumOordeel.Past)]
-    [InlineData("2027-05-01", "2027-05-05", DatumOordeel.Past)]
+    [InlineData("2027-05-01", "2027-05-04", DatumOordeel.Past)]
     [InlineData("2027-05-01", "2027-05-08", DatumOordeel.PastNiet)]
     [InlineData("2027-05-01", "2027-04-28", DatumOordeel.Past)]
-    [InlineData("2027-05-02", "2027-05-05", DatumOordeel.Onbekend)]
+    [InlineData("2027-05-02", "2027-05-04", DatumOordeel.Onbekend)]
     [InlineData("2027-05-02", "2027-05-08", DatumOordeel.PastNiet)]
     [InlineData("2027-05-02", "2027-04-28", DatumOordeel.Past)]
     public void MannenStandaard_AlleenNaEersteMeiTegenspraak_AndersHandboek(string origineel, string kandidaat, DatumOordeel verwacht)
