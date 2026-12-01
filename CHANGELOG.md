@@ -18,6 +18,8 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+## [3.21.0.0] — 2026-12-01
+
 ### Added
 - **Teamrooster** (#2032). De nieuwe pagina *Teamrooster* en `GET /api/planner/team-schedule?weergave=speeldagen` tonen als vooranalyse vóór de beschikbaarheidscheck per speeldag of het team al een competitie- of bekerwedstrijd heeft, of de dag vrij is of het programma nog onbekend is, met per vrije dag het veldoordeel, het KNVB-oordeel en een rang voor de voorstelbare dagen. Elke ingelogde gebruiker mag het rooster lezen; een onbekende kalender, spoor of regel geeft altijd *onbekend*. Op beide databasetiers.
 - **KNVB-regels en kalender per spoor** (#2032). De regels voor 2026/2027 staan als gegevens met bronnen in `Planner.Shared/Knvb/`; de speeldagenkalender is per spoor opgeslagen (`knvbkalenderversie`, `knvbkalenderspoordag`). De overgenomen kalender (regio West) heeft de status *concept* tot de eigenaar hem heeft gecontroleerd; zolang is elk KNVB-oordeel *onbekend*. De kalender is na een volledige broncontrole aangevuld met negentien eenduidige cellen (1 mei 2027, Hemelvaartsdag 6 mei 2027 en 10 oktober 2026 voor junioren A divisie; Postgres migratie `059_knvbkalenderspoor_aanvulling.sql`, SQL Server in `Script.PostDeployment1.sql`); de bewust niet overgenomen cellen staan met reden in `docs/knvb-speeldagenkalenders/README.md`.
