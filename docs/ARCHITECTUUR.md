@@ -1229,7 +1229,7 @@ vanaf nu één beslisregel:
 **Het budget van de agentinstructies.** `AGENTS.md` (en `FunctionApp/AGENTS.md`) moeten binnen het
 leesbudget van de agents blijven: Codex leest standaard maximaal 32 KiB van de projectinstructies over de
 hele keten en kapt de rest stilzwijgend af (#1580). `scripts/ci/check-agent-instructies.py` faalt bij
-overschrijding; zie `ARCHITECTUUR-CODEKWALITEIT.md` (regel 5). Een harde regel blijft dus compact inline in
+overschrijding van een werkplafond of structureel maximum. Boven het onderhoudsdoel van 80% verschijnt een waarschuwing. Zie `ARCHITECTUUR-CODEKWALITEIT.md` (regel 5). Een harde regel blijft dus compact inline in
 `AGENTS.md`; toelichting, voorbeelden en uitvoeringsdetail verhuizen naar het document uit punt 1 of 2 met
 een concreet leesmoment in `AGENTS.md`.
 

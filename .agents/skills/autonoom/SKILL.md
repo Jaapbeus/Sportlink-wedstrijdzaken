@@ -30,9 +30,8 @@ argument-hint: "[--dry-run] [--features] [--release]"
 > owner-activering. Verplichte verificaties moeten allemaal voltooid en gejoined zijn; annuleer ze
 > niet om een review af te ronden. Zie `docs/SAMENWERKING-AGENTS.md`.
 
-Voer de volledige autonome ontwikkelcyclus uit. Dit is de standaard werkmodus: van
-openstaande issues tot een schone, gesynchroniseerde codebase met een verse branch
-klaar voor de volgende iteratie.
+Doorloop de cyclus voor de toegewezen scope. Een nieuwe branch hoort bij de volgende toegewezen taak (fase 4).
+De links naar `references/` zijn relatief aan deze `SKILL.md`. Open het bestand uit de skillmap zodra de fase begint.
 
 **Argumenten:**
 - `--dry-run` — toon wat er zou gebeuren zonder daadwerkelijk te wijzigen
@@ -84,57 +83,11 @@ Een nog open `awaiting-release`-issue betekent niet dat implementatie opnieuw mo
 
 ## FASE 0 — PR's die op de merge wachten en uitsluitend eigen afgerond werk
 
-### 0a. Open PR's volgens de zelfmerge-regel samenvoegen
+### 0a. Zelfmerge
 
-```powershell
-gh pr list --state open --base develop --json number,title,headRefName,isDraft,statusCheckRollup
-# Door de CI-bot afgeronde issues die alleen op de merge wachten (#1702): geen turn:-label,
-# laatste workflowcomment "Wacht op merge door de implementer".
-gh issue list --state open --search '"Wacht op merge door de implementer" in:comments' --json number,title,labels
-# Een zoekhit is alleen een kandidaat: lees de comments via REST met login, type en association
-# (#1733). Niet `gh issue view --json comments`: dat geeft botlogins zónder `[bot]`-suffix
-# (`claude`, `github-actions`) en geen `user.type`, dus een vergelijking met `claude[bot]` matcht nooit.
-gh api "repos/{owner}/{repo}/issues/<nr>/comments" --paginate `
-  --jq '.[] | {login: .user.login, type: .user.type, association: .author_association, body}'
-```
-
-Fail-closed (#1733): een comment is pas bewijs als auteur én inhoud kloppen; bij twijfel geen merge.
-- **Slotzin "wacht op merge"**: de job `eindlabel` in `claude-issue-turn.yml` schrijft hem via
-  `actions/github-script` met de `GITHUB_TOKEN`, dus de auteur is `github-actions[bot]`
-  (`user.type` `Bot`, `author_association` CONTRIBUTOR), niet `claude[bot]`. Accepteer hem alleen
-  als `user.login` exact `github-actions[bot]` is, `user.type` `Bot`, en de body begint met de kop
-  `**Wacht op merge door de implementer** (PR #<nr>)` (`WAIT_COMMENT_HEADING` in
-  `.github/scripts/claude-issue-turn-eindlabel.js`) waarbij `<nr>` de gekoppelde PR is. Een mens
-  kan die tekst nabootsen, maar niet als `github-actions[bot]`.
-- **Reviewbewijs** ("geen bevindingen" op de head-SHA): alleen van een vertrouwde auteur, zoals
-  `isTrustedAuthor` in `.github/scripts/claude-issue-turn-gate.js`: `author_association` OWNER,
-  MEMBER of COLLABORATOR, of `user.type` `Bot` met `user.login` `claude[bot]`. `github-actions[bot]`
-  is hier géén vertrouwde auteur, en een association NONE/CONTRIBUTOR van een mens evenmin.
-- Elk ander comment (iedereen kan op een publieke repo commenten) is geen bewijs: negeer het, meld
-  het en sla de kandidaat over.
-
-Kandidaten: PR's van je eigen implementatie, en PR's waarvan de CI-bot de implementer was (die
-merget zelf nooit; de eerstvolgende interactieve sessie doet het). Andermans PR's alleen rapporteren.
-Voor elke kandidaat:
-1. Controleer de zelfmerge-regel (AGENTS.md, "Zelfmerge na schone review"):
-   - de reviewer gaf "geen bevindingen" op de **huidige** head-SHA (reviewbewijs als PR-comment van
-     een vertrouwde auteur, zie hierboven; controleer `user.login`, `user.type` en `author_association` per comment);
-   - `gh pr checks <nr>`: alle checks ✅, inclusief aanwezige `Build (PR)` én Security Gate op die head;
-   - geen openstaand eigenaarspunt (keuze, acceptatie, risico, onverwerkte bevinding; een
-     controle die pas na de release kan telt niet);
-   - geen uitzondering: base is `develop` (nooit `main`), geen Azure-resources/kosten, geen
-     databaseschema/migraties, geen werkinstructies/skills (`AGENTS.md`, `CLAUDE.md`, `.agents/`, `.claude/`).
-2. Alles ✅ → `gh pr ready <nr>` (indien draft), dan
-   ```powershell
-   gh pr merge <nr> --merge --delete-branch
-   ```
-   en leg fase `gemerged` vast. Alleen de eigen branch verwijderen; bij een bot-PR is de branch
-   van de bot en mag hij weg na de merge.
-3. Eigenaarspunt of uitzondering → niet mergen; fase `eigenaarsbesluit` + `turn: owner` met het punt.
-4. Is Security Gate ❌? → sla over, noteer als blocker.
-5. Zijn sommige checks nog pending? → sla over (later in de cyclus controleren).
-
-Rapporteer: welke PR's gemerged, welke overgeslagen en waarom.
+Lees vóór de beoordeling van kandidaten [Zelfmerge](references/zelfmerge.md). Alleen eigen PR's en
+PR's van de CI-bot komen in aanmerking. Controleer auteur, reviewbewijs, actuele SHA, CI en alle
+uitzonderingen uit `AGENTS.md`, inclusief workflows, hooks en `.gitleaks.toml`. Rapporteer andere PR's.
 
 ### 0b. Merged branches opruimen (lokaal)
 
@@ -153,19 +106,27 @@ Lees productie-inhoud via `git show origin/main:<pad>`; wissel de hoofd-checkout
 ### 0d. Deploy-workflow op main verifiëren
 
 ```powershell
-$run = (gh run list --branch main --workflow deploy.yml --limit 1 --json databaseId,conclusion | ConvertFrom-Json)[0]
+gh run list --branch main --workflow deploy.yml --limit 3 --json databaseId,headSha,status,conclusion
 ```
 
-- `conclusion = "success"` → ✅ productie is live en gezond
-- `conclusion = "failure"` → ❌ HARDE BLOCKER — productie is kapot, fix eerst
-- `conclusion = "in_progress"` → wacht max 3 minuten en controleer opnieuw
+Lees bij de inventarisatie de laatste deployrun. Controleer na een merge de run voor de exacte
+merge-SHA. Is de run nog niet zichtbaar of loopt hij nog, controleer binnen drie minuten opnieuw.
+Volg de juiste run op de voorgrond en lees daarna de uitslag per job, ook na exitcode 0:
 
-Verplichte per-job check als de run recent (< 1 uur) is:
 ```powershell
-gh run view $run.databaseId --json jobs --jq '.jobs[] | {name: .name, conclusion: .conclusion}'
+gh run watch <run-id> --exit-status
+gh run view <run-id> --json jobs --jq '.jobs[] | {name,conclusion}'
 ```
 
-Alle jobs `success` of `skipped`? → ✅
+Elke job moet slagen. Alleen de jobs van de inactieve databasetier mogen `skipped` zijn
+(`db-check` en `db-migrate` bij Postgres, `db-migrate-postgres` bij SQL Server).
+Een gemiste actieve migratie of een mislukte job blokkeert. Herstel een tijdelijke deployfout
+volgens `AGENTS.md` of meld de mislukking direct. Een rode Security Gate of AVG-schending vereist een stopmelding.
+
+Meld de deploy pas geslaagd na de rendercheck op de live Admin GUI uit `AGENTS.md` regels 2 en 2a
+en `docs/VERSIONING.md` §6b. De browserconsole is foutvrij, `window.Blazor` is aanwezig, de loginredirect
+of GUI werkt zonder foutbanner en na inloggen laadt een pagina met data. Ontbreekt bewijs, rapporteer
+welke controle openstaat. Bij een mislukte rendercheck meld je dit direct en volg je de hotfixroute vanaf `main`.
 
 Alleen bij gereserveerde debugruntime: lokale debugversie (geen productie-bewijs): `Invoke-RestMethod http://localhost:7094/api/health`
 
@@ -252,149 +213,11 @@ het `turn:`-label naar `turn: owner`, met remove+add in één operatie. Gebruik 
 Verwerk de uitvoerbare issues in volgorde van prioriteit (laagste nummer eerst, tenzij
 er afhankelijkheden zijn).
 
-Voor elk issue — volg de autonome ontwikkelcyclus uit AGENTS.md:
-
-### Per-issue stappen
-
-**Stap A — Implementeer**
-- Controleer taakclaim, scope-overlap en eigen branch/worktree volgens S0 vóór wijzigingen.
-- Lees het volledige issue: `gh issue view <nr>`
-- Implementeer alle betrokken lagen tegelijk: DB → API → Blazor GUI (nooit één laag alleen)
-- Controleer: ClubCode discriminator, UTC in DB, GUI synchroon met code, geen club-specifieke strings
-
-**Stap B — Verificatielus (max 3 iteraties)**
-```
-a. dotnet build FunctionApp.Postgres/FunctionApp.Postgres.csproj -c Debug
-   → fouten? Fix, terug naar a.
-   Dit is de tier die in productie draait (#1060). Raak je ook de SQL Server-tier aan, bouw
-   dan óók: dotnet build FunctionApp/fa-dev-sportlink-01.csproj -c Debug
-
-b. ALLEEN als de BlazorAdmin dev server niet draait: dotnet build BlazorAdmin/BlazorAdmin.csproj
-   → fouten? Fix, terug naar a.
-   ⚠️ NOOIT terwijl `/startdebug` (dotnet watch op :5242) al draait of vlak nadat die gestart is —
-   een tweede compilatiepas geeft een tweede set content-hash fingerprints naast de draaiende
-   server → 404 op framework-JS → "An unhandled error has occurred. Reload". Draait de server
-   al (`lsof -nP -iTCP:5242 -sTCP:LISTEN` / `Get-NetTCPConnection -LocalPort 5242`)? Sla deze
-   stap over — stap a dekt de compileerbaarheid van de FunctionApp-lagen al.
-
-c. ./scripts/dev/Test-App.ps1
-   → exit 1? Fix, terug naar a.
-```
-
-Alleen met exclusieve runtime-reservering: als FunctionApp C# gewijzigd is → stop eigen FunctionApp en herstart (geen hot reload op de
-isolated worker):
-```powershell
-./scripts/dev/Stop-Debug.ps1
-./scripts/dev/Start-Debug.ps1      # pollt zelf /api/health en faalt met exit 1 als de host niet opkomt
-```
-
-**Stap C — Documentatie bijwerken (verplicht vóór commit)**
-
-Loop onderstaande twee categorieën na. Lees elk relevant bestand, vergelijk met de gemaakte wijziging, en update wat niet meer klopt. Verouderde informatie is erger dan geen informatie.
-
-**Categorie 1 — Technische documentatie** (voor ontwikkelaars en agents):
-
-| Bestand | Bijwerken bij |
-|---|---|
-| `AGENTS.md` | Architectuurregel, buildproces, conventie of deployment-constraint gewijzigd |
-| `FunctionApp/AGENTS.md` | Endpoint, datamodel, API-veld of FunctionApp-configuratie gewijzigd |
-| `docs/API.md` | Endpoint toegevoegd, gewijzigd of verwijderd |
-| `docs/api-standaarden/openapi.yaml` | Idem — sync met API.md |
-| `docs/ARCHITECTUUR-PLANNER.md` | Planner-logica, pipeline of kanaalstrategie gewijzigd |
-| `docs/ENTRA-AUTH-BEHEER.md` | Auth-configuratie, Easy Auth, Entra of rollen gewijzigd |
-| `docs/VERIFICATIE-SCRIPTS.md` | Testscript, schema-controle of endpoint-verificatie gewijzigd |
-| `docs/MONITORING.md` | Alerting, KQL-queries of escalatiematrix gewijzigd |
-| `docs/EMAIL-VERWERKING.md` | Email-pipeline, kanalen of AI-verwerking gewijzigd |
-| `docs/VERSIONING.md` | Release-proces of semver-afspraken gewijzigd |
-| `SECURITY.md` | Security-beleid, AVG-regels of secrets-protocol gewijzigd |
-
-**Categorie 2 — Gebruikers-handleidingen** (voor beheerders die de Admin GUI gebruiken):
-
-| Bestand | Bijwerken bij |
-|---|---|
-| `docs/BEHEERDER-HANDLEIDING.md` | **Altijd** als er een scherm, instelling, knop, workflow of tekst in de GUI gewijzigd is |
-| `docs/DEVELOPER-SETUP.md` | Lokale setup of configuratiestappen gewijzigd |
-| `README.md` | Publieke beschrijving, architectuuroverzicht of quick-start gewijzigd |
-
-**CHANGELOG.md — altijd bijwerken:**
-Voeg een entry toe onder `## [Unreleased]` in de juiste sectie (`### Added`, `### Fixed`, `### Changed`, `### Security`). Schrijf voor de gebruiker, niet de developer: "Beheerders kunnen nu X" in plaats van "Methode Y aangepast".
-
-**Stap D — Commit + PR**
-```powershell
-git add <specifieke bestanden>   # NOOIT git add -A of git add .
-git commit -m "fix(#<nr>): ..."   # of feat(#<nr>): voor features
-
-git push -u origin <branch-naam>
-gh pr create --draft --base develop --title "..." --body-file <pr-body>
-# Alleen urgente productiefix vanuit origin/main: --base main. Volg daarna de backportregel.
-```
-
-**Stap E — CI bewaken**
-```powershell
-gh pr checks <pr-nr> --watch
-```
-
-**Als CI rood (Security Gate ❌ of buildfouten na 3 fixpogingen):**
-Stop, behoud eigen branch/worktree en maak de PR niet ready. Rapporteer fout, checks,
-werkstatus en open beslissing aan de eigenaar. Geen `checkout main`, branchverwijdering,
-remote-delete of terugdraaien van andermans werk. Een rode Security Gate blokkeert merge.
-
-**Stap F — POORT 1: Pre-merge GO/NO-GO (vóór elke merge naar main)**
-
-> **main IS productie** — elke merge triggert een automatische deploy naar Azure.
-> Dit is een harde checklist, geen aanbeveling.
-
-Features gaan naar `develop` (zelfmerge-regel, zie Fase 0a); deze productiechecklist geldt alleen
-voor hotfix/release-merges naar `main`, en die lopen uitsluitend via een door de eigenaar gestarte `/release`. Voor iedere merge: huidige head-SHA
-reviewen door de andere agent en bevindingen verwerken (niet bij een release via `/release`:
-de release is one-shot, #1604). Controleer vóór productie bovendien:
-
-```
-□ CI volledig groen (alle jobs ✅ of skipped — inclusief Security Gate)
-□ Geen hardcoded club-identifiers: scan op resourcenamen, tenant/client IDs,
-  Azure URLs, SWA-URLs, domeinnamen
-    → gh pr diff <nr> | grep -iE "(func-|swa-|\.azurewebsites\.|\.database\.windows\.|[0-9a-f]{8}-[0-9a-f]{4})"
-    → Resultaat leeg? ✅ | Iets gevonden? ❌ fix eerst
-□ Geen persoonsgegevens in gewijzigde code/docs/comments (namen, e-mailadressen)
-□ CHANGELOG [Unreleased] bevat een entry voor dit issue
-□ Geen nieuwe betaalde Azure-resources toegevoegd (kosten check)
-□ API-responses bevatten geen velden die e-mail/telefoon/naam lekken naar de client
-  (controleer gewijzigde Function-bestanden — zoek op: EmailAdres, Telefoonnummer,
-   naam-velden in SQL-queries die als JSON teruggaan)
-```
-
-Alle vakjes ✅, wederzijdse review afgerond (niet bij `/release`, #1604) en de merge naar `main` door de eigenaar via `/release` geautoriseerd? → **GO: merge**
-```powershell
-gh pr merge <pr-nr> --merge --delete-branch
-```
-
-Één of meer ❌? → **NO-GO: niet mergen**
-- Fix het probleem op de branch en push opnieuw
-- Of behoud de draft-PR en wacht op de eigenaar (zie CI-rood procedure hierboven)
-
-Na geslaagde merge:
-```powershell
-# Wacht op deploy-workflow + verplichte per-job check
-gh run list --branch main --workflow deploy.yml --limit 1 --json databaseId | ConvertFrom-Json
-gh run watch <run-id> --exit-status
-gh run view <run-id> --json jobs --jq '.jobs[] | {name: .name, conclusion: .conclusion}'
-# Alle jobs success/skipped? → ✅ code staat live
-```
-
-> **Nooit hier zelf `gh issue close` aanroepen (#1295).** Dat sluiten hoort bij een version-tag op
-> `main` en gebeurt automatisch via `close-released-issues.yml` — die workflow verwijdert ook de
-> status-labels, wat een handmatige `gh issue close` niet doet en dan een `status:
-> awaiting-release`-label op een gesloten issue achterlaat. Rapporteer dit issue pas als gesloten
-> zodra die workflow na een release-tag daadwerkelijk groen is gedraaid
-> (`gh run list --workflow close-released-issues.yml --limit 1 --json conclusion`) — conform de
-> hotfix-uitzondering in AGENTS.md, "Ontwikkelcyclus" (alinea "Labels") en docs/VERSIONING.md §6b. Is er nog geen release-tag
-> gepland? Dan blijft het issue open met `status: awaiting-release` totdat die er komt.
-
-### Één branch per batch of per issue?
-
-- Meerdere kleine gerelateerde issues (zelfde laag, zelfde pagina): één branch, één PR
-- Grote feature of architectuurwijziging: eigen branch
-- Branch en worktree volgens S0: Codex `codex/<nr>-<slug>`, Claude Code `feature/#<nr>-<slug>`; één implementer per batch.
+Lees vóór je aan een issue werkt [Implementatie](references/implementatie.md) en volg de ontwikkelcyclus
+uit `AGENTS.md`. Gebruik S0, verifieer alle betrokken lagen, werk de documentatie bij en open een draft-PR.
+Houd de PR draft tot CI en wederzijdse review op de actuele SHA zijn afgerond. Een rode Security Gate of
+AVG-schending vereist een onmiddellijke stopmelding. Een merge naar `main` loopt uitsluitend via de door de
+eigenaar gestarte releaseprocedure in fase 3.5. Laat het issue na merge naar `develop` open.
 
 ---
 
@@ -457,7 +280,7 @@ nooit direct naar `main` of `develop`. Ontbreekt een upstream, leg die vast bij 
 gh run list --branch main --workflow deploy.yml --limit 1
 ```
 
-Wacht op groen als er net een merge was. Verplichte per-job check (zie Fase 0d).
+Controleer na elke merge naar `main` de deploy voor die SHA per job en verifieer de live GUI volgens fase 0d.
 
 ---
 
@@ -470,8 +293,9 @@ Wacht op groen als er net een merge was. Verplichte per-job check (zie Fase 0d).
 > "✅ Toegewezen ontwikkelscope afgerond — rapporteer afzonderlijk welke PR's via de zelfmerge-regel naar `develop` zijn gemerged en welke op een eigenaarspunt wachten.
 > Start `/release` (of `/autonoom --release`) als je klaar bent om naar productie te gaan."
 
-Met `--release`: **roep de skill `release` aan** (`Skill({ skill: "release" })`) en volg die
-volledig. Hier staat bewust geen eigen kopie van de releasestappen meer (#1470).
+Met `--release` van de eigenaar roep je de skill `release` aan en volg je de hele procedure
+(Claude Code: `Skill({ skill: "release" })`; Codex: lees de `release`-skill uit de repository).
+Geef `--dry-run` door als de eigenaar om een proefrun vroeg.
 
 > Tot #1470 stond hier een eigen releaseprocedure. Die was uit de pas gelopen met de werkelijkheid:
 > een rechtstreekse push naar `develop`, een versiebump in twee van de drie csproj's, geen
@@ -495,88 +319,14 @@ behoud de huidige worktree en rapporteer de eindstand.
 
 ## FASE 5 — DEBUG STARTEN
 
-### 5a. Check lopende services
-
-```powershell
-# Poortdetectie uitsluitend via DevServices.psm1 — Get-NetTCPConnection zit in de module
-# NetTCPIP en bestaat alleen op Windows (#800, #1286).
-Import-Module ./scripts/dev/DevServices.psm1 -Force
-$p   = Get-DebugPorts
-$fa  = Test-PortListening -Port $p.FunctionApp
-$bl  = Test-PortListening -Port $p.BlazorAdmin
-$az  = Test-PortListening -Port $p.Azurite
-```
-
-### 5b. Start wat ontbreekt
-
-Als alle drie al draaien → health-check en klaar:
-```powershell
-Invoke-RestMethod http://localhost:7094/api/health
-```
-
-Als iets mist én deze sessie de exclusieve runtime-eigenaar is → start opnieuw.
-Bij andere/onbekende eigenaar: rapporteer de ontbrekende check en laat services intact:
-```powershell
-# Nooit Stop-Process -Name: dat sloopt élk dotnet/node-proces op de machine, en 'dotnet watch'
-# herstart zijn kindproces meteen — poort 5242 is dan direct weer bezet (AGENTS.md).
-./scripts/dev/Start-Debug.ps1 -Clean   # stopt, cleant de stale fingerprints en start opnieuw
-
-# Start-Debug pollt zelf tot de services gereed zijn; een vaste Start-Sleep is niet nodig.
-Invoke-RestMethod http://localhost:7094/api/health
-(Invoke-WebRequest http://localhost:5242/).StatusCode
-```
-
-Na elke FunctionApp C#-wijziging in Fase 2 → FunctionApp opnieuw starten (geen hot reload).
-BlazorAdmin hot reload via `dotnet watch` — draait automatisch bij Stap 2B als Start-Debug al liep.
+Lees vóór deze fase [Debug](references/debug.md). Controleer eerst poorten, processen en de reservering.
+Start of herstart uitsluitend de eigen, exclusief gereserveerde runtime. Rapporteer anders welke check ontbreekt.
 
 ---
 
 ## EINDRAPPORT
 
-```
-## Autonome cyclus — resultaat
-
-### Fase 0 — Voorbereiding
-| PR gemerged | #... |
-| Branches opgeruimd | ... |
-| main up-to-date | ✅/❌ |
-| Deploy-workflow | ✅/❌ |
-
-### Fase 0.5 — Security Gate
-| Open security issues bij start | #... of geen |
-| Opgelost | #... of n.v.t. |
-| Geblokkeerd (wacht op eigenaar) | #... of geen |
-| Status | ✅ Schoon / ❌ GESTOPT — eigenaar actie vereist |
-
-### Fase 1 — Issues
-| Uitgevoerd (klein) | #... |
-| Uitgevoerd (groot, --features) | #... of n.v.t. |
-| Overgeslagen groot (geen --features) | #... |
-| Overgeslagen (wacht op eigenaar) | #... |
-| Geblokkeerd | #... |
-
-### Fase 2 — Implementatie
-[per issue: wat gedaan, PR-URL, CI-status, gesloten ja/nee]
-
-### Onvoltooid eigen werk
-[per issue: reden, behouden branch/worktree, overdracht en eigenaarsbeurt]
-
-### Fase 2b — Hercheck
-| Herlus-rondes | n |
-| Nieuwe issues gevonden | #... of geen |
-
-### Fase 3 — Sync
-| Lokaal = online | ✅/⚠️ |
-| Versie consistent | ✅/⚠️ |
-
-### Fase 4 — Volgende toegewezen taak
-| Issue, eigen branch/worktree of geen nieuwe opdracht | ... |
-
-### Fase 5 — Debug
-| FunctionApp :7094 | ✅/❌ |
-| BlazorAdmin :5242 | ✅/❌ |
-| Azurite :10000   | ✅/❌ |
-```
+Open [Eindrapport](references/eindrapport.md) en vul het format per fase in.
 
 Sluit af met: aanbevolen volgende actie voor de gebruiker (bijv. testen van geïmplementeerde features, of een issue dat wacht op hun beslissing).
 
@@ -591,8 +341,8 @@ eindstatus, link naar de comment en, als er een besluit openstaat, het pad naar 
 
 ## Escaleer naar gebruiker bij (en alleen bij)
 
-- Security Gate blijft rood na fixpoging
-- Deploy-workflow op main gefaald (productie kapot)
+- Rode Security Gate of AVG-schending. Stop en meld direct.
+- Mislukte deployjob, gemiste actieve migratie of mislukte rendercheck op de live Admin GUI
 - > 3 build-iteraties zonder voortgang
 - Architectuurkeuze met meerdere gelijkwaardige paden
 - AVG/CISO-blokkade die codekeuze vereist

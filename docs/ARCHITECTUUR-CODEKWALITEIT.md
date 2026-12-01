@@ -395,12 +395,12 @@ wijziging van die guard.
 `.gitignore` als een mapnaam. Symlinks volgt de guard niet: ze breken op Windows zonder Developer
 Mode en een gevolgde symlink vraagt cyclus- en padgrenzen; weigeren is eenvoudiger en sluitender.
 
-**Omvang (#1580).** Codex leest standaard maximaal 32768 bytes (`project_doc_max_bytes`) aan
-projectinstructies, over de hele keten van de root tot de werkmap samen, en kapt de rest stilzwijgend
-af. `scripts/ci/agent-instructies-plafonds.txt` legt per `AGENTS.md` en per keten een ratchet-plafond
-vast: groei faalt, winst van meer dan 1024 bytes moet in dezelfde PR in het plafond worden vastgezet,
-een bestand zonder plafond of een plafond zonder bestand faalt, en de scheidingstekens tellen mee.
-Verhogen is een diff die de eigenaar goedkeurt, geen tolerantie.
+**Omvang (#1580, #2060).** Codex leest standaard maximaal 32.768 bytes over de projectketen.
+Het werkplafond per bestand en per keten staat in `scripts/ci/agent-instructies-plafonds.txt`.
+Voor de keten tellen twee scheidingsbytes per overgang mee. Tot en met 80% is de meting groen.
+Daarboven verschijnt een waarschuwing. Overschrijding van het vaste plafond, een ontbrekend plafond
+of een plafond zonder bestand geeft een fout. Een besparing blijft beschikbaar als onderhoudsruimte.
+Verhogen van een plafond vraagt goedkeuring van de eigenaar.
 
 *Structurele maxima, niet te verhogen via het plafondbestand.* De guard kent drie absolute grenzen:
 root-`AGENTS.md` 27 KiB, een `AGENTS.md` in een submap 4 KiB en elke keten van root tot werkmap 30 KiB
@@ -418,7 +418,7 @@ projectmarge (een globaal `~/.codex/AGENTS.md` wordt volgens de broncode afzonde
 bestand op andermans machine is voor de guard onzichtbaar, en de canary bewijst laden hooguit waargenomen, nooit naleving).
 
 *Guards: `scripts/ci/check-agent-instructies.py` (stubs, bron, laadpaden, omvang, leesbaarheid, codeblokken),
-`scripts/ci/check-agent-instructies.test.py` (fixturetests; de verwachtingen over budget, krimpmarge,
+`scripts/ci/check-agent-instructies.test.py` (fixturetests; de verwachtingen over budget, onderhoudsruimte,
 verplichte skills en verboden sleutels staan daar uitgeschreven en komen niet uit de guard) en
 `scripts/ci/check-agent-instructies.mutaties.py` (geselecteerde mutaties: schakelt per genoemde guardregel
 één mutant uit en eist dat de tests dan falen — dat bewijst regressiedetectie voor die mutanten, niet dat
@@ -828,10 +828,8 @@ en niet dat Codex het hele bestand ziet: Codex leest standaard maximaal 32 KiB a
 (`project_doc_max_bytes`, zie #1580). De omvangcontrole bewaakt de bytes in de repository; ze bewijst
 niet wat een gebruikersinstelling op een andere machine doet, en een vertrouwd project met een
 projectconfig kan het budget wél verhogen — daarom weigert de guard die sleutels in `.codex/config.toml`:
-het budget moet binnen de standaard passen. **Stand na deel C:** de plafonds staan op de gemeten omvang van de
-compacte kern (27.588 en 29.753 bytes, onder de structurele maxima en onder het budget van Codex); de
-absolute grens zit in de guard. De
-toelatingsmatrix hierboven volgt de documentatie van de clientversies waartegen is getoetst (Claude Code 2.1.x,
+het budget moet binnen de standaard passen. Zie regel 5, *Omvang*, voor het onderhoudsdoel en de vaste werkplafonds.
+De toelatingsmatrix hierboven volgt de documentatie van de clientversies waartegen is getoetst (Claude Code 2.1.x,
 Codex 0.158.0); native Windows, junctions en case-insensitieve bronselectie zijn niet beproefd. De
 fencecheck controleert alleen top-level fences (maximaal drie spaties inspringing) in skills en
 `AGENTS.md`, niet alle Markdown in docs of geneste lijst-/blockquote-fences. Het is geen volledige Markdown-parser of inhoudelijke reviewer.

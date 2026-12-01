@@ -10,7 +10,7 @@ Staat er inhoud in een stub, dan bestaat die instructie op twee plekken en loopt
 
 Codex leest van de projectinstructies standaard maximaal 32 KiB (`project_doc_max_bytes`), over alle
 gecombineerde bestanden van de keten samen, en kapt de rest stilzwijgend af (#1580). Daarom bewaakt
-deze guard ook de omvang, met een ratchet-plafond per bestand en per keten.
+deze guard ook de omvang, met een vast werkplafond per bestand en per keten en een onderhoudsdoel van 80%.
 
 De guard dwingt af:
   1. naast elke `AGENTS.md` staat een `CLAUDE.md`, en andersom;
@@ -92,7 +92,7 @@ CODEX_MAX_BYTES = 32 * 1024  # project_doc_max_bytes, standaard; telt de bestand
 KETEN_SCHEIDING_BYTES = 2    # Codex voegt "\n\n" tussen twee bestanden; ruim meegeteld (#1580)
 # Structurele maxima (#1580): ook een plafond in het plafondbestand mag er niet boven komen, zodat
 # "verhogen" nooit een bestandswijziging alleen is. De keten houdt 2 KiB marge onder het Codex-budget.
-ROOT_MAX_BYTES = 27 * 1024    # root-AGENTS.md (doel ≈ 24 KiB; elke harde regel staat er nog inline)
+ROOT_MAX_BYTES = 27 * 1024    # root-AGENTS.md
 SUBMAP_MAX_BYTES = 4 * 1024   # AGENTS.md in een submap
 KETEN_MAX_BYTES = 30 * 1024   # root + submappen op één pad, inclusief scheidingstekens
 # Leesbaarheid (#1898): een instructie die technisch binnen het budget past, wordt toch slecht nageleefd als ze uit
@@ -102,7 +102,7 @@ KETEN_MAX_BYTES = 30 * 1024   # root + submappen op één pad, inclusief scheidi
 REGEL_MAX_CHARS = 600
 CANARY_PREFIX = "Laadcontrole:"
 PLAFONDS = "scripts/ci/agent-instructies-plafonds.txt"
-PLAFOND_RUIMTE = 1024        # winst groter dan dit moet in hetzelfde PR in het plafond worden vastgezet
+ONDERHOUDSPERCENTAGE = 80    # een hogere bezetting geeft een waarschuwing tot en met het werkplafond
 NEGEER_MAPPEN = {".git", "node_modules", "bin", "obj", "packages", ".venv", "artifacts"}
 
 INSTRUCTIEBESTANDEN = {"AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", "AGENTS.override.md"}
@@ -670,8 +670,8 @@ def structureel_maximum(sleutel: str) -> int:
     return ROOT_MAX_BYTES if pad == "AGENTS.md" else SUBMAP_MAX_BYTES
 
 
-def controleer_omvang(inv: Inventaris) -> List[str]:
-    """Een plafond is een ratchet: groei faalt, flinke winst moet worden vastgezet; het structurele maximum is absoluut."""
+def controleer_omvang(inv: Inventaris, waarschuwingen: List[str]) -> List[str]:
+    """Fouten bij overschrijding van een plafond. Waarschuw zodra onderhoudsruimte wordt gebruikt."""
     root = inv.root
     agents = inv.vind("AGENTS.md")
     if not agents:
@@ -693,13 +693,13 @@ def controleer_omvang(inv: Inventaris) -> List[str]:
             fouten.append(f"{sleutel}: het plafond {plafond} in {PLAFONDS} is hoger dan het structurele maximum {maximum} — "
                           "dat maximum staat in de guard en is een eigenaarsbesluit")
         if plafond is None:
-            fouten.append(f"{sleutel}: heeft geen plafond in {PLAFONDS} — voeg een regel toe op de meting ({meting} bytes) in dezelfde PR")
+            fouten.append(f"{sleutel}: heeft geen plafond in {PLAFONDS} — leg het werkplafond vast in dezelfde PR (meting {meting} bytes)")
         elif meting > plafond:
             fouten.append(f"{sleutel}: {meting} bytes is hoger dan het plafond {plafond} — maak de instructie compacter of verplaats "
-                          "toelichting naar docs/; het plafond verhogen is een eigenaarsbesluit (ratchet, #1580)")
-        elif plafond - meting > PLAFOND_RUIMTE:
-            fouten.append(f"{sleutel}: {meting} bytes ligt {plafond - meting} onder het plafond {plafond} — verlaag het plafond in "
-                          f"{PLAFONDS} naar de meting zodat de winst vastligt")
+                          "toelichting naar docs/. Het plafond verhogen is een eigenaarsbesluit")
+        elif meting > plafond * ONDERHOUDSPERCENTAGE // 100:
+            waarschuwingen.append(f"{sleutel}: {meting} van {plafond} bytes in gebruik, boven het onderhoudsdoel van "
+                                  f"{ONDERHOUDSPERCENTAGE}%. Er zijn {plafond - meting} bytes vrij.")
     for sleutel in sorted(set(plafonds) - set(gemeten)):
         fouten.append(f"{sleutel}: staat in {PLAFONDS} maar bestaat niet meer — verwijder de regel")
     return fouten
@@ -722,7 +722,7 @@ def controleer_leesbaarheid(inv: Inventaris) -> List[str]:
     return fouten
 
 
-def controleer(root: Path) -> List[str]:
+def controleer(root: Path, waarschuwingen: Optional[List[str]] = None) -> List[str]:
     inv = Inventaris(root)
     git_fouten = [f"git ls-files faalt ({inv.git_fout}) — getrackte instructiebestanden kunnen niet worden gecontroleerd"] if inv.git_fout else []
     return (
@@ -732,16 +732,23 @@ def controleer(root: Path) -> List[str]:
         + controleer_symlinks(inv)
         + controleer_configuratie(inv)
         + controleer_skills(root)
-        + controleer_omvang(inv)
+        + controleer_omvang(inv, waarschuwingen if waarschuwingen is not None else [])
         + controleer_leesbaarheid(inv)
     )
 
 
-if __name__ == "__main__":
-    fouten = controleer(ROOT)
+def main(root: Path) -> int:
+    waarschuwingen: List[str] = []
+    fouten = controleer(root, waarschuwingen)
+    for waarschuwing in waarschuwingen:
+        print(f"::warning::{waarschuwing}")
     for fout in fouten:
         print(f"::error::{fout}")
     if not fouten:
         print("OK — AGENTS.md is de enige bron; stubs bevatten niets; geen bekend tweede laadpad; skills hebben één bron; "
               "codeblokken afgesloten; omvang binnen het plafond.")
-    raise SystemExit(bool(fouten))
+    return int(bool(fouten))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(ROOT))

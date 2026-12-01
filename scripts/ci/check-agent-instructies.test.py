@@ -5,12 +5,14 @@ Elke negatieve test maakt van één afspraak uit check-agent-instructies.py tijd
 overtreding en eist dat de guard rood wordt — een guard die niets ziet, is ook groen.
 """
 
+import io
 import os
 import runpy
 import shutil
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 try:
@@ -37,9 +39,8 @@ CODEX_SLEUTELS = (
     "model_instructions_file", "experimental_instructions_file", "instructions", "compact_prompt",
     "experimental_compact_prompt_file", "config_file",
 )
-# Uitgeschreven verwachtingen over het budget (niet uit de guard gelezen): standaardbudget van Codex, krimpmarge, scheiding.
+# Uitgeschreven verwachtingen over het budget (niet uit de guard gelezen): standaardbudget van Codex en scheiding.
 CODEX_BUDGET = 32768
-KRIMP_RUIMTE = 1024
 SCHEIDING = 2
 # Leesbaarheid (#1898), uitgeschreven en niet uit de guard gelezen: regelmaximum en canary-voorvoegsel.
 REGEL_MAX = 600
@@ -868,6 +869,10 @@ class AgentInstructiesTests(unittest.TestCase):
         fouten = self.fouten(root)
         self.assertIn(f"bestand:AGENTS.md: {oud + 1} bytes is hoger dan het plafond {oud}", fouten)
         self.assertIn("keten:sub/AGENTS.md", fouten)  # de keten groeit mee
+        uitvoer = io.StringIO()
+        with redirect_stdout(uitvoer):
+            self.assertEqual(guard["main"](root), 1)
+        self.assertIn("::error::bestand:AGENTS.md:", uitvoer.getvalue())
 
     def test_plafond_een_byte_onder_de_meting_wordt_geweigerd(self):
         root = self.fixture()
@@ -883,19 +888,32 @@ class AgentInstructiesTests(unittest.TestCase):
         self.assertIn("bestand:nieuw/AGENTS.md: heeft geen plafond", fouten)
         self.assertIn("keten:nieuw/AGENTS.md: heeft geen plafond", fouten)
 
-    def test_winst_binnen_de_ruimte_hoeft_het_plafond_niet_te_verlagen(self):
+    def test_onderhoudsdoel_op_en_een_byte_boven_de_grens(self):
         root = self.fixture()
-        meting = guard["meet_omvang"](root, sorted(root.rglob("AGENTS.md")))
-        ruimte = KRIMP_RUIMTE
-        self.plafond(root, "bestand:AGENTS.md", meting["bestand:AGENTS.md"] + ruimte)
-        self.plafond(root, "keten:sub/AGENTS.md", meting["keten:sub/AGENTS.md"] + ruimte)
-        self.assertEqual(guard["controleer"](root), [])
+        self.plafond(root, "bestand:AGENTS.md", 1000)
+        self.plafond(root, "bestand:sub/AGENTS.md", 245)
+        self.plafond(root, "keten:sub/AGENTS.md", 1248)
+        # 80% is respectievelijk 800, 196 en 998,4 bytes. De keten telt twee scheidingstekens.
+        for boven, sub, verwacht in [(800, 196, []), (801, 196, ["bestand:AGENTS.md", "keten:sub/AGENTS.md"]),
+                                     (800, 197, ["bestand:sub/AGENTS.md", "keten:sub/AGENTS.md"])]:
+            with self.subTest(boven=boven, sub=sub):
+                self.vul(root, "AGENTS.md", boven)
+                self.vul(root, "sub/AGENTS.md", sub)
+                uitvoer = io.StringIO()
+                with redirect_stdout(uitvoer):
+                    self.assertEqual(guard["main"](root), 0)
+                meldingen = [regel for regel in uitvoer.getvalue().splitlines() if regel.startswith("::warning::")]
+                self.assertEqual([regel.removeprefix("::warning::").partition(": ")[0] for regel in meldingen], verwacht)
+                for regel in meldingen:
+                    self.assertIn("80%", regel)
 
-    def test_winst_boven_de_ruimte_moet_in_het_plafond_worden_vastgezet(self):
+    def test_krimp_en_hergroei_gebruiken_hetzelfde_werkplafond(self):
         root = self.fixture()
-        meting = guard["meet_omvang"](root, sorted(root.rglob("AGENTS.md")))
-        self.plafond(root, "bestand:AGENTS.md", meting["bestand:AGENTS.md"] + KRIMP_RUIMTE + 1)
-        self.assertIn("verlaag het plafond", self.fouten(root))
+        self.vul(root, "AGENTS.md", 2500)
+        self.zet_plafonds(root)
+        for grootte in (1000, 2001, 2500):
+            self.vul(root, "AGENTS.md", grootte)
+            self.assertEqual(guard["controleer"](root), [])
 
     def test_plafond_zonder_bestand_wordt_geweigerd(self):
         root = self.fixture()
@@ -1004,21 +1022,11 @@ class AgentInstructiesTests(unittest.TestCase):
                 self.plafond(root, sleutel, maximum + 1)
                 self.assertIn(f"{sleutel}: het plafond {maximum + 1}", self.fouten(root))
 
-    def test_plafond_exact_op_het_structurele_maximum_is_toegestaan_mits_meting_dichtbij(self):
+    def test_plafond_exact_op_het_structurele_maximum_is_toegestaan(self):
         root = self.fixture()
         self.vul(root, "AGENTS.md", self.ROOT_MAX)
         self.zet_plafonds(root)
         self.assertEqual(guard["controleer"](root), [])
-
-    # Review ronde 1 (Codex, P3): budget, krimpmarge, verplichte skills en waarschuwingen mogen niet uit de guard
-    # zelf worden afgeleid — een verdubbeld budget liet alle tests slagen. Vaste verwachtingen hieronder.
-    def test_krimpmarge_is_precies_1024_bytes(self):
-        root = self.fixture()
-        meting = guard["meet_omvang"](root, sorted(root.rglob("AGENTS.md")))["bestand:AGENTS.md"]
-        self.plafond(root, "bestand:AGENTS.md", meting + KRIMP_RUIMTE)
-        self.assertNotIn("verlaag het plafond", self.fouten(root))
-        self.plafond(root, "bestand:AGENTS.md", meting + KRIMP_RUIMTE + 1)
-        self.assertIn(f"bestand:AGENTS.md: {meting} bytes ligt 1025 onder het plafond", self.fouten(root))
 
     def test_elke_verplichte_skill_is_verplicht(self):
         for naam in ("autonoom", "release", "sluitsessie", "startdebug"):

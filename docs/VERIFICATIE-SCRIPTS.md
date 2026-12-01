@@ -135,6 +135,16 @@ dbo.VeldTraining             — Id, VeldNummer, DagVanWeek, VanTijd, TotTijd, O
    → Eerst `.\scripts\dev\Start-Debug.ps1` (dit wacht zelf tot de services klaar zijn),
    daarna `.\scripts\dev\Test-App.ps1`
 
+### Verificatielus vóór overdracht
+
+Doorloop de controles uit `AGENTS.md` in deze volgorde vanuit de gereserveerde geïsoleerde omgeving:
+
+1. Bouw `FunctionApp.Postgres/FunctionApp.Postgres.csproj -c Debug`. Bouw ook `FunctionApp/fa-dev-sportlink-01.csproj` als de SQL Server-tier geraakt is (`dotnet build`).
+2. **Stap b van de AGENTS.md-verificatielus.** Gebruik `dotnet build BlazorAdmin/BlazorAdmin.csproj` uitsluitend voor buildfouten vóór het starten van de dev-server. Stop, clean en herstart daarna. Bouw nooit tijdens een draaiende dev-server of erna.
+3. Draai `scripts/dev/Test-App.ps1 -Fix`, `Stop-Debug.ps1 -Clean` en `Start-Debug.ps1`; gebruik nooit `Stop-Process -Name dotnet`. Verifieer `/api/health` (200 en versie) en draai `Test-App.ps1` met live services.
+4. Verifieer dat `dotnet publish BlazorAdmin/BlazorAdmin.csproj -c Release` geen import-map of inline `<script>` bevat (ARCHITECTUUR §8.2.3 rij 12).
+5. Test in een echte browser de versie in de header en laden van `/instellingen`, zonder foutbanner “An unhandled error has occurred”. Sluit af met `Stop-Debug.ps1`.
+
 ### Exit codes
 
 - `0` — geen fouten; controleer de samenvatting op `SKIPPED` voordat je volledigheid claimt

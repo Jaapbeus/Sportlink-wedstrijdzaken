@@ -27,6 +27,12 @@
 - **Richtlijn, geen harde grens:** minder dan 200 regels per bestand; langere en dichtere bestanden worden slechter
   nageleefd. De guard begrenst daarom de regellengte (600 tekens).
 
+In Claude Code 2.1.332 kan de start vanuit `FunctionApp/` de bovenliggende
+`@AGENTS.md`-import overslaan als het project geen toestemming voor externe imports heeft
+(`hasClaudeMdExternalIncludesApproved`). Daarom bevat de submap een vangnet: ontbreken de
+rootregels in de context, lees vóór elke actie `../AGENTS.md`. Zie de
+[laadproef op beide startlocaties](VERIFICATIE-INSTRUCTIEBUDGET.md).
+
 ### Codex ([AGENTS.md-handleiding](https://learn.chatgpt.com/docs/agent-configuration/agents-md))
 
 - **Project:** `AGENTS.md` van de projectroot naar de werkmap, achter elkaar geplakt; het meest specifieke bestand
@@ -111,6 +117,6 @@ als geslaagd.
 
 ## Wat de guard wel en niet bewijst
 
-`scripts/ci/check-agent-instructies.py` bewaakt omvang per bestand en per keten (ratchet), een maximale
+`scripts/ci/check-agent-instructies.py` bewaakt het vaste werkplafond per bestand en per keten, het onderhoudsdoel van 80%, een maximale
 regellengte (600 tekens) en de aanwezigheid van de canary als laatste regel. Hij bewijst niet dat een harnas
 het bestand ook echt laadt of naleeft; dat is alleen met de procedure hierboven (en nooit volledig) vast te stellen.

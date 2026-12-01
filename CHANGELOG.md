@@ -18,6 +18,10 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Changed
+
+- De gedeelde werkinstructies van Codex en Claude Code hebben ruimte voor onderhoud. CI waarschuwt boven 80% en blokkeert bij overschrijding van de vaste plafonds. De autonome workflow laadt fase-instructies wanneer ze nodig zijn (#2060).
+
 ## [3.21.0.0] — 2026-12-01
 
 ### Added
