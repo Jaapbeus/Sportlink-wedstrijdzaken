@@ -229,6 +229,12 @@ Update ook de `session_latest`-regel in MEMORY.md.
 
 Sluit af met één aanbevolen volgende actie.
 
+**Alleen eigen werk (#2049).** Rapport, chatregel en aanbevolen volgende actie noemen alleen werk
+waarvan deze sessie volgens de vastgelegde fase implementer of reviewer is. Issues, PR's en
+besluiten van de andere agent of een andere sessie noem je niet, ook niet als "wacht op de
+eigenaar": die eigenaar meldt het zelf. Controleer vóór het rapport per genoemd issue of je daarin
+implementer of reviewer bent; zo niet, weglaten.
+
 **Waar het rapport staat (#1728).** Dit eindrapport (tabel, eindstatus, ⚠️/❌-toelichting,
 aanbevolen volgende actie en eventueel het banner) gaat als één comment op het issue of de PR van de
 sessie, niet in de chat; zonder issue of PR (read-only sessie) in de sessie-overdracht uit Fase 4.
