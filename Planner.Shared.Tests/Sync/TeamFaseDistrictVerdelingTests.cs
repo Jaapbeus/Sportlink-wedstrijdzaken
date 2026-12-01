@@ -24,15 +24,10 @@ public partial class SportlinkClubClientTests
         var client = new SportlinkClubClient(http, store, NullLogger<SportlinkClubClient>.Instance, () => true);
         var nu = DateTimeOffset.UtcNow;
         var datum = DateOnly.FromDateTime(nu.UtcDateTime);
-        var bronnen = Enumerable.Range(1, 12).Select(i =>
-        {
-            var fase = i<3 ? 1 : 2;
-            var bron = new TeamFaseBron(i,i,"2026/2027",i,$"0210 Onder 13 ({fase}e fase)","1e klasse","1",
-                "Onder 13","Gemengd","VE","B","B",datum,datum,i,i);
-            return new TeamFaseWedstrijd(bron,datum,"M"+i);
-        }).ToList();
+        var bronnen = TwaalfPoules(datum);
         var eerste = await TeamFaseSynchronisatie.VerwerkAsync(bronnen, [], [], client, nu);
         Assert.Equal(10, pogingen.Count);
+        Assert.Equal((10, 0, 2), (eerste.ClubGetAanvragen, eerste.PoulesUitCache, eerste.PoulesNaBudget));
         Assert.DoesNotContain("?PublicMatchId=M1", pogingen);
         Assert.DoesNotContain("?PublicMatchId=M2", pogingen);
         pogingen.Clear();
@@ -40,5 +35,43 @@ public partial class SportlinkClubClientTests
         Assert.Equal(10, pogingen.Count);
         Assert.Equal(new[] { "?PublicMatchId=M1", "?PublicMatchId=M2" }, pogingen.Take(2).ToArray());
         Assert.All(tweede.Districtscontroles, c => Assert.Equal("onbekend", c.Status));
+    }
+
+    [Fact]
+    public async Task TeamfaseDistrict_KostentellersTellenRetryEnEenUitgesteldePouleMaarEenmaal()
+    {
+        var aanvragen = 0;
+        var store = new FakeSportlinkClubTokenStore(FictieveRefreshToken, SportlinkEndpointCore.RolWedstrijdzaken);
+        using var http = MakeClient(request =>
+        {
+            if (request.RequestUri!.Host == "idm.sportlink.com") return JsonResponse(TokenResponse(FictieveAccessToken));
+            return ++aanvragen == 1 ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
+                : JsonResponse("""{"CompetitionData":{"OrganizingDistrictName":"KNVB district Oost"}}""");
+        });
+        var client = new SportlinkClubClient(http, store, NullLogger<SportlinkClubClient>.Instance, () => true);
+        var nu = DateTimeOffset.UtcNow;
+        var bronnen = TwaalfPoules(DateOnly.FromDateTime(nu.UtcDateTime));
+        var gedeeld = bronnen[0] with { Bron = bronnen[0].Bron with { TeamId = 99, TeamCode = 99 } };
+        var eerste = await TeamFaseSynchronisatie.VerwerkAsync([.. bronnen, gedeeld], [], [], client, nu);
+        Assert.Equal(10, aanvragen);
+        Assert.Equal((10, 0, 3), (eerste.ClubGetAanvragen, eerste.PoulesUitCache, eerste.PoulesNaBudget));
+
+        var tweede = await TeamFaseSynchronisatie.VerwerkAsync(bronnen, [], eerste.Districtscontroles, client, nu.AddMinutes(1));
+        Assert.Equal((3, 9, 0), (tweede.ClubGetAanvragen, tweede.PoulesUitCache, tweede.PoulesNaBudget));
+        var cache = eerste.Districtscontroles.Concat(tweede.Districtscontroles).ToList();
+        var herhaling = await TeamFaseSynchronisatie.VerwerkAsync([.. bronnen, gedeeld], [], cache, client, nu.AddMinutes(2));
+        Assert.Equal((0, 12, 0), (herhaling.ClubGetAanvragen, herhaling.PoulesUitCache, herhaling.PoulesNaBudget));
+        Assert.Equal(13, aanvragen);
+    }
+
+    private static List<TeamFaseWedstrijd> TwaalfPoules(DateOnly datum)
+    {
+        return Enumerable.Range(1, 12).Select(i =>
+        {
+            var fase = i < 3 ? 1 : 2;
+            var bron = new TeamFaseBron(i,i,"2026/2027",i,$"0210 Onder 13 ({fase}e fase)","1e klasse","1",
+                "Onder 13","Gemengd","VE","B","B",datum,datum,i,i);
+            return new TeamFaseWedstrijd(bron,datum,"M"+i);
+        }).ToList();
     }
 }

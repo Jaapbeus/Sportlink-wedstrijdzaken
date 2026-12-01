@@ -34,8 +34,8 @@ public static class TeamCanonicalisatieRun
         log.LogInformation("TEAMS CANONICALISATIE - {Teams} canonieke teams uit {Rijen} his.teams-rijen, "
             + "{Aliassen} bronschrijfwijzen gekoppeld, {Onbekend} niet herleidbaar "
             + "({Gedeactiveerd} gedeactiveerd, {Fouten} overgeslagen, {SleutelsBijgewerkt} sleutels "
-            + "gemigreerd, {DubbelenOpgeruimd} dubbele schrijfwijzen samengevoegd) voor club {ClubCode}",
-            teams, rijen.Count, aliassen, onbekend, gedeactiveerd, fouten + aliasFouten, sleutels, dubbelen, clubCode);
+            + "gemigreerd, {DubbelenOpgeruimd} dubbele schrijfwijzen samengevoegd)",
+            teams, rijen.Count, aliassen, onbekend, gedeactiveerd, fouten + aliasFouten, sleutels, dubbelen);
         return new(teams, sleutels, dubbelen, fouten + aliasFouten);
     }
 

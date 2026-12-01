@@ -23,6 +23,7 @@ Planner.Shared/Infrastructure/SsrfProtection.cs  De HTTP-client en de redirect-h
 
 # ── Planner.Shared: Sportlink-client ─────────────────────────────────────────────────────────────
 Planner.Shared/Integrations/SportlinkClub/SportlinkClubClient.cs  Alleen geconstrueerd in Sql-/PostgresSportlinkAuthenticationRegistration binnen if (EgressGuard.ExternalIntegrationsAllowed()); de statische ValideerRefreshTokenAsync heeft geen aanroeper buiten Planner.Shared.
+Planner.Shared/Integrations/SportlinkClub/SportlinkClubClient.Districten.cs  Dezelfde client als SportlinkClubClient.cs. Beide tiers registreren die uitsluitend in Sql-/PostgresSportlinkAuthenticationRegistration bij EgressGuard.ExternalIntegrationsAllowed(). ClientVoorTimer levert hem uitsluitend bij toegestane egress en actieve extensie; zonder client voert de districtsronde geen dag- of detailverzoek uit.
 Planner.Shared/Integrations/SportlinkClub/SportlinkAutoLoginProvider.cs  Alleen geconstrueerd in Sql-/PostgresSportlinkAuthenticationRegistration binnen if (EgressGuard.ExternalIntegrationsAllowed()).
 Planner.Shared/Integrations/SportlinkClub/SportlinkClubTransport.cs  Internal; alleen geconstrueerd door SportlinkClubClient (zie de reden daar).
 Planner.Shared/Integrations/SportlinkClub/SportlinkClubTokenBeheer.cs  Internal; alleen geconstrueerd door SportlinkClubTransport, en ValideerRefreshTokenAsync wordt alleen door SportlinkClubClient doorgegeven (zie de reden daar).

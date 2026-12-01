@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using System.Diagnostics;
 using System.Security.Cryptography;
 using System.Text.Json;
 using Planner.Shared.Integrations.SportlinkClub;
@@ -18,7 +19,8 @@ public sealed record TeamFaseSchrijfrij(int TeamId, string Seizoen, string Deeln
     string? OrganiserendDistrict, string? KalenderRegio, string RegioBron, bool Definitief, DateOnly? EersteDuel,
     DateOnly? LaatsteDuel, long? Wedstrijdcode, long? Wedstrijdnummer, string Signatuur, int VerwachteVersie);
 public sealed record TeamFaseMomentopname(List<TeamFaseWedstrijd> Bronnen, List<TeamFaseVersie> Vorige, List<TeamFaseDistrict> Cache);
-public sealed record TeamFaseMutaties(IReadOnlyList<TeamFaseSchrijfrij> Indelingen, IReadOnlyList<TeamFaseDistrict> Districtscontroles, int ZonderSeizoensanker = 0);
+public sealed record TeamFaseMutaties(IReadOnlyList<TeamFaseSchrijfrij> Indelingen, IReadOnlyList<TeamFaseDistrict> Districtscontroles,
+    int ZonderSeizoensanker = 0, int ClubGetAanvragen = 0, int PoulesUitCache = 0, int PoulesNaBudget = 0);
 
 /// <summary>Verrijkt de gedeelde poule eenmaal per seizoen en broninhoud. Alleen inhoudelijke wijzigingen maken een nieuwe versie.</summary>
 public static class TeamFaseSynchronisatie
@@ -42,20 +44,28 @@ public static class TeamFaseSynchronisatie
     public static async Task<bool> SynchroniseerAsync(ISportlinkClubClient? client, ILogger log,
         Func<DateOnly, Task<TeamFaseMomentopname>> lees, Func<TeamFaseMutaties, DateTimeOffset, Task> bewaar)
     {
+        var tijd = Stopwatch.StartNew();
+        Districtscontroles? districten = null;
         try
         {
             var nu = DateTimeOffset.UtcNow;
             var (bronnen, vorige, cache) = await lees(DateOnly.FromDateTime(NederlandseBedrijfsKlok.NaarNederland(nu).DateTime));
-            var mutaties = await VerwerkAsync(bronnen, vorige, cache, client, nu);
+            districten = new(cache, client, nu);
+            var mutaties = await VerwerkAsync(bronnen, vorige, districten, default);
             if (mutaties.Indelingen.Count > 0 || mutaties.Districtscontroles.Count > 0)
                 await bewaar(mutaties, nu);
-            log.LogInformation("Teamfasen: {Indelingen} indelingen gewijzigd, {Controles} districtscontroles, {ZonderSeizoen} zonder seizoensanker.",
-                mutaties.Indelingen.Count, mutaties.Districtscontroles.Count, mutaties.ZonderSeizoensanker);
+            log.LogInformation("Teamfasen in {DuurMs} ms: {Indelingen} indelingen gewijzigd, {Controles} districtscontroles, " +
+                "{ZonderSeizoen} zonder seizoensanker, {ClubGetAanvragen} Club-GETs, {PoulesUitCache} poules uit cache, {PoulesNaBudget} poules uitgesteld wegens budget.",
+                tijd.ElapsedMilliseconds, mutaties.Indelingen.Count, mutaties.Districtscontroles.Count, mutaties.ZonderSeizoensanker,
+                mutaties.ClubGetAanvragen, mutaties.PoulesUitCache, mutaties.PoulesNaBudget);
             return true;
         }
         catch (Exception ex)
         {
-            log.LogWarning("Teamfasen niet verwerkt ({Fouttype}).", ex.GetType().Name);
+            log.LogWarning("Teamfasen niet verwerkt ({Fouttype}) na {DuurMs} ms: {ClubGetAanvragen} Club-GETs, " +
+                "{PoulesUitCache} poules uit cache, {PoulesNaBudget} poules uitgesteld wegens budget.",
+                ex.GetType().Name, tijd.ElapsedMilliseconds, districten?.ClubGetAanvragen ?? 0,
+                districten?.PoulesUitCache ?? 0, districten?.PoulesNaBudget ?? 0);
             return false;
         }
     }
@@ -63,11 +73,14 @@ public static class TeamFaseSynchronisatie
     public static string Json<T>(T waarde) => JsonSerializer.Serialize(waarde, Opties);
     private static string Vingerafdruk<T>(T waarde) => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(waarde)));
 
-    public static async Task<TeamFaseMutaties> VerwerkAsync(IReadOnlyList<TeamFaseWedstrijd> bronnen,
+    public static Task<TeamFaseMutaties> VerwerkAsync(IReadOnlyList<TeamFaseWedstrijd> bronnen,
         IReadOnlyList<TeamFaseVersie> vorige, IReadOnlyList<TeamFaseDistrict> cache, ISportlinkClubClient? client,
         DateTimeOffset nu, CancellationToken ct = default)
+        => VerwerkAsync(bronnen, vorige, new Districtscontroles(cache, client, nu), ct);
+
+    private static async Task<TeamFaseMutaties> VerwerkAsync(IReadOnlyList<TeamFaseWedstrijd> bronnen,
+        IReadOnlyList<TeamFaseVersie> vorige, Districtscontroles districten, CancellationToken ct)
     {
-        var districten = new Districtscontroles(cache, client, nu);
         var oud = vorige.ToDictionary(r => (r.TeamId, r.Seizoen, r.DeelnameSleutel));
         var rijen = new List<TeamFaseSchrijfrij>();
         var gedateerd = MetSeizoen(bronnen).ToList();
@@ -98,7 +111,8 @@ public static class TeamFaseSynchronisatie
                 duiding.KalenderRegio, duiding.RegioBron, duiding.Definitief, bron.EersteDuel, bron.LaatsteDuel,
                 bron.Wedstrijdcode, bron.Wedstrijdnummer, signatuur, oorspronkelijk?.Versie ?? 0));
         }
-        return new(rijen, districten.NieuweControles, bronnen.Count - gedateerd.Count);
+        return new(rijen, districten.NieuweControles, bronnen.Count - gedateerd.Count,
+            districten.ClubGetAanvragen, districten.PoulesUitCache, districten.PoulesNaBudget);
     }
 
     private static IEnumerable<TeamFaseWedstrijd> MetSeizoen(IReadOnlyList<TeamFaseWedstrijd> bronnen)
@@ -148,6 +162,12 @@ public static class TeamFaseSynchronisatie
         private readonly Dictionary<(string, long, string), TeamFaseDistrict> _bewijs =
             cache.ToDictionary(r => (r.Seizoen, r.PouleCode, r.BronSleutel));
         private bool _afgeremd = cache.Any(c => c.Status == "begrensd" && c.OpnieuwVanafUtc > nu);
+        private bool _budgetOp;
+        private readonly HashSet<(string Seizoen, long Poule)> _cachePoules = [];
+        private readonly HashSet<(string Seizoen, long Poule)> _budgetPoules = [];
+        internal int ClubGetAanvragen => _run.Aanvragen;
+        internal int PoulesUitCache => _cachePoules.Count;
+        internal int PoulesNaBudget => _budgetPoules.Count;
         internal List<TeamFaseDistrict> NieuweControles { get; } = [];
 
         internal DateTimeOffset LaatstePoging(TeamFaseBron bron) => bron.PouleCode is { } poule
@@ -163,9 +183,22 @@ public static class TeamFaseSynchronisatie
             var sleutel = BronSleutel(bron);
             var key = (bron.Seizoen, bron.PouleCode.Value, sleutel);
             var bestaand = _bewijs.GetValueOrDefault(key);
-            if (_afgeremd || !MagOphalen(bestaand, nu) || bron.Wedstrijdnummer is not > 0 || !rij.BewijsDatum.HasValue) return bestaand?.District;
+            var poule = (bron.Seizoen, bron.PouleCode.Value);
+            if (!MagOphalen(bestaand, nu))
+            {
+                _cachePoules.Add(poule);
+                return bestaand?.District;
+            }
+            if (_afgeremd || bron.Wedstrijdnummer is not > 0 || !rij.BewijsDatum.HasValue) return bestaand?.District;
+            if (_budgetOp) { _budgetPoules.Add(poule); return bestaand?.District; }
             var controle = await _run.ControleerAsync(bron.Wedstrijdnummer.Value, rij.BewijsDatum.Value, rij.GeverifieerdPublicMatchId, ct);
-            if (controle.Status is "uitgeschakeld" or "budget") { _afgeremd = true; return bestaand?.District; }
+            if (controle.Status == "budget")
+            {
+                _budgetOp = true;
+                _budgetPoules.Add(poule);
+                return bestaand?.District;
+            }
+            if (controle.Status == "uitgeschakeld") { _afgeremd = true; return bestaand?.District; }
             _afgeremd = controle.Status is "begrensd" or "bronfout";
             var resultaat = DistrictUitkomst(rij, sleutel, controle, bestaand, nu);
             NieuweControles.Add(resultaat);
