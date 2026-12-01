@@ -93,11 +93,11 @@ public static class SportlinkClubMatchFunction
                     WaardeVoor: null,
                     WaardeNa: JsonConvert.SerializeObject(new { Invoer = dto, Aanvraag = aanvraag, VeldNaam = gegevens!.VeldNaam, Waarschuwingen = waarschuwingen }),
                     CorrelationId: correlationId);
-                var auditId = auditService == null ? (long?)null : await auditService.LogPogingAsync(auditEntry);
+                var auditId = await auditService.LogPogingAsync(auditEntry);
 
                 var mutationResult = await sportlinkClient!.CreateClubMatchAsync(RolNaam, aanvraag!);
                 // #1879: leg het echte PublicMatchId van een geslaagde aanmaak vast op de audit-rij, vóór de afronding.
-                await KoppelPublicMatchIdAsync(mutationResult.Data, id => auditId.HasValue ? auditService.ZetPublicMatchIdAsync(auditId.Value, clubCode, id) : Task.FromResult(false), context.GetLogger("SqlSportlinkClubMatch"));
+                await KoppelPublicMatchIdAsync(mutationResult.Data, id => auditService.ZetPublicMatchIdAsync(auditId, clubCode, id), context.GetLogger("SqlSportlinkClubMatch"));
                 var terugleesWaarschuwingen = await ClubMatchTerugleesCore.VoegTerugleesWaarschuwingToeAsync(sportlinkClient!, RolNaam, mutationResult.Data, aanvraag!, waarschuwingen, log);
                 return await SportlinkEndpointSupport.RondMutatieAfAsync(
                     mutationResult, auditService, auditId, r => r,

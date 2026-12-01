@@ -17,6 +17,8 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ---
 
 ## [Unreleased]
+### Changed
+- Compiler- en analyzerwaarschuwingen bij de PR-build opgeruimd in de applicatie en de tests. De tests delen één Blazor-renderer voor bestaande pagina-instanties (#2058).
 
 ## [3.21.0.0] — 2026-12-01
 

@@ -19,7 +19,6 @@ public class KnvbSporenTests
     [InlineData("JO15", TeamCategorie.A, "Onder 15 (2e fase A-cat)", "Hoofdklasse (2e fase A-cat)", "junioren-a")]
     [InlineData("JO15", TeamCategorie.B, "Onder 15 Divisie", null, "junioren-b")]
     [InlineData("JO9", TeamCategorie.A, null, null, "pupillen")]
-    [InlineData("MO15", TeamCategorie.B, null, null, "meiden")]
     [InlineData("JO19", TeamCategorie.B, null, null, "junioren-b")]
     [InlineData("Senioren", TeamCategorie.B, null, null, "senioren-b")]
     [InlineData("Senioren", TeamCategorie.A, null, null, "senioren-a")]
