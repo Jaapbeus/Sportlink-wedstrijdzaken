@@ -19,16 +19,13 @@ internal static class KnvbRegelsCategorieA
         var sleutel = KnvbHulp.WeekendSleutel(c.OorspronkelijkeDatum);
         if (speeldagen.Count > 0 && speeldagen[0] == sleutel)
             return b.PastNiet(Akkoord, null, "De laatste speeldag van de competitie kan niet worden verplaatst.");
-        if (niveau != KnvbNiveau.JeugdDivisie && niveau != KnvbNiveau.JeugdHoofdklasse
-            && speeldagen.Count > 1 && speeldagen[1] == sleutel)
+        if (speeldagen.Count > 1 && speeldagen[1] == sleutel)
             return b.Onbekend(Akkoord, null,
                 $"De bronnen spreken elkaar tegen: het {KnvbBronnen2026.HandboekNaam} sluit alleen de laatste speeldag van verplaatsen uit, "
                 + $"{KnvbBronnen2026.AssistNaam} sluit de laatste twee speeldagen uit. Dit is de een-na-laatste speeldag.");
         if (niveau == KnvbNiveau.MannenStandaard && kandidaat > c.OorspronkelijkeDatum
             && c.OorspronkelijkeDatum >= new DateOnly(jaren.Value.Tweede, 5, 1))
-            return b.Onbekend(Akkoord, null,
-                $"De bronnen spreken elkaar tegen: {KnvbBronnen2026.AssistNaam} laat standaardteams mannen na 1 mei niet naar een latere datum verplaatsen, "
-                + $"het {KnvbBronnen2026.HandboekNaam} noemt die grens niet voor standaardteams.");
+            return NaEersteMei(b, speeldagen, sleutel, kandidaat);
 
         return niveau switch
         {
@@ -37,6 +34,16 @@ internal static class KnvbRegelsCategorieA
             KnvbNiveau.Vrouwen2E => TermijnNaOorspronkelijk(b, c, kandidaat, 21, jaren.Value.Tweede),
             _ => TermijnNaOorspronkelijk(b, c, kandidaat, 14, jaren.Value.Tweede)
         };
+    }
+
+    private static KnvbUitkomst NaEersteMei(KnvbBeoordeling b, List<DateOnly> speeldagen, DateOnly sleutel, DateOnly kandidaat)
+    {
+        var volgende = speeldagen.Where(d => d > sleutel).DefaultIfEmpty().Min();
+        if (volgende != default && KnvbHulp.WeekendSleutel(kandidaat) >= volgende)
+            return b.PastNiet(Akkoord, null, "Een wedstrijd van 1 mei of later moet vóór de eerstvolgende speelronde worden gespeeld en kan niet naar een latere datum.");
+        return b.Onbekend(Akkoord, null,
+                $"De bronnen spreken elkaar tegen: {KnvbBronnen2026.AssistNaam} laat standaardteams mannen na 1 mei niet naar een latere datum verplaatsen, "
+                + $"het {KnvbBronnen2026.HandboekNaam} noemt die grens niet voor standaardteams.");
     }
 
     private static KnvbUitkomst Jeugd(KnvbBeoordeling b, KnvbWedstrijdContext c, DateOnly kandidaat, (int Eerste, int Tweede) jaren)

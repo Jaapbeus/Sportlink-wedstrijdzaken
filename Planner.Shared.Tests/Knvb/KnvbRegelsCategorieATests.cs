@@ -158,7 +158,9 @@ public class KnvbRegelsCategorieATests
         { "Senioren", "Hoofdklasse", "Reserve Hoofdklasse", "senioren-a" },
         { "JO23", "Divisie", "O23 Divisie", "o23-a" },
         { "Senioren Vrouwen", "1e klasse", "Standaard", "senioren-a" },
-        { "Senioren Vrouwen", "2e klasse", "Standaard", "senioren-a" }
+        { "Senioren Vrouwen", "2e klasse", "Standaard", "senioren-a" },
+        { "JO15", "Hoofdklasse", "JO15 Hoofdklasse", "junioren-a" },
+        { "JO15", "Divisie", "JO15 Divisie", "junioren-a" }
     };
 
     [Theory]
@@ -176,6 +178,7 @@ public class KnvbRegelsCategorieATests
 
     [Theory]
     [InlineData("2027-05-08", "2027-05-12", DatumOordeel.Onbekend)]
+    [InlineData("2027-05-08", "2027-05-15", DatumOordeel.PastNiet)]
     [InlineData("2027-05-08", "2027-05-05", DatumOordeel.Past)]
     [InlineData("2027-04-30", "2027-05-01", DatumOordeel.PastNiet)]
     [InlineData("2027-05-01", "2027-05-05", DatumOordeel.Onbekend)]
