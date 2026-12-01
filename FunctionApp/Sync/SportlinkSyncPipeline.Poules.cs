@@ -27,7 +27,7 @@ internal static partial class SportlinkSyncPipeline
                 (poulecode, samenvatting) => PouleSpeelschemaRepository.BewaarAsync(connectionString, clubCode, poulecode, samenvatting),
                 log);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (PouleSpeelschemaSync.IsMislukteAanroep(ex))
         {
             log.LogWarning("POULES - speelschema niet bijgewerkt ({ErrorType}); de sync gaat door", ex.GetType().Name);
             return new PouleSyncUitkomst(0, 0);

@@ -19,6 +19,14 @@ public sealed record PouleSyncUitkomst(int Opgehaald, int Mislukt);
 /// </summary>
 public static class PouleSpeelschemaSync
 {
+    /// <summary>
+    /// Is deze fout een mislukte aanroep (de sync gaat door) of een echte annulering? De HTTP-laag gooit na uitgeputte
+    /// herhalingen of budget een <see cref="TaskCanceledException"/> bij een time-out; die telt als mislukte poule. Een
+    /// andere <see cref="OperationCanceledException"/> blijft een annulering. De sync kent hier geen CancellationToken.
+    /// </summary>
+    public static bool IsMislukteAanroep(Exception ex)
+        => ex is not OperationCanceledException || ex is TaskCanceledException;
+
     /// <summary>De poules waarvan de reguliere competitie een seniorencompetitie is, elk één keer, op volgorde.</summary>
     public static IReadOnlyList<long> SeniorenPoulecodes(IEnumerable<PouleTeamRij> teams)
         => teams
@@ -52,7 +60,7 @@ public static class PouleSpeelschemaSync
                 await bewaar(poulecode, samenvatting);
                 opgehaald++;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (IsMislukteAanroep(ex))
             {
                 mislukt++;
             }

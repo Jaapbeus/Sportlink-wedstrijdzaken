@@ -42,6 +42,38 @@ public class PouleSpeelschemaSyncTests
     }
 
     [Fact]
+    public async Task HaalOp_TimeOutVanEenPoule_TeltAlsMislukt_EnDeRestWordtGewoonOpgehaald()
+    {
+        var bewaard = new Dictionary<long, PouleSamenvatting>();
+        var opgevraagd = new List<long>();
+        var logger = new TellendeLogger();
+
+        var uitkomst = await PouleSpeelschemaSync.HaalOpAsync(
+            [1, 2, 3],
+            code =>
+            {
+                opgevraagd.Add(code);
+                return code == 2
+                    ? throw new TaskCanceledException("time-out van de HTTP-aanroep")
+                    : Task.FromResult(Indeling(14, 14));
+            },
+            (code, samenvatting) => { bewaard[code] = samenvatting; return Task.CompletedTask; }, logger);
+
+        uitkomst.Should().Be(new PouleSyncUitkomst(2, 1));
+        opgevraagd.Should().Equal(1, 2, 3);
+        bewaard.Keys.Should().BeEquivalentTo(new long[] { 1, 3 });
+        logger.Meldingen.Should().ContainSingle(m => m.Niveau == LogLevel.Warning);
+    }
+
+    [Fact]
+    public void IsMislukteAanroep_TimeOutIsMislukt_EchteAnnuleringNiet()
+    {
+        PouleSpeelschemaSync.IsMislukteAanroep(new TaskCanceledException()).Should().BeTrue();
+        PouleSpeelschemaSync.IsMislukteAanroep(new HttpRequestException()).Should().BeTrue();
+        PouleSpeelschemaSync.IsMislukteAanroep(new OperationCanceledException()).Should().BeFalse();
+    }
+
+    [Fact]
     public async Task HaalOp_BewaartPerPouleDeSamenvatting()
     {
         var bewaard = new Dictionary<long, PouleSamenvatting>();
