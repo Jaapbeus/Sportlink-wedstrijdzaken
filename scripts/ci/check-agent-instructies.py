@@ -175,16 +175,59 @@ CODEX_REDEN = {
 }
 
 
+def lijstinhoud(regel: str, marges: List[int]) -> Tuple[str, bool]:
+    """Haal de inspringmarge van gewone en geneste Markdown-lijstitems af (CommonMark §5.2)."""
+    if not regel.strip():
+        return "", False
+    inspringing = len(regel) - len(regel.lstrip(" "))
+    while marges and marges[-1] > inspringing:
+        marges.pop()
+    basis = marges[-1] if marges else 0
+    inhoud = regel[basis:]
+    item = re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])( +|$)", inhoud)
+    if not item:
+        return inhoud, False
+    # Vijf of meer spaties openen code in het item. Dan hoort alleen de eerste spatie bij de marker.
+    spaties = len(item.group(1))
+    marge = item.start(1) + (spaties if 1 <= spaties <= 4 else 1)
+    marges.append(basis + marge)
+    return inhoud[marge:], True
+
+
 def splits_codeblokken(tekst: str) -> Tuple[str, Optional[int]]:
     """Proza met behoud van regelnummers, en de openingsregel als een fenced block onafgesloten is."""
     proza = []
     opening = None
-    for nummer, regel in enumerate(tekst.splitlines(), 1):
+    marges: List[int] = []
+    alinea = False
+    citaatdiepte = 0
+    for nummer, regel in enumerate(tekst.expandtabs(4).splitlines(), 1):
+        citaat = re.match(r"^(?: {0,3}> ?)*", regel)
+        diepte = citaat.group().count(">")
+        if opening is not None and diepte != citaatdiepte:
+            proza.append("")  # Een voorbeeld met een citaatmarkering sluit de buitenste fence niet.
+            continue
+        if diepte != citaatdiepte:
+            marges.clear()
+            alinea = False
+        citaatdiepte = diepte
+        regel = regel[citaat.end():]
+        if opening is None:
+            regel, nieuw_item = lijstinhoud(regel, marges)
+            if nieuw_item:
+                alinea = False
+        elif marges:
+            regel = regel.removeprefix(" " * marges[-1])
         match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", regel)
         if not match:
-            proza.append(regel if opening is None and not regel.startswith(("    ", "\t")) else "")
+            # Een ingesprongen codeblok vereist vier extra spaties en kan een alinea niet onderbreken (§4.4).
+            code = regel.startswith("    ") and not alinea
+            zichtbaar = regel if opening is None and not code else ""
+            proza.append(zichtbaar)
+            alinea = bool(zichtbaar.strip()) and not re.match(r"^ {0,3}(?:#{1,6}(?: |$)|(?:=+|-+|[*_]{3,}) *$)", zichtbaar)
             continue
         proza.append("")
+        alinea = False
         marker, rest = match.groups()
         if opening is None:
             # Backticks in the info string cannot open a backtick fence.

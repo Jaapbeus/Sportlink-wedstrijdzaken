@@ -430,27 +430,10 @@ release-notes vindt.
 3. **Bump de drie csproj's** (zie [In de csproj](#in-de-csproj--er-zijn-er-drie-niet-twee)).
 4. **PR `develop` → `main`.** Daarop draaien `pre-release-check.yml` en
    `pre-release-db-check.yml`; beide moeten groen zijn.
-5. **Na de merge: tag aanmaken op `main`.**
-   ```powershell
-   git checkout main && git pull
-   git tag vX.Y.Z.R -m "Release vX.Y.Z.R"
-   git push origin vX.Y.Z.R
-   ```
-   Die tag triggert twee workflows tegelijk:
-   - `release.yml` — maakt de GitHub Release aan met de notes uit de CHANGELOG-sectie.
-   - `close-released-issues.yml` — sluit de issues uit die sectie (en uit de commit-subjects sinds
-     de vorige tag) en verwijdert hun label `status: awaiting-release`.
-
-   *Waarom een issue pas bij de tag sluit en niet bij de merge naar `develop`.* Op 2026-07-26 werden
-   issues gesloten zodra hun fix-PR naar `develop` mergde, terwijl `develop` soms weken en tientallen
-   commits achterloopt op `main`: ze oogden "opgelost" terwijl de fix niet in productie stond. Een
-   develop-merge zet daarom alleen `status: awaiting-release` (workflow `label-awaiting-release.yml`);
-   een agent sluit nooit zelf een issue direct na zo'n merge. Enige uitzondering: een hotfix-PR naar
-   `main` mag na een succesvolle merge plus een groene `close-released-issues.yml`-run als gesloten
-   worden gerapporteerd, want die code staat dan al live.
-6. **Controleer de deploy per job** en doe de live browser-rendercheck op de Admin GUI. Een groene
-   workflow bewijst niet dat de GUI rendert. (De per-job controle staat in `AGENTS.md`, absolute
-   veiligheidsregel 2; de commando's ook in de skill `/release`.)
+5. **Verifieer de deploy en de live Admin GUI (R6).** Selecteer de `push`-run van `deploy.yml`
+   op `main` voor de merge-SHA van de gemergde productie-PR. Controleer alle jobs en de geslaagde
+   migratie van de actieve tier. Alleen jobs van de inactieve tier mogen zijn overgeslagen.
+   Volg [Productiedeploy controleren](../.agents/skills/release/references/deploycontrole.md).
 
    **Checklist live rendercheck** (echte browser — Playwright of een verse incognito-sessie — op de
    productie-URL van de Admin GUI, ná de per-job controle en vóór je "geslaagd" meldt):
@@ -466,11 +449,33 @@ release-notes vindt.
    □ Na inloggen: een pagina met gegevens laadt daadwerkelijk gegevens (bewijst dat CORS klopt)
    ```
 
-   Faalt één punt? Dan is de release **niet** geslaagd: direct een hotfix vanuit `main`, en melden
-   aan de gebruiker. Achtergrond: `ARCHITECTUUR.md` §7.3 (incident v2.17.2.0).
+   Bevestig de remote main-SHA direct vóór en na de browsercheck. Is die gewijzigd of onbekend,
+   rapporteer de run en de openstaande browsercontrole apart. Mislukt de browsercheck bij bevestigde
+   SHA, meld dit direct en volg de hotfixroute vanaf `main` (`ARCHITECTUUR.md` §7.3, incident v2.17.2.0).
 
-Alternatief voor stap 5: `release.yml` handmatig starten via *Actions → Release aanmaken → Run
-workflow* met het versienummer als input.
+6. **Maak de geannoteerde tag op de geverifieerde merge-SHA (R7).** Controleer eerst dat de
+   deploy én de browsercheck inclusief gegevens na login zijn geslaagd en `origin/main` nog op die SHA
+   staat. Ontbreekt bewijs of is `main` verder, stop en meld dit aan de eigenaar. Volg voor het
+   aanmaken en pushen van de tag R7 van de [release-skill](../.agents/skills/release/SKILL.md).
+   Die tag triggert twee workflows tegelijk:
+   - `release.yml` — maakt de GitHub Release aan met de notes uit de CHANGELOG-sectie.
+   - `close-released-issues.yml` — sluit de issues uit die sectie (en uit de commit-subjects sinds
+     de vorige tag) en verwijdert hun label `status: awaiting-release`.
+
+   *Waarom een issue pas bij de tag sluit en niet bij de merge naar `develop`.* Op 2026-07-26 werden
+   issues gesloten zodra hun fix-PR naar `develop` mergde, terwijl `develop` soms weken en tientallen
+   commits achterloopt op `main`: ze oogden "opgelost" terwijl de fix niet in productie stond. Een
+   develop-merge zet daarom alleen `status: awaiting-release` (workflow `label-awaiting-release.yml`);
+   een agent sluit nooit zelf een issue direct na zo'n merge. Enige uitzondering: een hotfix-PR naar
+   `main` mag na een succesvolle merge plus een groene `close-released-issues.yml`-run als gesloten
+   worden gerapporteerd, want die code staat dan al live.
+
+**Herstel van een ontbrekende GitHub Release.** Een handmatige run van `release.yml` is alleen bedoeld
+voor een reeds gepushte geannoteerde tag waarvoor stap 5 is vastgelegd. Controleer eerst dat de tag op
+`origin` bestaat en naar die geverifieerde merge-SHA wijst. Ontbreekt de tag of wijkt de SHA af, stop.
+Gebruik bij herstel de bestaande tag als workflow-ref en hetzelfde versienummer zonder `v` als input,
+zodat ook de release-notes uit die versie komen. De huidige workflow kan bij handmatige uitvoering
+zelf een ontbrekende tag aanmaken. De controle op de bestaande tag moet dus vóór die aanroep plaatsvinden.
 
 ### Hotfix en backport naar develop (#1287)
 

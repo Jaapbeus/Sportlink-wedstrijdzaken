@@ -108,8 +108,8 @@ Eén rood, openstaand of onbewezen punt blokkeert de merge naar `main`. Een over
 Bij een rode Security Gate of AVG-schending stop je en meld je het. Herstel een gewone buildfout op de
 eigen branch en controleer de nieuwe push, of behoud de draft-PR voor het eigenaarsbesluit.
 Na een groene checklist voert alleen de geautoriseerde `/release` de procedure voor de merge naar
-`main` uit. Gebruik bij R6 de exacte runselectie en jobcontrole uit fase 0d van `/autonoom`. Verifieer in de
-live Admin GUI ook de pagina met gegevens na login. Ontbrekend bewijs blokkeert de tag en de succesmelding.
+`main` uit. Volg bij R6 de gedeelde deploycontrole, inclusief de pagina met gegevens na login. Ontbrekend
+bewijs blokkeert de tag en de succesmelding.
 
 > **Nooit hier zelf `gh issue close` aanroepen (#1295).** Dat sluiten hoort bij een version-tag op
 > `main` en gebeurt automatisch via `close-released-issues.yml` — die workflow verwijdert ook de

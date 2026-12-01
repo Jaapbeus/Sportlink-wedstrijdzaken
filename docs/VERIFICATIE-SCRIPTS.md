@@ -193,6 +193,13 @@ houden dat tegen, en één in [.github/workflows/deploy.yml](../.github/workflow
 leunen worden via dynamische SQL aangemaakt. Op een database waar de eerste sync nog niet gelopen
 heeft, worden die blokken netjes overgeslagen; de volgende deploy maakt ze aan.
 
+### Release-instructies lokaal toetsen
+
+Voer vanuit de repositoryroot `pwsh -NoProfile -File scripts/dev/Test-ReleaseDeploycontrole.ps1`
+uit met PowerShell 7 en jq. De proef doorloopt de opdrachten uit R6 en R7 met gesimuleerde Git-,
+GitHub- en browserresultaten. De controles voor een echte release staan in
+[de gedeelde deployprocedure](../.agents/skills/release/references/deploycontrole.md).
+
 ### GitHub-automatisering: `issue-status.test.js`
 
 `node .github/scripts/issue-status.test.js` test de helper `.github/scripts/issue-status.js` achter de

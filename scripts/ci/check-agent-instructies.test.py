@@ -418,6 +418,51 @@ class AgentInstructiesTests(unittest.TestCase):
         self.schrijf(root, f"{map_}/diep/start.md", tekst + "[procedure]: <../ander bestand.md>\n")
         self.assertIn("lokaal linkdoel '../ander bestand.md'", self.fouten(root))
 
+    def test_ontbrekende_procedure_op_vier_spaties_na_lijstpunt_maakt_beide_bomen_rood(self):
+        root = self.fixture()
+        for basis in (".agents", ".claude"):
+            self.schrijf(root, f"{basis}/skills/autonoom/SKILL.md", "- Controle\n    [Debug](references/mist.md)\n")
+        meldingen = guard["controleer"](root)
+        self.assertEqual(len(meldingen), 2)
+        for basis in (".agents", ".claude"):
+            self.assertIn(f"{basis}/skills/autonoom/SKILL.md:2: lokaal linkdoel 'references/mist.md' "
+                          "is geen bestand in de repository", meldingen)
+
+    def test_procedurelinks_in_ingesprongen_lijsten_en_alineas(self):
+        root = self.fixture()
+        pad = ".claude/skills/zelftest/SKILL.md"
+        gevallen = (
+            "- Controle\n\n    Lees [procedure](mist.md)",
+            "1. Controle\n\t- Lees [procedure](mist.md)",
+            "- Buiten\n  - Binnen\n\n      Lees [procedure](mist.md)",
+            "10.  Controle\n\n     [stap]: mist.md",
+            "Controle\n\tLees [procedure](mist.md)",
+            "> - Controle\n>\n>     Lees [procedure](mist.md)",
+        )
+        for tekst in gevallen:
+            with self.subTest(tekst=tekst):
+                self.schrijf(root, pad, tekst)
+                self.assertIn("lokaal linkdoel 'mist.md'", self.fouten(root))
+
+    def test_ingesprongen_en_omheinde_codevoorbeelden_met_procedurelink(self):
+        root = self.fixture()
+        pad = ".claude/skills/zelftest/SKILL.md"
+        gevallen = (
+            "    - [voorbeeld](mist.md)",
+            "# Kop\n    [voorbeeld](mist.md)",
+            "Controle\n\n\t[voorbeeld](mist.md)",
+            "- Controle\n\n      [voorbeeld](mist.md)",
+            "10.  Controle\n\n         [voorbeeld](mist.md)",
+            "-     [voorbeeld](mist.md)",
+            "- Buiten\n  - Binnen\n\n    ~~~md\n    [voorbeeld](mist.md)\n    ~~~",
+            "> - Controle\n>\n>       [voorbeeld](mist.md)",
+            "```md\n> ```\n[voorbeeld](mist.md)\n```",
+        )
+        for tekst in gevallen:
+            with self.subTest(tekst=tekst):
+                self.schrijf(root, pad, tekst)
+                self.assertEqual(guard["controleer"](root), [])
+
     def test_procedurelink_naar_bestaand_bestand_buiten_de_repo_is_rood(self):
         root = self.fixture()
         pad = root / ".claude/skills/zelftest/SKILL.md"

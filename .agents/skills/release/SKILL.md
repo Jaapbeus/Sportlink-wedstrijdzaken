@@ -74,6 +74,9 @@ eigenaar uit waarom, met bestand en regel. De eigenaar beslist, niet jij.
    Stap de sessie de worktree in (Claude Code: `EnterWorktree({ path: ... })`; Codex: expliciete werkmap). Pas de werkboom **niet** aan
    vóór R1 klaar is: de review moet exact de inhoud van `origin/develop` zien.
 
+   Voor een release die R6 bereikt, haal je de productie-URL van de Admin GUI uit het lokale agentgeheugen.
+   Ontbreekt die, vraag de eigenaar er bij R0 om (#1604). De URL blijft buiten git en is in Actions een Secret.
+
 2. **Is er iets te releasen?**
    ```bash
    git log --oneline origin/main..origin/develop --no-merges
@@ -236,24 +239,29 @@ geen fout die je zelf wegwerkt. Bij groen op de actuele release-head, zonder rev
 
 ## R6 — Deploy verifiëren (AGENTS.md, veiligheidsregels 2 en 2a)
 
-1. `gh run list --branch main --workflow deploy.yml --limit 1` ⇒ `gh run watch <id> --exit-status`
-   (niet op de achtergrond).
-2. Per job: `gh run view <id> --json jobs --jq '.jobs[] | {name, conclusion}'`. Alles `success`,
-   of `skipped` uitsluitend voor de migratiejob van de níet-actieve databasetier.
-3. Live browser-rendercheck op de productie-Admin GUI met Playwright: geen CSP-fouten, geen
-   `/_framework/`-404, `window.Blazor` aanwezig, redirect naar de Microsoft-login. Faalt iets ⇒
-   geen tag, hotfix vanuit `main`, melden. De productie-URL staat nooit in git (en in Actions
-   alleen als Secret, dus niet uitleesbaar): haal hem uit het lokale agentgeheugen van de eigenaar
-   en vraag hem al bij R0 als hij ontbreekt — niet pas bij R6 (#1604).
+Open vóór je een run kiest [Productiedeploy controleren](references/deploycontrole.md). Volg de unieke
+`push`-run van `deploy.yml` op `main` voor de merge-SHA van de gemergde productie-PR uit R5. Verifieer
+alle jobs en de geslaagde actieve migratie. Alleen de inactieve tier mag overslaan. Test met Playwright
+de live Admin GUI op de bij R0 verkregen URL: een foutvrije console (ook CSP en `/_framework/`),
+`window.Blazor`, Microsoft-loginredirect of UI zonder foutbanner en na login een pagina met echte gegevens.
+Mislukt de rendercheck bij bevestigde SHA, meld dit direct en volg de hotfixroute vanaf `main`. Rapporteer ontbrekend
+bewijs. Een mislukking of ontbrekend bewijs blokkeert R7 en de succesmelding.
 
 ---
 
 ## R7 — Tag en afronding
 
-```bash
+Gebruik de bij R6 geverifieerde `$mergeSha`. Is `main` intussen verder, stop en meld welke release is geverifieerd.
+
+```powershell
 git fetch origin main --tags
-git tag vX.Y.Z.R origin/main -m "Release vX.Y.Z.R"
+if ($LASTEXITCODE -ne 0) { throw 'Actuele main kon niet worden opgehaald.' }
+$mainSha = git rev-parse --verify 'origin/main^{commit}'
+if ($LASTEXITCODE -ne 0 -or $mainSha -ne $mergeSha) { throw 'Main wijkt af van de geverifieerde release.' }
+git tag vX.Y.Z.R $mergeSha -m "Release vX.Y.Z.R"
+if ($LASTEXITCODE -ne 0) { throw 'De geannoteerde tag kon niet worden gemaakt.' }
 git push origin vX.Y.Z.R
+if ($LASTEXITCODE -ne 0) { throw 'De releasetag is niet gepubliceerd.' }
 gh run list --workflow release.yml --limit 1              # ⇒ watch tot groen
 gh run list --workflow close-released-issues.yml --limit 1 # ⇒ watch tot groen
 ```

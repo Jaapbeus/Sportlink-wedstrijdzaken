@@ -138,6 +138,9 @@ MUTATIES: List[Mutatie] = [
     Mutatie("skillreferenties overgeslagen", '.glob("*/**/*.md")', '.glob("*/SKILL.md")'),
     Mutatie("ontbrekend lokaal linkdoel toegestaan", "if not bestand.is_file() or not bestand.resolve()", "if not bestand.resolve()"),
     Mutatie("link naar bestand buiten de repository toegestaan", " or not bestand.resolve().is_relative_to(root.resolve())", ""),
+    Mutatie("vier spaties weer onvoorwaardelijk als code behandeld", "        regel = regel[citaat.end():]\n", "        regel = regel[citaat.end():]\n        if regel.startswith('    '):\n            proza.append('')\n            continue\n"),
+    Mutatie("inspringing van lijstitems genegeerd", "            regel, nieuw_item = lijstinhoud(regel, marges)", "            nieuw_item = False"),
+    Mutatie("ingesprongen code onderbreekt een alinea", 'regel.startswith("    ") and not alinea', 'regel.startswith("    ")'),
     Mutatie("link in inline code gecontroleerd", "    proza = CODE_SPAN.sub(", "    ongebruikt = CODE_SPAN.sub("),
     Mutatie("skillkopieën niet vergeleken", 'fouten = list(SYNC["verschillen"](root))', "fouten = []"),
     # ── tracking in elke vorm, kapotte git, metadatamap (review ronde 1) ───────────────────────────

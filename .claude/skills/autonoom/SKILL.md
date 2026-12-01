@@ -106,37 +106,11 @@ Lees productie-inhoud via `git show origin/main:<pad>`; wissel de hoofd-checkout
 ### 0d. Deploy-workflow op main verifiëren
 
 Bij de start toont `gh run list --branch main --workflow deploy.yml --limit 3` de recente workflowstatus.
-Voor het bewijs na een merge vul je `$prNr` in met het nummer van de gemergde productie-PR. Bepaal de
-merge-SHA uit die PR en zoek de door die push gestarte deployrun. Gebruik dezelfde selectie voor fase 3d en R6:
-
-```powershell
-$mergeSha = gh pr view $prNr --json state,baseRefName,mergeCommit --jq 'select(.state == "MERGED" and .baseRefName == "main") | .mergeCommit.oid'
-if ($LASTEXITCODE -ne 0 -or $mergeSha -notmatch '^[0-9a-f]{40}$') { throw 'Merge naar main niet vastgesteld.' }
-$runJson = gh run list --workflow deploy.yml --branch main --event push --commit $mergeSha --limit 2 --json databaseId,headSha,status,conclusion
-if ($LASTEXITCODE -ne 0) { throw 'Deployruns konden niet worden gelezen.' }
-$runs = @($runJson | ConvertFrom-Json)
-```
-
-Bij nul treffers herhaal je de zoekopdracht binnen drie minuten. Bij meerdere treffers, een andere SHA
-of een toegangsfout blijft de deploy onbevestigd. Volg uitsluitend de unieke bijbehorende run op de
-voorgrond en lees de jobs ook na exitcode 0:
-
-```powershell
-if ($runs.Count -ne 1 -or $runs[0].headSha -ne $mergeSha) { throw 'Geen unieke deployrun voor de merge-SHA.' }
-$runId = $runs[0].databaseId
-gh run watch $runId --exit-status
-gh run view $runId --json jobs --jq '.jobs[] | {name,conclusion}'
-```
-
-Elke job moet slagen. Alleen de jobs van de inactieve databasetier mogen `skipped` zijn
-(`db-check` en `db-migrate` bij Postgres, `db-migrate-postgres` bij SQL Server).
-Een gemiste actieve migratie of een mislukte job blokkeert. Herstel een tijdelijke deployfout
-volgens `AGENTS.md` of meld de mislukking direct. Een rode Security Gate of AVG-schending vereist een stopmelding.
-
-Meld de deploy pas geslaagd na de rendercheck op de live Admin GUI uit `AGENTS.md` regels 2 en 2a
-en `docs/VERSIONING.md` §6b. De browserconsole is foutvrij, `window.Blazor` is aanwezig, de loginredirect
-of GUI werkt zonder foutbanner en na inloggen laadt een pagina met data. Ontbreekt bewijs, rapporteer
-welke controle openstaat. Bij een mislukte rendercheck meld je dit direct en volg je de hotfixroute vanaf `main`.
+Lees voor elke gemergde productie-PR [Productiedeploy controleren](../release/references/deploycontrole.md).
+De `push`-run van `deploy.yml` op `main` moet bij de exacte merge-SHA van die PR horen. Controleer alle
+jobs en de geslaagde actieve migratie. Volg de live Playwright-check tot de foutvrije GUI na login echte
+gegevens toont. Mislukt de rendercheck bij bevestigde SHA, meld dit direct en volg de hotfixroute vanaf `main`.
+Ontbrekend of mislukt bewijs blokkeert de succesmelding en de tag.
 
 Alleen bij gereserveerde debugruntime: lokale debugversie (geen productie-bewijs): `Invoke-RestMethod http://localhost:7094/api/health`
 
@@ -286,8 +260,8 @@ nooit direct naar `main` of `develop`. Ontbreekt een upstream, leg die vast bij 
 
 ### 3d. Deploy-workflow opnieuw controleren na merges
 
-Herhaal voor elke gemergde productie-PR de exacte selectie uit fase 0d (`deploy.yml`, `main`, `push`, de
-merge-SHA van die PR), de jobcontrole en de live browsercheck. Bewijs voor een andere run telt niet mee.
+Herhaal voor elke gemergde productie-PR [de deploycontrole van fase 0d](../release/references/deploycontrole.md).
+Controleer de bijbehorende `push`-run op de merge-SHA, alle jobs en de live browser na login.
 
 ---
 
@@ -304,8 +278,8 @@ Met `--release` van de eigenaar roep je de skill `release` aan en volg je de hel
 (Claude Code: `Skill({ skill: "release" })`; Codex: lees de `release`-skill uit de repository).
 Geef `--dry-run` door als de eigenaar om een proefrun vroeg. Lees bij aanvang van fase 3.5
 [Stap F van Implementatie](references/implementatie.md). Toets vóór de merge naar `main` alle punten aan
-de actuele release-head. Eén rood punt of ontbrekend bewijs blokkeert de merge. Gebruik bij R6 fase 0d
-voor de juiste deployrun, de uitslag per job en de live pagina met gegevens na login, vóór R7 (tag).
+de actuele release-head. Eén rood punt of ontbrekend bewijs blokkeert de merge. R6 gebruikt dezelfde deploycontrole als fase 0d:
+controleer de juiste run, de jobs en de live pagina met gegevens na login vóór R7 (tag).
 
 > Tot #1470 stond hier een eigen releaseprocedure. Die was uit de pas gelopen met de werkelijkheid:
 > een rechtstreekse push naar `develop`, een versiebump in twee van de drie csproj's, geen

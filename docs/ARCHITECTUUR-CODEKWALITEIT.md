@@ -832,10 +832,10 @@ het budget moet binnen de standaard passen. Zie regel 5, *Omvang*, voor het onde
 De toelatingsmatrix hierboven volgt de documentatie van de clientversies waartegen is getoetst (Claude Code 2.1.x,
 Codex 0.158.0); native Windows, junctions en case-insensitieve bronselectie zijn niet beproefd. De
 fencecheck toetst `AGENTS.md` en alle Markdown in de skillmappen, ook de faseprocedures.
-Hij herkent afgebakende codeblokken met maximaal drie inspringspaties. In het proza van een skill
-controleert de guard lokale procedurelinks op een bestaand doelbestand in de repository. Ankers,
-externe URLs, geneste lijst-/blockquote-codeblokken en het daadwerkelijk lezen door de agent vallen
-buiten deze controle.
+De guard controleert lokale procedurelinks in de lopende tekst, ook op ingesprongen vervolgregels
+in lijsten. Fixtures onderscheiden die tekst van ingesprongen en afgebakende codevoorbeelden.
+De controle dekt de geteste Markdown-vormen. Ankers, externe URLs, andere samengestelde
+Markdown-constructies en het daadwerkelijk lezen door de agent vallen buiten dit bewijs.
 De guard leest UTF-8 expliciet voor Windows/macOS; zijn tests en registervermelding draaien in CI.
 
 De gedeelde Claude-allowlist geeft geen algemene automatische toestemming meer voor merge,

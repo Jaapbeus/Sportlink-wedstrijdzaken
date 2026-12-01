@@ -45,9 +45,9 @@ Codex ontdekt naam en beschrijving vooraf en laadt de volledige skill bij gebrui
 
 | Skill | Bron | Regels vóór → na | Bytes vóór → na |
 |---|---|---:|---:|
-| autonoom | gedeeld | 600 → 360 | 29.869 → 19.040 |
+| autonoom | gedeeld | 600 → 334 | 29.869 → 17.489 |
 | startdebug | gedeeld | 397 → 397 | 24.082 → 24.082 |
-| release | gedeeld | 285 → 285 | 14.229 → 14.229 |
+| release | gedeeld | 285 → 293 | 14.229 → 14.915 |
 | sluitsessie | gedeeld | 257 → 257 | 13.088 → 13.123 |
 | review-codex-poller | gedeeld | 128 → 128 | 8.179 → 8.179 |
 | zelftest | alleen Claude | 225 → 225 | 10.810 → 10.810 |
@@ -91,7 +91,10 @@ skillbron. De hoofdinstructie stuurt de agent aan om elk document in de juiste f
 fasen zijn in de hoofdinstructie terug te vinden. De controles op een productiedeploy in de oude regels
 153–168, 342–382, 460, 543 en 594–595 zijn met opzet rechtgezet. Een geslaagde workflow met een
 overgeslagen actieve migratie of zonder live browserbewijs mag geen melding ‘productie gezond’ geven.
-Bevoegdheid voor de productiehandeling volgt de bestaande releaseprocedure.
+De release-skill verwijst in R6 naar dezelfde [deploycontrole](../.agents/skills/release/references/deploycontrole.md).
+De procedure koppelt alle jobs aan de merge-SHA en vergelijkt die SHA met de remote main vóór en na de
+browsercontrole. R7 maakt de geannoteerde tag op diezelfde commit. Bevoegdheid voor de productiehandeling
+volgt de bestaande releaseprocedure.
 
 ## Verwerking van reviewronde 1
 
@@ -102,9 +105,17 @@ hieronder verwijzen naar de [eerste review op de PR](https://github.com/Jaapbeus
 |---|---|
 | P2-1, P3-1 en P3-2 | De root noemt de toegestane labelsoorten. Een ontbrekende tool of onuitgevoerde check telt nooit als geslaagd. Gereedmelding vergt alle groene Actions en het toepasselijke bewijs, inclusief controle per deployjob. |
 | P2-2, P3-3 t/m P3-7 | De kern benoemt geaggregeerd lezen en rapporteren van MCP-logs, geen branchwissel in de hoofd-checkout, bijwerken van de eigen branch, de bevoegdheidsgrens van memory, publicatie na raadplegen van SECURITY en zelfstandig lezen van de publieke dataservice. |
-| P2-3, P3-9 | Stap F geldt vóór de merge naar main en blokkeert bij ieder rood of onbewezen punt. Fase 3.5 laat deze stap vooraf lezen. De deploycontrole in fase 3d gebruikt de selectie uit fase 0d op de merge-SHA van de productie-PR. De selectie is ook alleen-lezen bevestigd tegen de bestaande deploy van PR #2055. Voor een zelfstandig gestarte release blijft R6 een eigenaarspunt. Daar ontbreken de selectie op deze SHA en de expliciete controle van gegevens na inloggen. |
+| P2-3, P3-9 | Stap F geldt vóór de merge naar main en blokkeert bij ieder rood of onbewezen punt. Fase 3.5 laat deze stap vooraf lezen. Fase 0d/3d en stap R6 gebruiken dezelfde procedure voor de merge-SHA van de productie-PR. De selectie is alleen-lezen bevestigd tegen de bestaande deploy van PR #2055. Op verzoek van de eigenaar vereist ook een zelfstandig gestarte release de geslaagde actieve migratie en een werkende pagina met gegevens na login vóór de tag. |
 | P2-4 | De guard controleert Markdown-codeblokken en lokale procedurelinks in de skillmappen. In een tijdelijke kopie van beide volledige bomen veroorzaakt een open codeblok in debug.md een fout in zowel bron als spiegel. Hernoem het bestand in beide bomen en de guard meldt twee gebroken links. Beide mutaties bleven met de oude guard groen, ook wanneer de synchronisatie slaagde. |
 | P3-8 | De Entra- en ontwikkelverwijzingen wijzen rechtstreeks naar de actuele gebruikersrollentest of de verificatielus vóór overdracht. Sluit- en debugprocedures verwijzen naar de uitvoerbare stap. |
+
+## Verwerking van reviewronde 2
+
+Claude bevestigde het herstel van alle dertien bevindingen en meldde P3-10. Een verwijzing op een
+vervolgregel met vier spaties onder een lijstpunt werd als code overgeslagen. In dezelfde proef geeft
+de guard nu twee fouten op regel 2, één voor de skillbron en één voor de spiegel. Tests dekken ook
+geneste lijsten, tabs en echte codevoorbeelden. De R6-uitbreiding volgt het besluit van de eigenaar.
+[Review van ronde 2](https://github.com/Jaapbeus/Sportlink-wedstrijdzaken/pull/2061#issuecomment-7320830344)
 
 ## Reproduceren op de aangeboden commit
 
@@ -118,9 +129,10 @@ python3 scripts/ci/check-agent-instructies.test.py
 python3 scripts/ci/check-agent-instructies.mutaties.py
 python3 scripts/ci/sync-skills.py
 python3 scripts/dev/controleer-instructielading.py
+pwsh -NoProfile -File scripts/dev/Test-ReleaseDeploycontrole.ps1
 ```
 
-- **Guard en negatieve tests.** Op de nulmeting slaagden 113 fixtures en werden alle 172 mutanten gedetecteerd. Op de kandidaat slaagden alle 116 fixtures en werden alle 178 mutanten gedetecteerd. De tests voor de verplichte verlaging zijn vervangen door tests voor waarschuwing en hergroei. De skillsynchronisatie en de registerguard slaagden.
+- **Guard en negatieve tests.** Op de nulmeting slaagden 113 fixtures en werden alle 172 mutanten gedetecteerd. Op de kandidaat slaagden alle 119 fixtures en werden alle 181 mutanten gedetecteerd. De tests voor de verplichte verlaging zijn vervangen door tests voor waarschuwing en hergroei. De skillsynchronisatie en de registerguard slaagden.
 - **Praktische onderhoudsproef.** Voeg in een tijdelijke kopie, direct onder de eerste kop, een regel van
   63 ASCII-letters plus newline toe aan de root en 95 plus newline aan FunctionApp. Draai de guard met
   precies dezelfde plafonds. Op de nulmeting geeft dit drie fouten en exit 1. Op de kandidaat geeft dit
@@ -131,6 +143,10 @@ python3 scripts/dev/controleer-instructielading.py
   de rootstub en de rootbron. Vanuit de submap toont een schoon tijdelijk profiel beide stubs en de
   submapbron. Met toestemming voor externe imports verschijnt ook de rootbron. De laadgids bevat tevens
   de test voor laden op aanvraag, canaries en andere clients.
+- **Releasecontrole.** De laatste proef vereist PowerShell 7 en jq. Ze voert de opdrachten uit R6 en R7
+  uit met gesimuleerde Git-, GitHub- en browserresultaten. De 32 gevallen omvatten een ontbrekende job,
+  een overgeslagen actieve migratie, een ontbrekende merge-SHA en een gewijzigde main vóór of na de
+  browsercheck of bij de tag. Een productiebrowser en echte tag vallen buiten deze proef.
 - **Inhoudelijke beslissing.** Laat Claude per rij de oude en nieuwe beslisuitkomst vergelijken. Leg prioriteit,
   regel, bewijs en vereiste correctie op de aangeboden SHA vast. Toets in het bijzonder een rode Security Gate,
   een gewijzigde review-SHA, een onverholpen bevinding, een onbevoegde deploy, een overgeslagen actieve migratie,
