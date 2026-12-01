@@ -1595,3 +1595,9 @@ runtimegedrag heeft geaccepteerd; de applicatie leest die waarden na deze wijzig
 De audit bevat alleen velden waarvan de ruwe oude en nieuwe waarde verschillen; schakelaars
 worden daarin als `0`/`1` vastgelegd. Het reviewadres wordt vóór opslag van de audit geredigeerd
 tot `[ingesteld]` of `[niet ingesteld]`.
+
+### KNVB-kalenderbijlage bij verzetten zonder datum
+
+De kalender bij een automatisch herplanantwoord volgt de regio van het team voor het wedstrijdseizoen.
+Zonder teamkeuze geldt de clubregio. De classificatie bewaart regio en seizoen samen, ook als het antwoord later
+wordt afgehandeld. Alleen een beschikbare PDF voor precies die combinatie wordt meegestuurd en genoemd.

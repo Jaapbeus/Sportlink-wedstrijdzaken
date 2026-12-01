@@ -17,6 +17,37 @@ namespace SportlinkFunction.Admin;
 /// </summary>
 public static class AdminTeamKenmerkenFunction
 {
+    [Function("AdminTeamKalenderOverzicht")]
+    public static Task<IActionResult> KalenderOverzicht(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalenderinstellingen")] HttpRequest req,
+        FunctionContext context)
+    {
+        var log = context.GetLogger("AdminTeamKalenderOverzicht");
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkalenders ophalen", clubCode =>
+        {
+            var cs = SystemUtilities.DatabaseConfig.ConnectionString;
+            return TeamKalenderRegioEndpointCore.OverzichtAsync(new SqlServerTeamRoosterPoort(cs, clubCode, log),
+                req.Query["seizoen"].ToString(), NederlandseBedrijfsKlok.Vandaag(),
+                seizoen => AdminTeamKenmerkenRepository.GetKenmerkenAsync(clubCode, cs, seizoen));
+        });
+    }
+
+    [Function("AdminTeamKalenderRegioPut")]
+    public static Task<IActionResult> ZetKalenderRegio(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/kalenderregio")] HttpRequest req,
+        int teamId, FunctionContext context)
+    {
+        var log = context.GetLogger("AdminTeamKalenderRegioPut");
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkalender opslaan", clubCode =>
+            BoundedRequestBodyReader.ExecuteJsonAsync<TeamKalenderRegioAanvraag>(req, aanvraag =>
+            {
+                var cs = SystemUtilities.DatabaseConfig.ConnectionString;
+                return TeamKalenderRegioEndpointCore.ZetAsync(aanvraag, teamId,
+                    new SqlServerTeamRoosterPoort(cs, clubCode, log).HaalSeizoenenOpAsync,
+                    (seizoen, regio) => AdminTeamKenmerkenRepository.ZetRegioAsync(clubCode, cs, teamId, seizoen, regio));
+            }));
+    }
+
     [Function("AdminTeamKenmerkenGet")]
     public static Task<IActionResult> Get(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kenmerken")] HttpRequest req,

@@ -5116,6 +5116,7 @@ Additief, op beide tiers (zelfde kolommen; Postgres in `public` met kleine lette
 
 | Postgres | SQL Server | Inhoud |
 |---|---|---|
+| `teamkalenderregio` | `TeamKalenderRegio` | Expliciete KNVB-regio per club, team en seizoen. De samengestelde sleutel voorkomt dubbele keuzes. Een ontbrekende rij laat de clubinstelling gelden. Postgres-migratie 063 schakelt RLS in. |
 | `knvbkalenderspoordag` | `KnvbKalenderSpoorDag` | Per seizoen, regio, spoor en datum het dagtype (`Competitie`, `Beker`, `Inhaal`, `InhaalOfBeker`, `Vrij`, `NC`) en de fase |
 | `knvbkalenderversie` | `KnvbKalenderVersie` | Per seizoen, regio en spoor de status (`gecontroleerd`, `concept`, `alleen-startdatum`), startdatum, bronversie en controledatum. Geen rij = kalender ontbreekt |
 | `teamsnipperdag` | `TeamSnipperdag` | Per club, team en seizoen of de snipperdag is gebruikt; zonder gebruikersnaam |

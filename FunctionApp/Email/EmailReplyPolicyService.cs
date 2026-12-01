@@ -38,11 +38,7 @@ internal sealed class EmailReplyPolicyService
     {
         var haken = new ReplyTierHaken(
             async team => (await PlannerDataAccess.GetTeamleiderContactAsync(team))?.Emailadres,
-            async regio =>
-            {
-                var seizoen = await SystemUtilities.SeasonHelper.GetCurrentKnvbSeizoenAsync(log);
-                return string.IsNullOrWhiteSpace(seizoen) ? null : await KnvbPdfService.GetKalenderPdfAsync(regio, seizoen, log);
-            },
+            (regio, seizoen) => KnvbPdfService.GetKalenderPdfAsync(regio, seizoen, log),
             ExtraheerGraphStatusCode,
             _teamContactDoorstuur ?? TeamContactDoorstuurAfhandeling.MaakStandaardDoorstuur(
                 () => new SqlTeamContactDoorstuurPersistentie(

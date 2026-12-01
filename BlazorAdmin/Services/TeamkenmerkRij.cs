@@ -16,12 +16,17 @@ public sealed class TeamkenmerkRij
         Opgeslagen = opgeslagen;
         Categorie = Normaliseer(opgeslagen.Categorie);
         SnipperdagGebruikt = opgeslagen.SnipperdagGebruikt;
+        KalenderRegio = opgeslagen.KalenderRegio ?? "";
     }
 
     public TeamKenmerkDto Opgeslagen { get; private set; }
 
     /// <summary>De gekozen categorie: <c>""</c> (leeg), <c>"A"</c> of <c>"B"</c>.</summary>
     public string Categorie { get; set; }
+
+    public string KalenderRegio { get; set; }
+    public bool RegioGewijzigd => KalenderRegio != (Opgeslagen.KalenderRegio ?? "");
+    public string? RegioVoorOpslaan => KalenderRegio.Length == 0 ? null : KalenderRegio;
 
     public bool SnipperdagGebruikt { get; set; }
 
@@ -33,7 +38,7 @@ public sealed class TeamkenmerkRij
 
     public bool CategorieGewijzigd => Categorie != Normaliseer(Opgeslagen.Categorie);
     public bool SnipperdagGewijzigd => SnipperdagGebruikt != Opgeslagen.SnipperdagGebruikt;
-    public bool IsGewijzigd => CategorieGewijzigd || SnipperdagGewijzigd;
+    public bool IsGewijzigd => CategorieGewijzigd || SnipperdagGewijzigd || RegioGewijzigd;
 
     /// <summary>Body-waarde voor de categorie-PUT: <c>null</c> voor leeg.</summary>
     public string? CategorieVoorOpslaan => Categorie.Length == 0 ? null : Categorie;
@@ -59,10 +64,11 @@ public sealed class TeamkenmerkRij
     {
         Categorie = Normaliseer(Opgeslagen.Categorie);
         SnipperdagGebruikt = Opgeslagen.SnipperdagGebruikt;
+        KalenderRegio = Opgeslagen.KalenderRegio ?? "";
     }
 
     /// <summary>Foutmelding bij een geweigerde of mislukte opslag; 403 krijgt de rolboodschap.</summary>
     public static string FoutTekst(int statusCode, string? serverFout) => statusCode == 403
-        ? "Alleen een beheerder of wedstrijdzaken mag categorie en snipperdag wijzigen."
+        ? "Alleen een beheerder of wedstrijdzaken mag de teamkenmerken wijzigen."
         : serverFout ?? "Opslaan mislukt.";
 }

@@ -117,6 +117,16 @@ public sealed partial class SqlServerTeamRoosterPoort : ITeamRoosterPoort
 
     private static DateTimeOffset Utc(DateTime dbWaarde) => new(DateTime.SpecifyKind(dbWaarde, DateTimeKind.Utc));
 
+    public async Task<string?> HaalTeamRegioOpAsync(int teamId, string seizoen)
+    {
+        await using var conn = await OpenAsync();
+        await using var cmd = Command(conn, @"SELECT Regio FROM dbo.TeamKalenderRegio
+            WHERE ClubCode = @clubCode AND TeamId = @teamId AND Seizoen = @seizoen");
+        cmd.Parameters.AddWithValue("@teamId", teamId);
+        cmd.Parameters.Add("@seizoen", System.Data.SqlDbType.VarChar, 9).Value = seizoen;
+        return await cmd.ExecuteScalarAsync() as string;
+    }
+
     public async Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync()
     {
         await using var conn = await OpenAsync();

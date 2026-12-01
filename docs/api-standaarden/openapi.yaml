@@ -34,7 +34,7 @@ info:
     `/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.
 
     Alle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.
-  version: 3.21.0.0
+  version: 3.21.1.0
   contact:
     name: Sportlink Wedstrijdzaken
     url: https://github.com/jaapbeus/Sportlink-wedstrijdzaken
@@ -862,6 +862,11 @@ components:
           description: Handmatige categorie; null telt als B (standaard).
         snipperdagGebruikt:
           type: boolean
+
+        kalenderRegio:
+          type: string
+          nullable: true
+          description: Expliciete regiokeuze voor dit seizoen. Bij ontbreken volgt het team de clubregio.
 
     TeamRoosterResponse:
       type: object
@@ -6422,6 +6427,93 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /beheer/teams/kalenderinstellingen:
+    get:
+      tags: [beheer]
+      operationId: getTeamKalenderInstellingen
+      summary: Kalenderinstellingen en teamkenmerken voor het gekozen clubseizoen
+      parameters:
+        - name: seizoen
+          in: query
+          schema:
+            type: string
+          description: Zonder seizoen selecteert de server het huidige of eerstvolgende seizoen.
+      security:
+        - easyAuth: []
+      responses:
+        '200':
+          description: Kenmerken per team
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  seizoen:
+                    type: string
+                    nullable: true
+                  clubRegio:
+                    type: string
+                    nullable: true
+                  seizoenen:
+                    type: array
+                    items:
+                      type: string
+                  teams:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TeamKenmerk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /beheer/teams/{teamId}/kalenderregio:
+    put:
+      tags: [beheer]
+      operationId: zetTeamKalenderRegio
+      summary: Regio van één team voor één seizoen wijzigen of wissen
+      security:
+        - easyAuth: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seizoen, regio]
+              properties:
+                seizoen:
+                  type: string
+                  example: "2026/2027"
+                regio:
+                  type: string
+                  nullable: true
+                  enum: [West, Noord, Oost, Zuid, Landelijk, LandelijkJeugd, null]
+                  description: Geef null mee om opnieuw de clubstandaard te volgen.
+      responses:
+        '200':
+          description: Opgeslagen
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '500':
           $ref: '#/components/responses/InternalServerError'
 

@@ -112,6 +112,8 @@ verwerking plaats.
 | `GET` | `/beheer/teams` | **Admin** | Teamlijst ophalen |
 | `GET` | `/beheer/teams/keuzelijst` | **Admin/User** | Actieve teams met `teamId` + canonieke naam, voor het koppelen van een teamtekst aan een team (#1568); sinds #2032 voor elke ingelogde gebruiker leesbaar (de Teamrooster-pagina gebruikt hem). Met `?voor=teamrooster` zonder teams met een andere speeldag dan de club (#2045) |
 | `GET` | `/beheer/teams/kenmerken` | **Admin/Wedstrijdzaken** | Per team `teamId`, `teamnaam`, `leeftijdsCategorie`, `categorie` (`A`/`B`/`null`) en `snipperdagGebruikt`, voor het seizoen dat de datum van vandaag bevat (#2032) |
+| `GET` | `/beheer/teams/kalenderinstellingen` | **Admin/Wedstrijdzaken** | Optioneel `?seizoen=2026/2027`. Geeft `seizoen`, `seizoenen`, `clubRegio` en `teams` met de eventuele expliciete `kalenderRegio`. Een onbekend clubseizoen geeft 400. |
+| `PUT` | `/beheer/teams/{teamId}/kalenderregio` | **Admin/Wedstrijdzaken** | Body `{"seizoen":"2026/2027","regio":"Oost"}`. Met `"regio":null` volgt het team weer de clubstandaard. Een ongeldig seizoen of een ongeldige regio geeft 400, een team buiten de club 404. |
 | `PUT` | `/beheer/teams/{teamId}/categorie` | **Admin/Wedstrijdzaken** | Body `{ "categorie": "A"\|"B"\|null }`; `null` of leeg wist de keuze (telt als B, standaard); iets anders geeft `400` (#2032) |
 | `PUT` | `/beheer/teams/{teamId}/snipperdag` | **Admin/Wedstrijdzaken** | Body `{ "gebruikt": true\|false, "seizoen": "jjjj/jjjj" }`; `seizoen` is optioneel (leeg = het seizoen dat de datum van vandaag bevat) en moet een seizoen van de club zijn, anders `400`; er wordt geen gebruikersnaam bewaard (#2032) |
 | `GET` | `/beheer/templates` | **Admin** | Alle e-mailtemplates per berichttype ophalen |

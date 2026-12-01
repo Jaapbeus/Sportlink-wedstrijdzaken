@@ -54,6 +54,24 @@ public class KnvbKalenderSeedConformiteitTests
     private static List<string> SqlServerRijen() => Rijen(SqlServerRij, Lees("Database/Script.PostDeployment1.sql"));
 
     [Fact]
+    public void OostSeniorenBSchema12_BeideTiersZaaienDezelfde43Datums()
+    {
+        const string spoor = "senioren-b-schema12";
+        var patroon = new Regex(@"\('2026/2027', 'Oost', 'senioren-b-schema12', '(?<datum>[\d-]+)', '(?<type>[A-Za-z]+)'(?:, NULL)?\)");
+        Dictionary<string, string> Oost(string pad) => patroon.Matches(Lees(pad))
+            .ToDictionary(m => m.Groups["datum"].Value, m => m.Groups["type"].Value);
+
+        var postgres = Oost("Database.Postgres/migrations/063_teamkalenderregio.sql");
+        postgres.Should().HaveCount(43);
+        Oost("Database/Script.PostDeployment1.sql").Should().BeEquivalentTo(postgres);
+        postgres["2026-12-19"].Should().Be("InhaalOfBeker");
+        postgres["2027-01-09"].Should().Be("Vrij");
+        postgres["2027-04-24"].Should().Be("Competitie");
+        postgres["2027-05-17"].Should().Be("InhaalOfBeker");
+        PostgresRijen().Should().Contain($"{spoor}|2026-12-19|Vrij|NULL");
+    }
+
+    [Fact]
     public void BeideTiers_ZaaienDezelfde481CellenZonderDubbeleSleutel()
     {
         var postgres = PostgresRijen();

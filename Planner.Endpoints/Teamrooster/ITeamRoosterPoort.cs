@@ -8,7 +8,10 @@ namespace Planner.Endpoints.Teamrooster;
 public sealed record RoosterTeam(int TeamId, string Naam, string? LeeftijdsCategorie, string? HandmatigeCategorie);
 
 /// <summary>Clubinstellingen voor het rooster; <paramref name="KnvbRegio"/> null of leeg = geen kalender te zoeken.</summary>
-public sealed record RoosterClubInstellingen(DayOfWeek Speeldag, bool DoordeweeksToegestaan, string? KnvbRegio);
+public sealed record RoosterClubInstellingen(DayOfWeek Speeldag, bool DoordeweeksToegestaan, string? KnvbRegio)
+{
+    public string? IngesteldeKalenderRegio => string.IsNullOrWhiteSpace(KnvbRegio) ? null : KnvbRegio.Trim();
+}
 
 /// <summary>
 /// Eén veldcontrole voor één datum. <paramref name="GewensteAanvang"/> en <paramref name="Dagdeel"/> mogen null zijn;
@@ -41,6 +44,8 @@ public interface ITeamRoosterPoort
 
     /// <summary>De kalender van seizoen + regio + spoor, of null als er geen versie bestaat.</summary>
     Task<SpoorKalender?> HaalKalenderOpAsync(string seizoen, string regio, string spoor);
+
+    Task<string?> HaalTeamRegioOpAsync(int teamId, string seizoen);
 
     Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync();
 

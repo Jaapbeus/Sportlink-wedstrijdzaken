@@ -25,7 +25,7 @@ public partial class HerplanRoosterGewensteDatumTests
         public HerplanTierFuncties Funcs => new(
             datum => { VeldChecks.Add(datum); return Task.FromResult(Beschikbaarheid()); },
             _ => Task.FromResult<object?>(new { alternatieven = 0 }),
-            () => Task.FromResult<string?>(null));
+            false);
     }
 
     /// <summary>Bron die de catalogustekst met de echte placeholders invult: de mailtekst zonder databasetier.</summary>

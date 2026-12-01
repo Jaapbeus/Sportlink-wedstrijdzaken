@@ -5010,3 +5010,80 @@ BEGIN
     PRINT 'dbo.PouleSpeelschema aangemaakt.';
 END
 GO
+
+-- #2052: teamregio per seizoen en brongegevens voor Oost, senioren B schema 12.
+IF OBJECT_ID('dbo.TeamKalenderRegio', 'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[TeamKalenderRegio] (
+        [ClubCode] NVARCHAR(20) NOT NULL,
+        [TeamId] INT NOT NULL,
+        [Seizoen] VARCHAR(9) NOT NULL,
+        [Regio] VARCHAR(20) NOT NULL,
+        CONSTRAINT [PK_TeamKalenderRegio] PRIMARY KEY ([ClubCode], [TeamId], [Seizoen]),
+        CONSTRAINT [FK_TeamKalenderRegio_Teams] FOREIGN KEY ([TeamId]) REFERENCES [dbo].[Teams] ([TeamId]) ON DELETE CASCADE,
+        CONSTRAINT [CK_TeamKalenderRegio_Regio] CHECK ([Regio] IN ('West','Oost','Noord','Zuid','Landelijk','LandelijkJeugd'))
+    );
+END
+GO
+
+INSERT INTO dbo.KnvbKalenderSpoorDag (Seizoen,Regio,Spoor,Datum,Dagtype,Fase)
+SELECT v.Seizoen,v.Regio,v.Spoor,v.Datum,v.Dagtype,NULL
+FROM (VALUES
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-08-15', 'Vrij'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-08-22', 'Vrij'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-08-29', 'Beker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-09-05', 'Beker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-09-12', 'Beker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-09-19', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-09-26', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-03', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-10', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-17', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-24', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-31', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-11-07', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-11-14', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-11-21', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-11-28', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-12-05', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-12-12', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-12-19', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-01-09', 'Vrij'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-01-16', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-01-23', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-01-30', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-02-06', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-02-13', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-02-20', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-02-27', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-06', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-13', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-20', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-27', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-29', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-04-03', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-04-10', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-04-17', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-04-24', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-01', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-08', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-15', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-17', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-22', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-29', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-06-05', 'InhaalOfBeker')
+) v(Seizoen,Regio,Spoor,Datum,Dagtype)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.KnvbKalenderSpoorDag d WHERE d.Seizoen=v.Seizoen AND d.Regio=v.Regio AND d.Spoor=v.Spoor AND d.Datum=v.Datum);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.KnvbKalenderVersie WHERE Seizoen='2026/2027' AND Regio='Oost' AND Spoor='senioren-b-schema12')
+    INSERT INTO dbo.KnvbKalenderVersie (Seizoen,Regio,Spoor,Status,Startdatum,Bronversie) VALUES
+    ('2026/2027','Oost','senioren-b-schema12','concept','2026-09-19','KNVB Oost 2026/2027, senioren categorie B schema 12');
+GO
+
+-- #2052: volledige bronvergelijking (43 datums) en eigenaarssteekproef op 1 december 2026:
+-- 19 dec. inhaal/beker, 9 jan. vrij, 24 apr. competitie en pinkstermaandag 17 mei inhaal/beker.
+UPDATE dbo.KnvbKalenderVersie
+SET status='gecontroleerd', gecontroleerdop='2026-12-01'
+WHERE seizoen='2026/2027' AND regio='Oost' AND spoor='senioren-b-schema12' AND status='concept';
+GO

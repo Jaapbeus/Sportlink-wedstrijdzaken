@@ -1,4 +1,6 @@
+using FunctionApp.Postgres.Planner;
 using FunctionApp.Postgres.Planner.Repositories;
+using Microsoft.Extensions.Logging;
 using FunctionApp.Postgres.Sportlink;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -19,6 +21,37 @@ namespace FunctionApp.Postgres.Admin;
 /// </summary>
 public static class AdminTeamKenmerkenFunction
 {
+    [Function("AdminTeamKalenderOverzicht")]
+    public static Task<IActionResult> KalenderOverzicht(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalenderinstellingen")] HttpRequest req,
+        FunctionContext context)
+    {
+        var log = context.GetLogger("AdminTeamKalenderOverzicht");
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkalenders ophalen", clubCode =>
+        {
+            var cs = PostgresDatabaseConfig.ConnectionString;
+            return TeamKalenderRegioEndpointCore.OverzichtAsync(new PostgresTeamRoosterPoort(cs, clubCode, log),
+                req.Query["seizoen"].ToString(), NederlandseBedrijfsKlok.Vandaag(),
+                seizoen => TeamKenmerkRepository.HaalKenmerkenOpAsync(cs, clubCode, seizoen ?? ""));
+        });
+    }
+
+    [Function("AdminTeamKalenderRegioPut")]
+    public static Task<IActionResult> ZetKalenderRegio(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/kalenderregio")] HttpRequest req,
+        int teamId, FunctionContext context)
+    {
+        var log = context.GetLogger("AdminTeamKalenderRegioPut");
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkalender opslaan", clubCode =>
+            BoundedRequestBodyReader.ExecuteJsonAsync<TeamKalenderRegioAanvraag>(req, aanvraag =>
+            {
+                var cs = PostgresDatabaseConfig.ConnectionString;
+                return TeamKalenderRegioEndpointCore.ZetAsync(aanvraag, teamId,
+                    new PostgresTeamRoosterPoort(cs, clubCode, log).HaalSeizoenenOpAsync,
+                    (seizoen, regio) => TeamKenmerkRepository.ZetRegioAsync(cs, clubCode, teamId, seizoen, regio));
+            }));
+    }
+
     [Function("AdminTeamKenmerkenGet")]
     public static Task<IActionResult> Get(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kenmerken")] HttpRequest req,
