@@ -1,0 +1,82 @@
+@page "/knvb-kalender"
+@inherits ClubSelectorPageBase
+
+<PageTitle>KNVB-speeldagenkalender</PageTitle>
+
+<h1>KNVB-speeldagenkalender</h1>
+
+<div class="d-flex flex-wrap gap-3 align-items-end mb-3">
+    @if (_seizoenen.Count > 0)
+    {
+        <div>
+            <label for="grid-seizoen" class="form-label">Seizoen</label>
+            <select id="grid-seizoen" class="form-select" value="@_seizoen"
+                    @onchange="e => Navigatie.NavigateTo(PadVoorSeizoen(e.Value?.ToString()))">
+                @foreach (var seizoen in _seizoenen)
+                {
+                    <option value="@seizoen">@seizoen</option>
+                }
+            </select>
+        </div>
+    }
+    @if (_data is { Seizoen: not null })
+    {
+        <div>
+            <label for="grid-team" class="form-label">Team</label>
+            <select id="grid-team" class="form-select" @bind="_teamId">
+                <option value="">Alle teams</option>
+                @foreach (var team in _data.Teams.OrderBy(t => t.Teamnaam, StringComparer.CurrentCultureIgnoreCase))
+                {
+                    <option value="@team.TeamId">@team.Teamnaam</option>
+                }
+            </select>
+        </div>
+        @if (!_teamId.HasValue)
+        {
+            <div>
+                <label for="grid-schema" class="form-label">Competitieschema</label>
+                <select id="grid-schema" class="form-select" @bind="_spoor">
+                    @foreach (var spoor in _sporen)
+                    {
+                        <option value="@spoor">@KalenderGridSelectie.SpoorTekst(spoor)</option>
+                    }
+                    <option value="">Gebruikte teamschema’s</option>
+                </select>
+            </div>
+        }
+    }
+</div>
+
+@if (_laden)
+{
+    <p role="status">Kalender laden…</p>
+}
+else if (_fout is not null)
+{
+    <div class="alert alert-danger" role="alert">@_fout</div>
+    <button class="btn btn-outline-secondary" type="button" @onclick="() => LaadAsync(_seizoen)">Opnieuw laden</button>
+    @if (GevraagdSeizoen is not null)
+    {
+        <a class="ms-2" href="knvb-kalender">Naar het huidige seizoen</a>
+    }
+}
+else if (_data?.Seizoen is null)
+{
+    <p>Er is geen seizoen ingesteld voor deze club.</p>
+}
+else if (_data.Teams.FirstOrDefault(t => t.TeamId == _teamId) is { Regio: null })
+{
+    <p>Er is geen KNVB-regio ingesteld voor dit team of de club.</p>
+}
+else
+{
+    var kolommen = KalenderGridSelectie.Kolommen(_data, _teamId, _spoor);
+    @if (kolommen.Count == 0)
+    {
+        <p>Er zijn geen teamkalenders voor deze selectie.</p>
+    }
+    else
+    {
+        <KnvbKalenderTabel Kolommen="@kolommen" Seizoen="@_data.Seizoen" />
+    }
+}

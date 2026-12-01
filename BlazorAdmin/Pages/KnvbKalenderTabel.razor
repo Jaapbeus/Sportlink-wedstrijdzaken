@@ -1,0 +1,67 @@
+@using System.Globalization
+@using Planner.Shared.Teamrooster
+
+<div class="table-responsive" role="region" aria-label="Kalender per speeldatum" tabindex="0">
+    <table class="table table-sm align-middle kalendergrid">
+        <caption class="visually-hidden">KNVB-speeldagenkalender @Seizoen</caption>
+        <thead>
+            <tr>
+                <th scope="col">Speeldatum</th>
+                @foreach (var kolom in Kolommen)
+                {
+                    <th scope="col">
+                        <span class="d-block">@kolom.Regio</span>
+                        <span class="d-block">@KalenderGridSelectie.SpoorTekst(kolom.Spoor)</span>
+                        <span class="d-block fw-normal small">@StatusTekst(kolom)</span>
+                        @if (kolom.PdfUrl is { Length: > 0 } url)
+                        {
+                            <a class="small" href="@url" target="_blank" rel="noopener noreferrer"
+                               aria-label="KNVB-PDF @kolom.Regio @Seizoen (opent in een nieuw tabblad)">PDF @kolom.Regio</a>
+                        }
+                        else
+                        {
+                            <span class="d-block small fw-normal">Geen PDF beschikbaar</span>
+                        }
+                    </th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (_rijen.Count == 0)
+            {
+                <tr><td colspan="@(Kolommen.Count + 1)">Geen speeldatums beschikbaar voor deze selectie.</td></tr>
+            }
+            @foreach (var rij in _rijen)
+            {
+                <tr @key="rij.Datum">
+                    <th scope="row">
+                        <time datetime="@rij.Datum.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)">@DatumTekst(rij.Datum)</time>
+                        @if (rij.VerschillendeSporen.Count > 0)
+                        {
+                            <span class="kalender-verschil">Verschil</span>
+                        }
+                    </th>
+                    @for (int i = 0; i < Kolommen.Count; i++)
+                    {
+                        var kolom = Kolommen[i];
+                        var dag = rij.Cellen[i];
+                        <td class="@(rij.VerschillendeSporen.Contains(kolom.Spoor) ? "kalender-afwijkend" : null)">
+                            @if (dag is null)
+                            {
+                                <span class="text-muted">Geen dagtype bekend</span>
+                            }
+                            else
+                            {
+                                @DagtypeTekst(dag.Dagtype)
+                                @if (dag.Fase is { } fase)
+                                {
+                                    <span class="small"> · fase @fase</span>
+                                }
+                            }
+                        </td>
+                    }
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
