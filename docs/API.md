@@ -1027,10 +1027,13 @@ Het JSON-antwoord is een array, of met `?status=true` een envelop `{ "sportlink"
 Met `status=true&bevriezen=true` is de wedstrijdlijst bij uitval leeg en vermeldt de envelop de reden.
 Bij een koppeling die aandacht vraagt bevat de status ook `koppelingHerstelNodig`. De pagina toont haar
 laatst geslaagde stand van dezelfde club en dag. Bestaande JSON-aanroepen behouden de databaseweergave
-bij uitval en vermelden dat deze kopie kan afwijken van Sportlink. Bij demo, een uitgeschakelde extensie
-en geblokkeerd uitgaand verkeer blijft de bestaande statustoelichting behouden. Bij een ontbrekende
-accommodatie of client blijft de databaseweergave beschikbaar, ook met `bevriezen=true`. De status
-vermeldt in die situaties zowel de ontbrekende instelling als de mogelijke afwijking van de databasekopie.
+bij uitval en vermelden dat deze kopie kan afwijken van Sportlink. Ook met `bevriezen=true` blijft de
+databaseweergave beschikbaar bij de democlub (`Democlub`), een uitgeschakelde extensie (`ExtensieUit`),
+geblokkeerd uitgaand verkeer (`EgressGeblokkeerd`), een ontbrekende accommodatie (`GeenAccommodatie`)
+of een niet-geconfigureerde Sportlink-client (`ClientNietGeconfigureerd`).
+Bij de eerste drie redenen blijft de bestaande statustoelichting behouden. Bij een ontbrekende
+accommodatie of niet-geconfigureerde client vermeldt de status zowel de ontbrekende instelling als
+de mogelijke afwijking van de databasekopie.
 Delen als HTML of PDF vraagt bij Sportlink een actuele stand op. Bij uitval geeft de server 409 met de melding
 "Synchronisatie mislukt - planning mogelijk niet actueel".
 
