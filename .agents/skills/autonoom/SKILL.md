@@ -58,13 +58,21 @@ actuele `main`. Ontbrekend of mislukt bewijs blokkeert succesmelding en tag. De 
 
 ## Fase 0.5 — Securitytriage (verplicht, vóór ander werk)
 
-Niet optioneel. De triage zelf moet slagen voordat je verdergaat; een open securityissue van een ander
-stopt je eigen toegewezen werk niet, maar houdt de release dicht.
+Niet optioneel. De triage zelf moet slagen voordat je verdergaat. Elk open securityissue zonder
+`status: awaiting-release` is een blokkade tot het is opgelost of de eigenaar anders beslist. Wat je in
+de tussentijd nog mag doen hangt af van wie de eigenaar van dat issue is.
 
 - Haal op: `gh issue list --state open --label "type: security" --json number,title,labels,body`, en herhaal de query voor het legacylabel `security`. Dat label is nog in gebruik, dus één lege query bewijst geen lege wachtrij. Maak geen nieuwe legacylabels.
 - Een query- of toegangsfout is geen groene triage: ❌, stop en meld. Controleer daarnaast de Security Gate en open alerts via de releaseprocedure.
-- Beoordeel elk open securityissue. Implementeer (fase 2) alleen wat vooraf aan jou is toegewezen en niet overlapt: prioriteit geeft geen eigenaarschap. `status: awaiting-release` blijft terecht open en start geen nieuwe implementatie.
-- Niet autonoom oplosbaar, niet toegewezen of van een andere sessie: meld de blokkade aan de eigenaar, zonder werkclaim en zonder andermans labels te wijzigen. Werk daarna door aan je eigen toegewezen scope. De release blijft geblokkeerd tot de securitypoort groen is; bouw niet zelf andermans fix om dat op te heffen.
+- Beoordeel elk open securityissue en bepaal per issue het geval uit de tabel. Prioriteit geeft geen eigenaarschap. Meld elke blokkade aan de eigenaar, zonder werkclaim en zonder andermans labels te wijzigen.
+
+| Geval (beide query's geslaagd) | Wat je doet |
+|---|---|
+| `status: awaiting-release` | Geen blokkade: de fix staat in `develop` en gaat mee met de release. Het issue blijft terecht open; niet opnieuw implementeren. |
+| Vooraf aan jou toegewezen, zonder overlap, autonoom oplosbaar | Eerst oplossen via fase 2, vóór ander werk. |
+| Vastgesteld van een andere sessie (vastgelegde implementer of claim) | Melden. Je eigen toegewezen werk gaat door en de release blijft dicht. Bouw niet zelf andermans fix om dat op te heffen. |
+| Aan jou toegewezen maar niet autonoom oplosbaar, of eigenaarschap niet vastgesteld of overlappend | Melden en stoppen (❌): geen ander werk tot de eigenaar beslist. |
+
 - Niets open en beide query's geslaagd: ✅ voor de issue-triage. Dat bewijst niets over Security Gate of release-securitypoort; die blijven verplicht.
 
 ## Fase 1 — Triage
@@ -94,6 +102,7 @@ Volg per issue de Ontwikkelcyclus uit `AGENTS.md` (stap 1–5). Deze cyclus voeg
 - **Branches.** Kleine, samenhangende issues (zelfde laag, zelfde pagina) mogen in één branch en PR; een grote feature of architectuurwijziging krijgt een eigen branch. Eén implementer per batch.
 - **FunctionApp-C# gewijzigd.** Herstart je eigen FunctionApp (`./scripts/dev/Stop-Debug.ps1`, dan `./scripts/dev/Start-Debug.ps1`, dat zelf op `/api/health` wacht): de isolated worker kent geen hot reload. Alleen met reservering.
 - **Docs (stap 2b).** Een GUI-wijziging, ook alleen tekst, betekent altijd `docs/BEHEERDER-HANDLEIDING.md` nalopen. CHANGELOG in de juiste sectie (`Added`/`Fixed`/`Changed`/`Security`), geschreven voor de gebruiker: "Beheerders kunnen nu X", niet "Methode Y aangepast".
+- **PR openen.** Zonder terminalinvoer, met een vooraf op regel 4a gecontroleerde tekst in een bestand: `gh pr create --draft --base develop --title "<type>(#<nr>): …" --body-file <pr-tekst>`. Alleen een urgente productiefix vanaf `origin/main` gebruikt `--base main`; volg daarna de backportregel.
 - **Review en merge.** De PR blijft draft tot CI groen is en de andere agent de actuele head-SHA reviewde. Mergen naar `develop` volgens [Zelfmerge](references/zelfmerge.md); `main` alleen via fase 3.5. Bouw je een hotfix-PR naar `main`, doorloop dan ook [Stap F](references/main-checklist.md); de merge blijft bij de eigenaar.
 - **CI rood.** Rode Security Gate of AVG-schending: stop en meld direct. Buildfouten na drie fixpogingen: stop. Behoud branch en worktree, laat de PR draft en rapporteer fout, checks, werkstatus en open besluit. Geen `checkout main`, branch- of remote-verwijdering of terugdraaien van andermans werk.
 - **Issue sluiten.** Niet zelf (enige uitzondering: de hotfixregel in `AGENTS.md`, Labels): `close-released-issues.yml` doet dat bij de release-tag en ruimt ook de statuslabels op (een handmatige close laat `status: awaiting-release` achter). Meld een issue pas als gesloten na een groene run (`gh run list --workflow close-released-issues.yml --limit 1 --json conclusion`); tot dan blijft het open.
@@ -105,7 +114,7 @@ werk zijn bijgekomen via Dependabot, securityscans, CI-alerts of de eigenaar.
 
 - Nieuwe issues: inventariseer; implementeer alleen binnen de toegewezen, niet-overlappende scope.
 - Wachtte op de eigenaar en heeft nu genoeg context: herclassificeer.
-- Nieuwe securityissues of -alerts: hoge prioriteit; rapporteer ze en voer alleen toegewezen taken uit.
+- Nieuwe securityissues of -alerts: hoge prioriteit; rapporteer ze en pas per issue de gevallen van fase 0.5 toe.
 
 Herhaal ophalen, classificeren en fase 2 zolang er toegewezen uitvoerbare issues zijn; ga pas naar fase 3
 als die scope af is. Rapporteer wat verder openstaat en neem geen werk van anderen over om de lijst leeg
@@ -123,9 +132,15 @@ Na afronding van de toegewezen PR's en groene CI:
 
 Zonder `--release`: sla over en meld "✅ Toegewezen ontwikkelscope afgerond. Start `/release` (of
 `/autonoom --release`) als je klaar bent om naar productie te gaan." Rapporteer afzonderlijk welke PR's
-via de zelfmerge-regel naar `develop` gingen en welke op een eigenaarspunt wachten.
+via de zelfmerge-regel naar `develop` gingen en welke op een eigenaarspunt wachten, en noem een
+openstaande securityblokkade uit fase 0.5.
 
-Met `--release` van de eigenaar: lees [Stap F](references/main-checklist.md) en voer de skill `release`
+Met `--release` van de eigenaar: herhaal eerst de securitytriage van fase 0.5. Staat er nog een blokkade
+open (elk open securityissue zonder `status: awaiting-release`, van wie dan ook), dan start je de release
+niet, ook niet als de controles van `/release` zelf groen zouden zijn: meld het aan de eigenaar. Een issue
+met `status: awaiting-release` houdt de release niet tegen; de release levert die fix juist uit.
+
+Is de triage vrij: lees [Stap F](references/main-checklist.md) en voer de skill `release`
 volledig uit (Claude Code: `Skill({ skill: "release" })`; Codex: lees de `release`-skill uit de repository).
 Hier staat bewust geen kopie van de releasestappen: één procedure op één plek loopt niet uit de pas.
 Geef `--dry-run` door als de eigenaar om een proefrun vroeg. Toets vóór de merge naar `main` elk punt van
@@ -172,7 +187,7 @@ als niet uitgevoerd, nooit als leeg of geslaagd.
 | Onderdeel | Velden |
 |---|---|
 | Fase 0 — Voorbereiding | PR's gemerged · branches opgeruimd · main up-to-date · deploy-workflow (run, uitslag per job) · productie-GUI (rendercheck of "verificatie ontbreekt") |
-| Fase 0.5 — Security | open bij start · opgelost · geblokkeerd (wacht op eigenaar) · status ✅ schoon / ❌ triage mislukt of release geblokkeerd, eigenaarsactie vereist |
+| Fase 0.5 — Security | open bij start · opgelost · geblokkeerd (wacht op eigenaar) · status ✅ schoon / ⚠️ blokkade van een andere sessie, release dicht / ❌ gestopt, eigenaarsactie vereist |
 | Fase 1 — Issues | uitgevoerd klein · uitgevoerd groot (`--features`) · overgeslagen groot · overgeslagen (wacht op eigenaar) · geblokkeerd |
 | Fase 2 — Implementatie | per issue: wat gedaan, PR-URL, CI-status, gesloten ja/nee |
 | Onvoltooid eigen werk | per issue: reden, behouden branch/worktree, overdracht en eigenaarsbeurt |
