@@ -4,10 +4,6 @@ using System.Text;
 using BlazorAdmin.Models;
 using BlazorAdmin.Pages;
 using BlazorAdmin.Services;
-using Microsoft.AspNetCore.Components;
-using Microsoft.AspNetCore.Components.RenderTree;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.JSInterop;
 using Xunit;
 
@@ -105,7 +101,7 @@ public sealed class InstellingenSyncLogTests
     {
         var handler = new PollSequenceHandler("fail", "running", "fail", "fail", "completed");
         var page = MaakPagina(handler, out var club, out var cache);
-        using var renderer = new TestRenderer();
+        using var renderer = new InlineComponentTestRenderer();
         renderer.Attach(page);
         await club.SelectClubAsync("AAA", "Club A");
         SetField(page, "_syncPollIntervalMilliseconds", 0);
@@ -126,7 +122,7 @@ public sealed class InstellingenSyncLogTests
     {
         var handler = new PollSequenceHandler("fail", "fail", "fail");
         var page = MaakPagina(handler, out var club, out var cache);
-        using var renderer = new TestRenderer();
+        using var renderer = new InlineComponentTestRenderer();
         renderer.Attach(page);
         await club.SelectClubAsync("AAA", "Club A");
         SetField(page, "_syncPollIntervalMilliseconds", 0);
@@ -337,23 +333,6 @@ public sealed class InstellingenSyncLogTests
             };
             return Task.FromResult(response);
         }
-    }
-
-    private sealed class TestRenderer() : Renderer(new ServiceCollection().BuildServiceProvider(), NullLoggerFactory.Instance)
-    {
-        public override Dispatcher Dispatcher { get; } = new InlineDispatcher();
-        public void Attach(IComponent component) => AssignRootComponentId(component);
-        protected override void HandleException(Exception exception) => throw exception;
-        protected override Task UpdateDisplayAsync(in RenderBatch renderBatch) => Task.CompletedTask;
-    }
-
-    private sealed class InlineDispatcher : Dispatcher
-    {
-        public override bool CheckAccess() => true;
-        public override Task InvokeAsync(Action workItem) { workItem(); return Task.CompletedTask; }
-        public override Task InvokeAsync(Func<Task> workItem) => workItem();
-        public override Task<TResult> InvokeAsync<TResult>(Func<TResult> workItem) => Task.FromResult(workItem());
-        public override Task<TResult> InvokeAsync<TResult>(Func<Task<TResult>> workItem) => workItem();
     }
 
     private sealed class LatePollHandler : HttpMessageHandler

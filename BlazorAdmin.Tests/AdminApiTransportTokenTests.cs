@@ -21,7 +21,7 @@ public class AdminApiTransportTokenTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             => throw new AccessTokenNotAvailableException(
                 nav,
-                new AccessTokenResult(AccessTokenResultStatus.RequiresRedirect, null, "authentication/login", new InteractiveRequestOptions { Interaction = InteractionType.GetToken, ReturnUrl = "http://localhost/teams" }),
+                new AccessTokenResult(AccessTokenResultStatus.RequiresRedirect, new AccessToken(), "authentication/login", new InteractiveRequestOptions { Interaction = InteractionType.GetToken, ReturnUrl = "http://localhost/teams" }),
                 Array.Empty<string>());
     }
 

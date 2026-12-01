@@ -27,7 +27,7 @@ public class SyncJobRecoveryCoreTests
 
         cutoff.Should().Be(Nu.AddMinutes(-30));
         verstuurd.Should().Equal(a.JobId, b.JobId);
-        resultaat.Should().Be((Requeued: 2, EnqueueFailed: 0, GaveUp: 1));
+        resultaat.Should().Be((2, 0, 1));
     }
 
     [Fact]
@@ -49,7 +49,7 @@ public class SyncJobRecoveryCoreTests
             NullLogger.Instance);
 
         verstuurd.Should().Equal(b.JobId);
-        resultaat.Should().Be((Requeued: 1, EnqueueFailed: 1, GaveUp: 0));
+        resultaat.Should().Be((1, 1, 0));
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class SyncJobRecoveryCoreTests
             _ => throw new InvalidOperationException("mag niet"),
             NullLogger.Instance);
 
-        resultaat.Should().Be((Requeued: 0, EnqueueFailed: 0, GaveUp: 0));
+        resultaat.Should().Be((0, 0, 0));
     }
 
     [Fact]

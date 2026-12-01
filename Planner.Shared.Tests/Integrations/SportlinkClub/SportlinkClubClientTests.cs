@@ -2772,7 +2772,7 @@ internal sealed class TestLogger : Microsoft.Extensions.Logging.ILogger<Sportlin
 {
     public List<string> AllLogs { get; } = new();
 
-    public IDisposable? BeginScope<TState>(TState state) => null;
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
     public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
 
     public void Log<TState>(
