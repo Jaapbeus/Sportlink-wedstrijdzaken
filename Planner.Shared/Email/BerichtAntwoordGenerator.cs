@@ -416,6 +416,7 @@ public static partial class BerichtAntwoordGenerator
         if (!string.IsNullOrWhiteSpace(classificatie.KnvbNotitie))
             kop += $"KNVB-notitie (AI, niet gecontroleerd; niet in het antwoord): {classificatie.KnvbNotitie}\n";
         kop += TeamroosterReviewRegel(classificatie);
+        kop += TeamroosterWaarschuwingRegel(classificatie);
         return kop + "==================\n\n";
     }
 

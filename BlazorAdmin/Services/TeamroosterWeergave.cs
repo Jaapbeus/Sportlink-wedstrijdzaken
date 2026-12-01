@@ -13,6 +13,10 @@ public static class TeamroosterWeergave
 {
     private static readonly CultureInfo Nl = new("nl-NL");
 
+    /// <summary>Een snipperdag geldt alleen voor categorie B (#2045): bij een team van categorie A staat het vakje uit, een aangevinkte waarde blijft zichtbaar.</summary>
+    public static bool SnipperdagUitgeschakeld(string? categorie)
+        => string.Equals(categorie?.Trim(), "A", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Categorie met herkomst: "A (handmatig)", "B (handmatig)", "B (standaard)". Een leeg veld
     /// of een onbekende bron zonder categorie telt als "B (standaard)".

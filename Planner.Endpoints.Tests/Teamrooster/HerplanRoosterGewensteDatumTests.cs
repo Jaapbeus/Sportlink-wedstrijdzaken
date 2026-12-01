@@ -152,7 +152,16 @@ public partial class HerplanRoosterGewensteDatumTests
 
         json["roosterGewensteDatum"]!.Value<bool>().Should().BeTrue();
         mail.Should().Contain("kunnen we nog niet bevestigen");
-        MagGeenVeldsuggestieBevatten(mail);
+        if (conceptKalender)
+        {
+            // #2045: in reviewmodus mogen de alternatieven uit de conceptkalender komen, met een waarschuwing voor de beoordelaar.
+            json["roosterAantekening"]!["ConceptKalender"]!.Value<bool>().Should().BeTrue();
+            mail.Should().NotContain("Volgens de KNVB-regels");
+        }
+        else
+        {
+            MagGeenVeldsuggestieBevatten(mail);
+        }
         tier.VeldChecks.Should().BeEmpty();
     }
 

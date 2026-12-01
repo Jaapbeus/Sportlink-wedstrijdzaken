@@ -4951,6 +4951,37 @@ WHERE NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderSpoorDag] d
                   WHERE d.[Seizoen] = v.[Seizoen] AND d.[Regio] = v.[Regio] AND d.[Spoor] = v.[Spoor] AND d.[Datum] = v.[Datum]);
 GO
 
+-- #2045: de KNVB-speeldagenkalender veld West 2026/2027 is gecontroleerd (Codex volledige bronvergelijking,
+-- review ronde 4 op PR #2042; eigenaar-steekproef 11 van 11 op 2026-12-01). Alleen rijen met status 'concept';
+-- idempotent. Postgres: migratie 061.
+UPDATE [dbo].[KnvbKalenderVersie]
+   SET [Status] = 'gecontroleerd',
+       [GecontroleerdOp] = '2026-12-01'
+ WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Status] = 'concept';
+GO
+
+-- #2045 nacompetitie: de meerdaagse NC-blokken 1-3 en 8-10 juni 2027 van senioren categorie A (schema 14 en 12),
+-- per dag (Codex-review ronde 1 op PR #2048). Postgres: migratie 062. Idempotent per rij; alleen toevoegen.
+INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+SELECT v.[Seizoen], v.[Regio], v.[Spoor], v.[Datum], v.[DagType], v.[Fase]
+FROM (VALUES
+        ('2026/2027','West','senioren-a-schema14','2027-06-01','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-02','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-03','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-08','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-09','NC',NULL),
+        ('2026/2027','West','senioren-a-schema14','2027-06-10','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-01','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-02','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-03','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-08','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-09','NC',NULL),
+        ('2026/2027','West','senioren-a-schema12','2027-06-10','NC',NULL)
+) AS v ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderSpoorDag] d
+                  WHERE d.[Seizoen] = v.[Seizoen] AND d.[Regio] = v.[Regio] AND d.[Spoor] = v.[Spoor] AND d.[Datum] = v.[Datum]);
+GO
+
 IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2027/2028' AND [Regio] = 'West')
 BEGIN
     INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
@@ -4961,5 +4992,21 @@ BEGIN
         ('2027/2028','West','pupillen','alleen-startdatum','2027-09-04','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL),
         ('2027/2028','West','senioren-a','alleen-startdatum','2027-09-25','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL),
         ('2027/2028','West','senioren-b','alleen-startdatum','2027-09-25','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL);
+END
+GO
+
+-- #2045: speelschema per poule (hoogste speelnummer uit /poule-indeling, alleen 12 of 14) voor het teamrooster
+-- van seniorenteams. Postgres: migratie 060.
+IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE object_id = OBJECT_ID('dbo.PouleSpeelschema'))
+BEGIN
+    CREATE TABLE [dbo].[PouleSpeelschema] (
+        [ClubCode]    NVARCHAR(20) NOT NULL,
+        [PouleCode]   BIGINT       NOT NULL,
+        [Speelschema] SMALLINT     NULL CONSTRAINT [CK_PouleSpeelschema_Speelschema] CHECK ([Speelschema] IS NULL OR [Speelschema] IN (12, 14)),
+        [AantalTeams] SMALLINT     NOT NULL,
+        [OpgehaaldOp] DATETIME2    NOT NULL CONSTRAINT [DF_PouleSpeelschema_OpgehaaldOp] DEFAULT GETUTCDATE(),
+        CONSTRAINT [PK_PouleSpeelschema] PRIMARY KEY CLUSTERED ([ClubCode] ASC, [PouleCode] ASC)
+    );
+    PRINT 'dbo.PouleSpeelschema aangemaakt.';
 END
 GO

@@ -80,7 +80,7 @@ public static class TemplateAntwoordBouwer
         }),
         new(Vlag("roosterGeenVoorstellen"), (j, bron) => MetRoosterWedstrijdAsync(
             bron, j, AntwoordSjabloonSleutels.HerplanGeenVoorstellen,
-            (w, bijlage) => BerichtAntwoordGenerator.RoosterWedstrijdPlaceholders(w, bijlage))),
+            (w, bijlage) => BerichtAntwoordGenerator.RoosterGeenVoorstellenPlaceholders(w, bijlage, j["roosterGeenVoorstellenReden"]?.ToString()))),
         new(Vlag("herplanTeLaat"), (j, bron) =>
         {
             var deadlineDagen = j["deadlineDagen"]?.ToObject<int>() ?? 8;
@@ -143,8 +143,11 @@ public static class TemplateAntwoordBouwer
         bron.ValideerWedstrijd(json["wedstrijd"]);
         // #2032: het reviewblok en de aanvulling bij een gewenste datum komen uit het plannerresponse.
         bron.Classificatie.TeamroosterVerwijzing = json["roosterVerwijzing"]?.ToString();
-        bron.Classificatie.RoosterAanvulling = BerichtAntwoordGenerator.RoosterAanvullingTekst(
-            json["roosterAantekening"]?.ToObject<RoosterAantekening>());
+        var aantekening = json["roosterAantekening"]?.ToObject<RoosterAantekening>();
+        bron.Classificatie.RoosterAanvulling = BerichtAntwoordGenerator.RoosterAanvullingTekst(aantekening);
+        // #2045: voorstellen uit een conceptkalender (alleen reviewmodus): de beoordelaar krijgt een waarschuwing.
+        bron.Classificatie.TeamroosterWaarschuwing = json["roosterConceptKalender"]?.Value<bool>() == true || aantekening is { ConceptKalender: true }
+            ? RoosterAntwoordJson.ConceptKalenderWaarschuwing : null;
         var tak = HerplanTakken.FirstOrDefault(t => t.Geldt(json));
         if (tak != null) return await tak.Bouw(json, bron);
 

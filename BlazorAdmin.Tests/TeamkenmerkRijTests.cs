@@ -22,6 +22,26 @@ public class TeamkenmerkRijTests
         rij.CategorieVoorOpslaan.Should().BeNull();
     }
 
+    [Theory]
+    [InlineData("A", true)]
+    [InlineData("B", false)]
+    [InlineData(null, false)]
+    public void Snipperdagvakje_IsUitVoorCategorieA_EnBehoudtDeWaarde(string? categorie, bool uit)
+    {
+        var rij = Rij(categorie, snipper: true);
+
+        rij.SnipperdagUitgeschakeld.Should().Be(uit);
+        rij.SnipperdagGebruikt.Should().BeTrue("een aangevinkte waarde blijft zichtbaar");
+    }
+
+    [Fact]
+    public void Snipperdagvakje_VolgtDeGekozenCategorie()
+    {
+        var rij = Rij("B");
+        rij.Categorie = "A";
+        rij.SnipperdagUitgeschakeld.Should().BeTrue();
+    }
+
     [Fact]
     public void WijzigingenWordenApartHerkend()
     {

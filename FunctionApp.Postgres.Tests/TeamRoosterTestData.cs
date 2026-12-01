@@ -44,6 +44,7 @@ internal static class TeamRoosterTestData
         "DELETE FROM his.teams WHERE clubcode = @club",
         "DELETE FROM public.teamaliassen WHERE clubcode = @club",
         "DELETE FROM public.teamsnipperdag WHERE clubcode = @club",
+        "DELETE FROM public.poulespeelschema WHERE clubcode = @club",
         "DELETE FROM public.teams WHERE clubcode = @club",
         "DELETE FROM public.teamregels WHERE clubcode = @club",
         "DELETE FROM public.veldtraining WHERE clubcode = @club",

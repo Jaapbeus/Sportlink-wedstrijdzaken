@@ -46,8 +46,10 @@ public class AntwoordSjabloonCatalogusTests
             => BerichtAntwoordGenerator.HerplanGewensteDatumPlaceholders(Wedstrijd, "2026-11-21", Beschikbaar()),
         AntwoordSjabloonSleutels.HerplanWedstrijdOnduidelijk
             => BerichtAntwoordGenerator.RoosterKandidatenPlaceholders(Kandidaten),
-        AntwoordSjabloonSleutels.HerplanKnvbPlantOpnieuw or AntwoordSjabloonSleutels.HerplanGeenVoorstellen
+        AntwoordSjabloonSleutels.HerplanKnvbPlantOpnieuw
             => BerichtAntwoordGenerator.RoosterWedstrijdPlaceholders(Wedstrijd, true),
+        AntwoordSjabloonSleutels.HerplanGeenVoorstellen
+            => BerichtAntwoordGenerator.RoosterGeenVoorstellenPlaceholders(Wedstrijd, true, "Een reden."),
         AntwoordSjabloonSleutels.HerplanVoorstellen
             => BerichtAntwoordGenerator.RoosterVoorstellenPlaceholders(Wedstrijd, Voorstellen, true),
         _ => null,

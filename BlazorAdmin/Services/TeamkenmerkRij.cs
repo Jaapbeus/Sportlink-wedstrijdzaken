@@ -24,6 +24,9 @@ public sealed class TeamkenmerkRij
     public string Categorie { get; set; }
 
     public bool SnipperdagGebruikt { get; set; }
+
+    /// <summary>Een snipperdag geldt alleen voor categorie B (#2045): bij de gekozen categorie A staat het vakje uit; een aangevinkte waarde blijft zichtbaar.</summary>
+    public bool SnipperdagUitgeschakeld => Categorie == "A";
     public bool Bezig { get; set; }
     public string? Fout { get; set; }
     public string? Melding { get; set; }
