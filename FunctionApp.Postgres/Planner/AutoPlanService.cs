@@ -231,7 +231,7 @@ internal static class AutoPlanService
             // Stuurt zowel de scheduler hieronder als het gerapporteerde Veldafmeting-veld aan: vóór
             // deze fix blokkeerde een halve-veld-wedstrijd van een team met "heel veld" als default
             // (bijv. "V+1", dat vaak zelfs geen eigen speeltijden-rij heeft) onterecht het hele veld.
-            var veldafmeting = VeldafmetingVoorWedstrijd(wedstrijd.Veld, veldNamen, speeltijdInfo?.Veldafmeting ?? 1.00m);
+            var veldafmeting = VeldafmetingVoorWedstrijd(wedstrijd.Veld, veldNamen, speeltijdInfo.Veldafmeting);
 
             IngeplandSlot? slot;
             string? voorkeurTijdStr = null;

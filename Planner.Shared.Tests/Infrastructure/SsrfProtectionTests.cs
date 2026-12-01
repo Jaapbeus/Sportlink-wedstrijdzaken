@@ -612,7 +612,7 @@ public class SsrfProtectionTests
         listenerB.Start();
         var portB = ((IPEndPoint)listenerB.LocalEndpoint).Port;
 
-        var serveOneRedirect = ServeSingleHttpResponseAsync(listenerA,
+        var serveOneRedirect = ServeAndCaptureRequestAsync(listenerA,
             $"HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:{portB}/intern\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
 
         using var client = SsrfProtection.CreateHttpClient(
@@ -656,7 +656,7 @@ public class SsrfProtectionTests
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         var port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        var serveOk = ServeSingleHttpResponseAsync(listener,
+        var serveOk = ServeAndCaptureRequestAsync(listener,
             "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 13\r\nConnection: close\r\n\r\n<html></html>");
 
         using var client = SsrfProtection.CreateHttpClient(
@@ -718,23 +718,7 @@ public class SsrfProtectionTests
         verzoek.Should().Contain("User-Agent: SportlinkAdmin/2.0");
     }
 
-    /// <summary>Accepteert precies één TCP-verbinding op <paramref name="listener"/> en schrijft er de rauwe HTTP-response op.</summary>
-    private static async Task ServeSingleHttpResponseAsync(TcpListener listener, string rawHttpResponse)
-    {
-        using var client = await listener.AcceptTcpClientAsync();
-        using var networkStream = client.GetStream();
-        // Wacht tot het verzoek binnen is (we hoeven het niet te parsen voor deze test).
-        var buffer = new byte[4096];
-        await networkStream.ReadAsync(buffer);
-        var bytes = System.Text.Encoding.ASCII.GetBytes(rawHttpResponse);
-        await networkStream.WriteAsync(bytes);
-        await networkStream.FlushAsync();
-    }
-
-    /// <summary>
-    /// Als <see cref="ServeSingleHttpResponseAsync"/>, maar geeft de rauwe verzoekregels terug —
-    /// zodat een test kan controleren wélke headers er daadwerkelijk verstuurd zijn.
-    /// </summary>
+    /// <summary>Beantwoordt één TCP-verbinding met de rauwe HTTP-response en geeft de gelezen verzoekregels terug.</summary>
     private static async Task<string> ServeAndCaptureRequestAsync(TcpListener listener, string rawHttpResponse)
     {
         using var client = await listener.AcceptTcpClientAsync();

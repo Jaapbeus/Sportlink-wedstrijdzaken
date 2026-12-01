@@ -24,7 +24,11 @@ public class PlanningVeldMutatieTests
         var panel = new SportlinkMatchPanel();
         typeof(SportlinkMatchPanel).GetProperty("Api", BindingFlags.NonPublic | BindingFlags.Instance)!.SetValue(panel, api);
         var verversingen = 0;
-        panel.OnVeldGewijzigd = EventCallback.Factory.Create(new object(), () => verversingen++);
+        var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+        {
+            [nameof(SportlinkMatchPanel.OnVeldGewijzigd)] = EventCallback.Factory.Create(new object(), () => verversingen++),
+        });
+        parameters.SetParameterProperties(panel);
         await (Task)typeof(SportlinkMatchPanel).GetMethod("SaveFieldAsync", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(panel, null)!;
         Assert.Equal(verwacht, verversingen);
     }

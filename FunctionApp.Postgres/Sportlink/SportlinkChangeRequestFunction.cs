@@ -48,7 +48,7 @@ public static class SportlinkChangeRequestFunction
                 var toggleFout = SportlinkEndpointSupport.ControleerToggleEnEgress();
                 if (toggleFout != null) return toggleFout;
                 var (sportlinkClient, clientFout) = SportlinkEndpointSupport.ClientOfFout(context);
-                if (clientFout != null) return clientFout;
+                if (sportlinkClient is null) return clientFout ?? SportlinkEndpointSupportCore.ClientNietGeconfigureerdFout();
 
                 var result = await sportlinkClient.GetChangeRequestsAsync(RolNaam);
                 var fout = VertaalStatusNaarFout(result.Status);
