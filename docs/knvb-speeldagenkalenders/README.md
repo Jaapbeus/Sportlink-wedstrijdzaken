@@ -106,10 +106,34 @@ Naast de weekendtabel hierboven heeft het teamrooster een kalender **per spoor**
 niveau binnen een groep onderscheidt komt er een achtervoegsel, bijvoorbeeld `senioren-a-schema14`) de dagtypen en
 fases. Tabellen: `public.knvbkalenderspoordag` en `public.knvbkalenderversie` (Postgres), `dbo.KnvbKalenderSpoorDag`
 en `dbo.KnvbKalenderVersie` (SQL Server). Seed: `Database.Postgres/migrations/058_knvbkalenderspoor_seed.sql` en
-`Database/Script.PostDeployment1.sql`. Voor 2026/2027 is alleen regio West overgenomen, plus de startdatums van
-2027/2028; de kolom meiden categorie A, onduidelijke cellen en meerdaagse NC-blokken ontbreken bewust (een
-ontbrekende rij is veilig, een foute niet). Tracks zonder kalender (`senioren-a`, `senioren-b`) tonen
-*kalender ontbreekt*.
+`Database/Script.PostDeployment1.sql`, aangevuld met `059_knvbkalenderspoor_aanvulling.sql` (en het blok
+"#2032 aanvulling" in hetzelfde SQL Server-script). Voor 2026/2027 is alleen regio West overgenomen, plus de
+startdatums van 2027/2028. Tracks zonder kalender (`senioren-a`, `senioren-b`) tonen *kalender ontbreekt*.
+
+**Een ontbrekende rij is niet altijd veilig.** Voor een zaterdag levert een ontbrekende rij "onbekend" op, maar
+een doordeweekse kandidaat op een KNVB-vrije feestdag zonder rij kreeg met een gecontroleerde kalender een
+positief oordeel (Codex-broncontrole op PR #2042: Hemelvaartsdag 6 mei 2027). Daarom staan alle eenduidige cellen
+erin, ook de vrije feestdagen; 059 voegde de negentien cellen toe die 058 miste (1 mei 2027, 6 mei 2027 en
+10 oktober 2026 voor `junioren-a-divisie`).
+
+**Bewust niet overgenomen cellen 2026/2027 West** (overige niet-lege posities in de geselecteerde kolommen; de
+eigenaar beoordeelt ze bij de steekproef):
+
+| Spoor | Datum(s) | Inhoud in de PDF | Waarom niet overgenomen |
+|---|---|---|---|
+| `senioren-a-schema14`, `senioren-a-schema12` | 1 mei 2027 | Gedeelde cel "Inh. / Evt. finale BK stand.teams" | Voorwaardelijk (alleen standaardteams); geen onvoorwaardelijke mapping |
+| `senioren-a-schema14`, `senioren-a-schema12` | 6 mei 2027 | Gedeelde cel "Evt. bekerfinale stand.teams" | Optionele finale voor een deelgroep |
+| `senioren-a-schema14`, `senioren-a-schema12` | 15 en 17 mei 2027 | "WD" in één samengevoegde cel per spoor | Niet af te leiden op welke van de twee datums de competitie valt |
+| `senioren-b-schema14` | 15 en 17 mei 2027 | "WD (zat)" en "WD (zon)" | Dagafhankelijk; een zaterdagsleutel zou zondag verkeerd classificeren |
+| `senioren-b-schema14`, `senioren-b-schema12` | 27 en 29 maart 2027 | "Vrij / Bek." | Is geen "Inh. / Bek."; er is geen dagtype "vrij of beker" |
+| `o23-b` | 27 maart 2027 | "Vrij / Bek." | Idem |
+| `o23-b` | 10 en 24 oktober 2026 | "WD NJ (M) / Inh." en "WD NJ (N) / Inh." | Afhankelijk van regio en schoolvakantie |
+| `pupillen` | 12 december 2026 | "Uitwijk" | Niet letterlijk "Inhaal"; geen vastgelegde mapping |
+| `meiden` | 5 juni 2027 | "Final League" | Geen vastgelegde mapping naar NC of competitie |
+| `senioren-a-schema14`, `senioren-a-schema12` | 1-3 en 8-10 juni 2027 | "NC" (meerdaagse blokken) | Meerdaagse blokken passen niet in de enkelvoudige datumtabel |
+
+Ook niet overgenomen: de kolom meiden categorie A (eigenaarsbesluit: pas als de club zo'n team heeft), de
+vrijdagtoernooien en de opmerkingenkolom. De kerstweekenden 26 december en 2 januari hebben geen PDF-rij.
 
 **Status per spoor** (in `knvbkalenderversie`):
 
