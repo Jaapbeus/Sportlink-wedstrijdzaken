@@ -5122,7 +5122,8 @@ Additief, op beide tiers (zelfde kolommen; Postgres in `public` met kleine lette
 | `appsettings.speeldag`, `appsettings.doordeweekstoegestaan` | `AppSettings.Speeldag`, `AppSettings.DoordeweeksToegestaan` | Vaste speeldag (`zaterdag`/`zondag`, standaard zaterdag) en of doordeweekse data mogen (standaard uit) |
 
 **Postgres:** migratie `057_teamrooster.sql` (tabellen, kolommen) en `058_knvbkalenderspoor_seed.sql` (kalender
-2026/2027 regio West plus de startdatums van 2027/2028, idempotent via `ON CONFLICT DO NOTHING`). De drie nieuwe
+2026/2027 regio West plus de startdatums van 2027/2028, idempotent via `ON CONFLICT DO NOTHING`), aangevuld met
+`059_knvbkalenderspoor_aanvulling.sql` (negentien cellen die 058 miste, uit de Codex-broncontrole). De drie nieuwe
 tabellen krijgen in dezelfde migratie `ENABLE ROW LEVEL SECURITY`, zonder policies (#1198). **SQL Server:** de
 tabellen staan in `Database/dbo/Tables/` en de idempotente seed in `Database/Script.PostDeployment1.sql`.
 

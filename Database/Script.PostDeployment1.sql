@@ -4921,6 +4921,36 @@ BEGIN
 END
 GO
 
+-- #2032 aanvulling: negentien eenduidige cellen die de seed hierboven niet had (Codex-review ronde 4 op
+-- PR #2042): 1 mei 2027, Hemelvaartsdag 6 mei 2027 (Vrij) en 10 oktober 2026 voor junioren-a-divisie.
+-- Postgres: migratie 059. Idempotent per rij; alleen toevoegen, de status blijft 'concept'.
+INSERT INTO [dbo].[KnvbKalenderSpoorDag] ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+SELECT v.[Seizoen], v.[Regio], v.[Spoor], v.[Datum], v.[DagType], v.[Fase]
+FROM (VALUES
+        ('2026/2027','West','junioren-a-divisie','2026-10-10','Competitie',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-05-01','InhaalOfBeker',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-05-01','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-a','2027-05-01','InhaalOfBeker',NULL),
+        ('2026/2027','West','o23-b','2027-05-01','InhaalOfBeker',NULL),
+        ('2026/2027','West','meiden','2027-05-01','Inhaal',3),
+        ('2026/2027','West','junioren-a-divisie','2027-05-01','InhaalOfBeker',NULL),
+        ('2026/2027','West','junioren-a','2027-05-01','InhaalOfBeker',3),
+        ('2026/2027','West','junioren-b','2027-05-01','InhaalOfBeker',3),
+        ('2026/2027','West','pupillen','2027-05-01','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema14','2027-05-06','Vrij',NULL),
+        ('2026/2027','West','senioren-b-schema12','2027-05-06','Vrij',NULL),
+        ('2026/2027','West','o23-a','2027-05-06','Vrij',NULL),
+        ('2026/2027','West','o23-b','2027-05-06','Vrij',NULL),
+        ('2026/2027','West','meiden','2027-05-06','Vrij',NULL),
+        ('2026/2027','West','junioren-a-divisie','2027-05-06','Vrij',NULL),
+        ('2026/2027','West','junioren-a','2027-05-06','Vrij',NULL),
+        ('2026/2027','West','junioren-b','2027-05-06','Vrij',NULL),
+        ('2026/2027','West','pupillen','2027-05-06','Vrij',NULL)
+) AS v ([Seizoen],[Regio],[Spoor],[Datum],[DagType],[Fase])
+WHERE NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderSpoorDag] d
+                  WHERE d.[Seizoen] = v.[Seizoen] AND d.[Regio] = v.[Regio] AND d.[Spoor] = v.[Spoor] AND d.[Datum] = v.[Datum]);
+GO
+
 IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2027/2028' AND [Regio] = 'West')
 BEGIN
     INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
