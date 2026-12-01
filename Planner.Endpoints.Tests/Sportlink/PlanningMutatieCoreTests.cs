@@ -41,6 +41,7 @@ public sealed class PlanningMutatieCoreTests
         Assert.Equal(verwachtRaadpleging, geraadpleegd);
         Assert.Equal(verwachtStatus == 204, gewijzigd);
     }
+
     [Theory]
     [InlineData(PlanningUitval.Democlub)]
     [InlineData(PlanningUitval.ExtensieUit)]
@@ -57,5 +58,4 @@ public sealed class PlanningMutatieCoreTests
             () => Task.FromResult<IActionResult>(bestaandResultaat));
         Assert.Same(bestaandResultaat, result);
     }
-
 }

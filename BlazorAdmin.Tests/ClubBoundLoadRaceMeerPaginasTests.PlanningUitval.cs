@@ -100,6 +100,32 @@ public sealed partial class ClubBoundLoadRaceMeerPaginasTests
         Assert.False(Get<bool>(page, "_bevroren"));
     }
 
+    [Theory]
+    [InlineData(401)]
+    [InlineData(403)]
+    public async Task Planning_VerwijdertClubkopieBijGeweigerdeToegang(int status)
+    {
+        var (club, _, transport) = await CreateContextAsync();
+        var page = new Planning();
+        Set(page, "ClubSelector", club);
+        Set(page, "PlanningApi", new PlanningApiClient(transport));
+        var antwoord = VeldbezettingOk("Team A");
+        using var cache = new PlanningVoorlaadCache((_, _) => Task.FromResult(antwoord),
+            haalVooraf: (_, _) => Task.FromResult(VeldbezettingUitval()));
+        SetField(page, "_voorladen", cache);
+
+        await CallAsync(page, "LoadVeldbezettingAsync");
+        Assert.Single(Get<List<VeldbezettingItemDto>>(page, "_veldbezetting"));
+
+        antwoord = ApiResult<VeldbezettingAntwoordDto>.Fail("Toegang geweigerd.", status);
+        await CallAsync(page, "LoadVeldbezettingAsync");
+        Assert.Empty(Get<List<VeldbezettingItemDto>>(page, "_veldbezetting"));
+
+        antwoord = VeldbezettingUitval();
+        await CallAsync(page, "LoadVeldbezettingAsync");
+        Assert.Empty(Get<List<VeldbezettingItemDto>>(page, "_veldbezetting"));
+    }
+
     private static ApiResult<VeldbezettingAntwoordDto> VeldbezettingOk(string? team)
         => ApiResult<VeldbezettingAntwoordDto>.Ok(new()
         {

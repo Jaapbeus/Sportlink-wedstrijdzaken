@@ -56,5 +56,4 @@ public sealed class SportlinkActieStatus
             await bijUitval.InvokeAsync();
         return resultaat;
     }
-
 }

@@ -14,10 +14,10 @@ public partial class SportlinkMatchPanel
 {
     [Inject] private SportlinkApiClient Api { get; set; } = default!;
 
-    /// <summary>Onze eigen wedstrijdcode (his.matches) — de server resolvet daaruit het PublicMatchId.</summary>
     [Parameter] public string? PlanningDatum { get; set; }
     [Parameter] public EventCallback OnPlanningVerouderd { get; set; }
 
+    /// <summary>Onze eigen wedstrijdcode (his.matches) — de server resolvet daaruit het PublicMatchId.</summary>
     [Parameter, EditorRequired] public long WedstrijdCode { get; set; }
     /// <summary>Ververs de bezetting na een echte veldwijziging; een simulatie verandert niets.</summary>
     [Parameter] public EventCallback OnVeldGewijzigd { get; set; }

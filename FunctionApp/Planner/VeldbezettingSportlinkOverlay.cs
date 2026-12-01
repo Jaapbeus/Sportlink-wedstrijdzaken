@@ -39,7 +39,7 @@ namespace SportlinkFunction.Planner
                     nietInSportlink: w => { w.NietInSportlink = true; return w; },
                     sorteerTijd: w => w.AanvangsTijd,
                     store: new SqlServerVeldplannerBlokStore(SystemUtilities.DatabaseConfig.ConnectionString),
-                metKnoppen: (w, k) =>
+                    metKnoppen: (w, k) =>
                     {
                         if (!k.NummerDubbel) return w;
                         w.NummerDubbel = true;
