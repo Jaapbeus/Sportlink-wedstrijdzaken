@@ -132,7 +132,8 @@ public static class VeldplannerOverlayCore
                 "Veldplanner samengevoegd voor {Datum}: {Gekoppeld} gekoppeld, {NietInSportlink} niet in Sportlink, {AlleenSportlink} alleen in Sportlink",
                 datum, samengevoegd.Gekoppeld, samengevoegd.NietInSportlink, samengevoegd.AlleenInSportlink);
         }
-        return new VeldbezettingAntwoord<T>(opgehaald.Status, samengevoegd.Regels);
+        var status = blokken == null ? opgehaald.Status.MetDatabasekopie() : opgehaald.Status;
+        return new VeldbezettingAntwoord<T>(status, samengevoegd.Regels);
     }
 
     /// <summary>

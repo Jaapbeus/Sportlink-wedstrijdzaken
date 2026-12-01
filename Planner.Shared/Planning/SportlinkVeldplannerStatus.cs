@@ -48,6 +48,12 @@ public sealed record SportlinkVeldplannerStatus(bool Geraadpleegd, string Reden,
     /// <summary>Of de beheerder de Sportlink-koppeling moet herstellen (beheerpagina), in plaats van wachten.</summary>
     public bool KoppelingHerstelNodig => Reden is RedenKoppelingVerlopen or RedenRolNietGekoppeld;
 
+    /// <summary>Vermeldt bij de bestaande terugval dat de databasekopie kan afwijken van Sportlink.</summary>
+    public SportlinkVeldplannerStatus MetDatabasekopie()
+        => Reden is RedenDemoclub or RedenExtensieUit or RedenEgressGeblokkeerd
+            ? this
+            : this with { Toelichting = Toelichting + " De Planning toont de databasekopie, die kan afwijken van Sportlink." };
+
     private static string ToelichtingVoor(string reden) => reden switch
     {
         RedenDemoclub => "De democlub staat niet in Sportlink; de Planning toont de demogegevens.",

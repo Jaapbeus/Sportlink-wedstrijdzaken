@@ -189,6 +189,10 @@ public class VeldplannerOverlayCoreTests
         resultaat.Wedstrijden.Should().Equal(bevriezen ? [] : new[] { eigen });
         resultaat.Sportlink.Geraadpleegd.Should().BeFalse("de terugval is nooit stil (#1774)");
         resultaat.Sportlink.Reden.Should().Be(SportlinkVeldplannerStatus.RedenNetwerkFout);
+        if (bevriezen)
+            resultaat.Sportlink.Toelichting.Should().Be("Sportlink reageerde niet op tijd. Probeer het later opnieuw.");
+        else
+            resultaat.Sportlink.Toelichting.Should().Contain("De Planning toont de databasekopie, die kan afwijken van Sportlink.");
     }
 
     [Fact]
