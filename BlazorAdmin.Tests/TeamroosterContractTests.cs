@@ -103,7 +103,7 @@ public class TeamroosterContractTests
     {
         const string json = """
             { "teamId": 7, "teamnaam": "ALLSTARS JO11-1", "leeftijdsCategorie": "Onder 12",
-              "categorie": "A", "snipperdagGebruikt": true }
+              "categorie": "A", "snipperdagGebruikt": true, "kalenderRegio": "Oost" }
             """;
         var rij = JsonSerializer.Deserialize<TeamKenmerkDto>(json, Web)!;
         var leeg = new List<string>();

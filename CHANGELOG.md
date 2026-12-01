@@ -20,6 +20,10 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ### Changed
 - Compiler- en analyzerwaarschuwingen bij de PR-build opgeruimd in de applicatie en de tests. De tests delen één Blazor-renderer voor bestaande pagina-instanties (#2058).
 
+### Added
+
+- In Teamkenmerken kan een beheerder of wedstrijdzaken voor één team en seizoen een KNVB-regio kiezen. Het teamrooster en de kalenderbijlage bij een herplanantwoord gebruiken die keuze. Overige teams volgen de clubregio. Voor Oost 2026/2027 is senioren categorie B, schema 12, gecontroleerd. De kalendervergelijking volgt afzonderlijk (zie issue #2052).
+
 ### Fixed
 - De negatieve RLS-zelftest in CI accepteert alleen de verwachte afwijzing van `his.matches`. Een geslaagde proef geeft geen rode GitHub-annotation meer (#2056).
 

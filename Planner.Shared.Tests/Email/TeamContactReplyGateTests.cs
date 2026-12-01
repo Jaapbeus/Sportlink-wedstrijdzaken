@@ -10,7 +10,7 @@ public class TeamContactReplyGateTests
 {
     private static ReplyTierHaken Haken(
         Func<int, TeamContactDoorstuurVerzoek, Task<TeamContactDoorstuurUitkomst>>? doorstuur = null)
-        => new(_ => Task.FromResult<string?>(null), _ => Task.FromResult<EmailBijlage?>(null), _ => null, doorstuur);
+        => new(_ => Task.FromResult<string?>(null), (_, _) => Task.FromResult<EmailBijlage?>(null), _ => null, doorstuur);
 
     [Fact]
     public async Task AcceptedForward_RunsAfterGatesBeforeReplyIntent_AndBuildsTemplateAfterAcceptance()

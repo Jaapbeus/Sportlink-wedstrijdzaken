@@ -27,6 +27,16 @@ public sealed class TeamsApiClient
     public async Task<ApiResult<List<TeamKenmerkDto>>> GetTeamKenmerkenAsync()
         => await _t.GetAsync<List<TeamKenmerkDto>>("api/beheer/teams/kenmerken");
 
+    public Task<ApiResult<TeamKenmerkenOverzicht>> GetKalenderInstellingenAsync(string? seizoen)
+    {
+        var pad = "api/beheer/teams/kalenderinstellingen";
+        if (!string.IsNullOrEmpty(seizoen)) pad += "?seizoen=" + Uri.EscapeDataString(seizoen);
+        return _t.GetAsync<TeamKenmerkenOverzicht>(pad);
+    }
+
+    public Task<ApiResult<object>> ZetTeamKalenderRegioAsync(int teamId, string seizoen, string? regio)
+        => _t.PutAsync<object>($"api/beheer/teams/{teamId}/kalenderregio", new { seizoen, regio });
+
     /// <param name="categorie"><c>A</c>, <c>B</c> of <c>null</c> (leeg telt als B, "standaard").</param>
     public async Task<ApiResult<object>> ZetTeamCategorieAsync(int teamId, string? categorie)
         => await _t.PutAsync<object>($"api/beheer/teams/{teamId}/categorie", new { categorie });

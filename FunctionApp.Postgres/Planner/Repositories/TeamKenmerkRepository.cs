@@ -44,8 +44,9 @@ internal static class TeamKenmerkRepository
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
         return await TeamRoosterRepository.LeesAsync(conn, @"
-            SELECT t.teamid, t.teamnaam, t.leeftijdscategorie, t.categorie, COALESCE(s.gebruikt, FALSE)
+            SELECT t.teamid, t.teamnaam, t.leeftijdscategorie, t.categorie, COALESCE(s.gebruikt, FALSE), k.regio
               FROM public.teams t
+              LEFT JOIN public.teamkalenderregio k ON k.clubcode=t.clubcode AND k.teamid=t.teamid AND k.seizoen=@seizoen
               LEFT JOIN public.teamsnipperdag s
                      ON s.clubcode = t.clubcode AND s.teamid = t.teamid AND s.seizoen = @seizoen
              WHERE t.clubcode = @clubcode AND t.isactief = TRUE
@@ -57,6 +58,7 @@ internal static class TeamKenmerkRepository
                 Teamnaam = r.GetString(1),
                 LeeftijdsCategorie = r.IsDBNull(2) ? null : r.GetString(2),
                 Categorie = r.IsDBNull(3) ? null : r.GetString(3).Trim(),
+                KalenderRegio = r.IsDBNull(5) ? null : r.GetString(5),
                 SnipperdagGebruikt = r.GetBoolean(4),
             });
     }
@@ -89,6 +91,34 @@ internal static class TeamKenmerkRepository
         BindTeamSeizoen(cmd.Parameters, clubCode, teamId, seizoen);
         cmd.Parameters.AddWithValue("gebruikt", gebruikt);
         return await cmd.ExecuteNonQueryAsync() > 0;
+    }
+
+    internal static async Task<string?> HaalTeamRegioOpAsync(string connectionString, string clubCode, int teamId, string seizoen)
+    {
+        await using var conn = new NpgsqlConnection(connectionString);
+        await conn.OpenAsync();
+        await using var cmd = new NpgsqlCommand(@"SELECT regio FROM public.teamkalenderregio
+            WHERE clubcode=@clubcode AND teamid=@teamid AND seizoen=@seizoen", conn);
+        BindTeamSeizoen(cmd.Parameters, clubCode, teamId, seizoen);
+        return await cmd.ExecuteScalarAsync() as string;
+    }
+
+    internal static async Task<bool> ZetRegioAsync(string connectionString, string clubCode, int teamId, string seizoen, string? regio)
+    {
+        await using var conn = new NpgsqlConnection(connectionString);
+        await conn.OpenAsync();
+        const string wis = @"WITH team AS (SELECT teamid FROM public.teams WHERE teamid=@teamid AND clubcode=@clubcode),
+            gewist AS (DELETE FROM public.teamkalenderregio WHERE clubcode=@clubcode AND teamid IN (SELECT teamid FROM team)
+            AND seizoen=@seizoen) SELECT EXISTS(SELECT 1 FROM team)";
+        const string bewaar = @"WITH gewijzigd AS (
+            INSERT INTO public.teamkalenderregio (clubcode,teamid,seizoen,regio)
+            SELECT clubcode,teamid,@seizoen,@regio FROM public.teams WHERE teamid=@teamid AND clubcode=@clubcode
+            ON CONFLICT (clubcode,teamid,seizoen) DO UPDATE SET regio=EXCLUDED.regio RETURNING teamid)
+            SELECT EXISTS(SELECT 1 FROM gewijzigd)";
+        await using var cmd = new NpgsqlCommand(regio is null ? wis : bewaar, conn);
+        BindTeamSeizoen(cmd.Parameters, clubCode, teamId, seizoen);
+        if (regio is not null) cmd.Parameters.AddWithValue("regio", regio);
+        return await cmd.ExecuteScalarAsync() is true;
     }
 
     private static void BindTeamSeizoen(NpgsqlParameterCollection p, string clubCode, int teamId, string seizoen)

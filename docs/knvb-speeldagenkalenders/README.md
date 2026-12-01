@@ -168,6 +168,14 @@ overgenomen cellen blijven zonder rij; voor een doordeweekse feestdag zonder rij
 KNVB-regelset (alleen in overleg met de KNVB, `Onbekend`). Het teamrooster geeft nu KNVB-uitkomsten en het
 e-mailantwoord doet ook bij direct verzenden voorstellen voor deze sporen.
 
+**Oost 2026/2027, senioren categorie B, schema 12.** Alle 43 gedateerde cellen uit de derde seniorenkolom zijn
+vergeleken met beide databasetiers. Een weekend staat op de zaterdag. Tweede paasdag en tweede pinksterdag hebben
+een eigen rij. Het streepje op 17–19 november en de lege cellen op 1–3, 8–10, 12/13 en 19/20 juni leveren geen rij op.
+De eigenaar bevestigde op 1 december 2026 de steekproef van 19 december (inhaal/beker), 9 januari (vrij),
+24 april (WD, competitie) en 17 mei (inhaal/beker). Migratie 063 neemt de kalender over, migratie 064 markeert dit
+spoor als gecontroleerd. Dezelfde gegevens staan in het SQL Server-postdeploymentscript.
+[KNVB-speeldagenkalender Oost 2026/2027](https://www.knvb.nl/downloads/sites/bestand/knvb/29862/speeldagenkalender-veld-oost-2026-2027)
+
 **Steekproef door de eigenaar.** Leg per spoor een aantal datums (de dagtypen rond een fasewissel, een feestdag en
 een inhaaldag) naast de PDF in `2026-2027/`. Klopt het, dan zet een **nieuwe migratie** de status op
 `gecontroleerd` met de controledatum (plus de SQL Server-tegenhanger in `Script.PostDeployment1.sql`). Klopt het

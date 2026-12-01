@@ -44,6 +44,9 @@ public sealed class PostgresTeamRoosterPoort : ITeamRoosterPoort
     public Task<SpoorKalender?> HaalKalenderOpAsync(string seizoen, string regio, string spoor)
         => TeamRoosterRepository.HaalKalenderOpAsync(_connectionString, seizoen, regio, spoor);
 
+    public Task<string?> HaalTeamRegioOpAsync(int teamId, string seizoen)
+        => TeamKenmerkRepository.HaalTeamRegioOpAsync(_connectionString, _clubCode, teamId, seizoen);
+
     public Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync()
         => TeamKenmerkRepository.HaalClubInstellingenOpAsync(_connectionString, _clubCode);
 

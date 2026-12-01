@@ -139,6 +139,8 @@ public sealed class TeamRoosterSnipperdagDto
 /// <summary>Eén rij van <c>GET api/beheer/teams/kenmerken</c>: categorie en snipperdagvlag per team.</summary>
 public sealed class TeamKenmerkDto
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? KalenderRegio { get; set; }
     public int TeamId { get; set; }
     public string Teamnaam { get; set; } = "";
     public string? LeeftijdsCategorie { get; set; }
@@ -146,4 +148,18 @@ public sealed class TeamKenmerkDto
     /// <summary>A | B | null (null telt als B, standaard).</summary>
     public string? Categorie { get; set; }
     public bool SnipperdagGebruikt { get; set; }
+}
+
+public sealed class TeamKenmerkenOverzicht
+{
+    public string? Seizoen { get; set; }
+    public string? ClubRegio { get; set; }
+    public List<string> Seizoenen { get; set; } = [];
+    public List<TeamKenmerkDto> Teams { get; set; } = [];
+}
+
+public static class KnvbKalenderRegios
+{
+    public static readonly IReadOnlyList<string> Alle =
+        ["West", "Noord", "Oost", "Zuid", "Landelijk", "LandelijkJeugd"];
 }

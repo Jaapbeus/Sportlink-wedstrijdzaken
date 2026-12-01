@@ -117,6 +117,10 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
     [PostgresFact]
     public async Task TegenstanderZonderGewensteDatum_MarkeertBijlageEnGeeftHetRoosterAntwoord()
     {
+        await using var instellingenConn = new NpgsqlConnection(ConnectionString);
+        await instellingenConn.OpenAsync();
+        await ExecAsync(instellingenConn, "UPDATE public.appsettings SET knvbstandaardregio=@regio WHERE clubcode=@club",
+            ("regio", Regio), ("club", Club));
         var vandaag = NederlandseBedrijfsKlok.Vandaag();
         var wedstrijdDatum = vandaag.AddDays(60);
         await ZetMatchAsync(wedstrijdDatum, "10:00");

@@ -16,14 +16,14 @@ public class HerplanRoosterVerwerkingTests
     private sealed class TierTeller
     {
         public int OptiesAanroepen { get; set; }
-        public string? Regio { get; set; }
+        public bool BijlageAan { get; set; }
         public Func<IAntwoordBeschikbaarheid> Beschikbaarheid { get; set; } = () => FakeAntwoord.MetSlot();
         public List<string> GewensteDatums { get; } = [];
 
         public HerplanTierFuncties Funcs => new(
             datum => { GewensteDatums.Add(datum); return Task.FromResult(Beschikbaarheid()); },
             _ => { OptiesAanroepen++; return Task.FromResult<object?>(new { alternatieven = 0 }); },
-            () => Task.FromResult(Regio));
+            BijlageAan);
     }
 
     /// <summary>Het standaardprogramma, verlengd met een wedstrijd op 13 maart zodat februari tussen twee wedstrijden valt.</summary>
@@ -206,16 +206,33 @@ public class HerplanRoosterVerwerkingTests
     [Fact]
     public async Task OudeVerzetZonderDatumBijlage_GaatMeeAlleenBijTegenstanderMetRegio()
     {
-        var tier = new TierTeller { Regio = "West" };
+        var tier = new TierTeller { BijlageAan = true };
         var tegenstander = Bericht();
         var onsTeam = Bericht(wie: NamensWie.Afzender);
 
-        await Verwerk(Poort(), tegenstander, tier);
+        var poort = Poort();
+        poort.TeamRegio = (teamId, seizoen) => teamId == 7 && seizoen == Seizoen.Naam ? "Oost" : null;
+        await Verwerk(poort, tegenstander, tier);
         await Verwerk(Poort(), onsTeam, tier);
 
         tegenstander.VoegKnvbPdfBijlageToe.Should().BeTrue();
-        tegenstander.KnvbBijlageRegio.Should().Be("West");
+        tegenstander.KnvbBijlageRegio.Should().Be("Oost");
+        tegenstander.KnvbBijlageSeizoen.Should().Be(Seizoen.Naam);
         onsTeam.VoegKnvbPdfBijlageToe.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task BijlageVoorWedstrijdInVolgendSeizoen_VolgtDatSeizoenEnDieTeamRegio()
+    {
+        var poort = Poort();
+        var volgend = new SeizoenPeriode("2027/2028", D("2027-07-01"), D("2028-06-30"));
+        poort.Seizoenen.Add(volgend);
+        poort.Wedstrijden.Add(Wedstrijd(D("2027-09-11"), 2052));
+        poort.TeamRegio = (_, seizoen) => seizoen == volgend.Naam ? "Oost" : null;
+        var bericht = Bericht("2027-09-11");
+        await Verwerk(poort, bericht, new TierTeller { BijlageAan = true });
+        bericht.KnvbBijlageRegio.Should().Be("Oost");
+        bericht.KnvbBijlageSeizoen.Should().Be(volgend.Naam);
     }
 
     [Fact]

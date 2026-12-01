@@ -65,6 +65,17 @@ public sealed class KnvbPdfServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task OostPdf_GebruiktAlleenDeGevraagdeRegioEnHetWedstrijdseizoen()
+    {
+        SchrijfPdf("2071-2072", "speeldagenkalender-veld-west-2071-2072.pdf", [1]);
+        SchrijfPdf("2072-2073", "speeldagenkalender-veld-oost-2072-2073.pdf", [2]);
+        var pdf = await KnvbPdfService.GetKalenderPdfAsync("Oost", "2072/2073", NullLogger.Instance, _basisMap);
+        pdf!.Bestandsnaam.Should().Be("speeldagenkalender-veld-oost-2072-2073.pdf");
+        pdf.Inhoud.Should().Equal(2);
+        (await KnvbPdfService.GetKalenderPdfAsync("Oost", "2071/2072", NullLogger.Instance, _basisMap)).Should().BeNull();
+    }
+
+    [Fact]
     public async Task OntbrekendBestandGeeftNullZonderException()
     {
         (await KnvbPdfService.GetKalenderPdfAsync("Oost", "2097/2098", NullLogger.Instance, _basisMap)).Should().BeNull();

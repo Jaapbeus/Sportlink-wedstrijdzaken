@@ -11,6 +11,10 @@ public partial class Teamkenmerken : ClubSelectorPageBase
     private List<TeamkenmerkRij> _rijen = new();
     private bool _laden = true;
     private string? _fout;
+    private string? _seizoen;
+    private List<string> _seizoenen = [];
+    private string? _clubRegio;
+    private bool _alleenAfwijkingen;
     private string _zoek = "";
     private readonly LookupGeneratieGuard _loadGuard = new();
 
@@ -20,26 +24,40 @@ public partial class Teamkenmerken : ClubSelectorPageBase
         set => _zoek = value ?? "";
     }
 
-    private IEnumerable<TeamkenmerkRij> ZichtbareRijen => string.IsNullOrWhiteSpace(_zoek)
-        ? _rijen
-        : _rijen.Where(r => r.Opgeslagen.Teamnaam.Contains(_zoek.Trim(), StringComparison.OrdinalIgnoreCase));
+    private bool HeeftWijzigingen => _rijen.Any(r => r.IsGewijzigd);
+    private bool BezigMetOpslaan => _rijen.Any(r => r.Bezig);
+
+    private void VerwerpWijzigingen()
+    {
+        foreach (var rij in _rijen.Where(r => r.IsGewijzigd))
+            rij.Herstel();
+    }
+
+    private IEnumerable<TeamkenmerkRij> ZichtbareRijen => _rijen.Where(r =>
+        (!_alleenAfwijkingen || r.Opgeslagen.KalenderRegio is { } regio && regio != _clubRegio)
+        && r.Opgeslagen.Teamnaam.Contains(_zoek.Trim(), StringComparison.OrdinalIgnoreCase));
 
     protected override Task OnInitializedAsync() => LaadAsync();
 
     protected override Task OnClubChangedAsync() => LaadAsync();
 
-    private async Task LaadAsync()
+    private async Task LaadAsync(string? seizoen = null)
     {
         var clubCode = ClubSelector.SelectedClubCode;
         var generatie = _loadGuard.Start(clubCode);
         _laden = true;
         _fout = null;
-        var result = await Api.GetTeamKenmerkenAsync();
+        var result = await Api.GetKalenderInstellingenAsync(seizoen);
         if (!IsActueleClubLoad(_loadGuard, generatie, clubCode)) return;
 
-        if (result.Success)
-            _rijen = (result.Data ?? new()).OrderBy(t => t.Teamnaam, StringComparer.OrdinalIgnoreCase)
+        if (result.Success && result.Data is { } overzicht)
+        {
+            _seizoen = overzicht.Seizoen;
+            _seizoenen = overzicht.Seizoenen;
+            _clubRegio = overzicht.ClubRegio;
+            _rijen = overzicht.Teams.OrderBy(t => t.Teamnaam, StringComparer.OrdinalIgnoreCase)
                 .Select(t => new TeamkenmerkRij(t)).ToList();
+        }
         else
             _fout = result.StatusCode == 403
                 ? "Alleen een beheerder of wedstrijdzaken kan de teamkenmerken bekijken."
@@ -59,6 +77,7 @@ public partial class Teamkenmerken : ClubSelectorPageBase
         rij.Fout = null;
         rij.Melding = null;
         var teamId = rij.Opgeslagen.TeamId;
+        var seizoen = _seizoen;
         var categorieOpgeslagen = false;
         var snipperOpgeslagen = false;
 
@@ -75,7 +94,7 @@ public partial class Teamkenmerken : ClubSelectorPageBase
         }
         if (rij.SnipperdagGewijzigd)
         {
-            var r = await Api.ZetTeamSnipperdagAsync(teamId, rij.SnipperdagGebruikt);
+            var r = await Api.ZetTeamSnipperdagAsync(teamId, rij.SnipperdagGebruikt, seizoen);
             if (IsClubGewisseld(clubCode)) return;
             if (!r.Success)
             {
@@ -88,6 +107,17 @@ public partial class Teamkenmerken : ClubSelectorPageBase
         }
 
         rij.MarkeerOpgeslagen(categorieOpgeslagen, snipperOpgeslagen);
+        if (rij.RegioGewijzigd && seizoen is not null)
+        {
+            var r = await Api.ZetTeamKalenderRegioAsync(teamId, seizoen, rij.RegioVoorOpslaan);
+            if (IsClubGewisseld(clubCode)) return;
+            if (!r.Success)
+            {
+                FoutBijRij(rij, r.StatusCode, r.ErrorMessage);
+                return;
+            }
+            rij.Opgeslagen.KalenderRegio = rij.RegioVoorOpslaan;
+        }
         rij.Bezig = false;
         rij.Melding = "Opgeslagen";
     }

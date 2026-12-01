@@ -45,11 +45,7 @@ internal sealed class EmailReplyPolicyService
     {
         var haken = new ReplyTierHaken(
             async team => (await AllstarsTestDataRepository.GetTeamleiderContactAsync(connectionString, team))?.Emailadres,
-            async regio =>
-            {
-                var seizoen = await PostgresSeasonHelper.GetCurrentKnvbSeizoenAsync(log);
-                return string.IsNullOrWhiteSpace(seizoen) ? null : await KnvbPdfService.GetKalenderPdfAsync(regio, seizoen, log);
-            },
+            (regio, seizoen) => KnvbPdfService.GetKalenderPdfAsync(regio, seizoen, log),
             ExtraheerGraphStatusCode,
             _teamContactDoorstuur ?? TeamContactDoorstuurAfhandeling.MaakStandaardDoorstuur(
                 () => new PostgresTeamContactDoorstuurPersistentie(connectionString, clubCode ?? VereisClubCode()),

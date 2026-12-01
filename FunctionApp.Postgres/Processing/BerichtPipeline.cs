@@ -24,8 +24,7 @@ namespace FunctionApp.Postgres.Processing;
 /// <c>BeschikbaarheidCheck</c>-tak hieronder), <c>TeamContactOpvragen</c>/<c>coachGevonden</c>
 /// sinds #1140 (<see cref="AllstarsTestDataRepository.GetTeamleiderContactAsync"/>, zie die tak
 /// hieronder), en het "verzet zonder datum"-pad (#561, KNVB-bijlage + vrije-zaterdagen-voorzet)
-/// sinds #1141 (sinds #2032 op het teamrooster, zie <see cref="KnvbBijlageRegioAsync"/>; <see cref="KnvbKalenderRepository"/>
-/// en <see cref="PostgresSeasonHelper.GetCurrentKnvbSeizoenAsync"/>.
+/// sinds #1141. Het teamrooster levert de regio en het wedstrijdseizoen voor de bijlage.
 /// </para>
 /// </summary>
 internal static partial class BerichtPipeline
@@ -63,26 +62,11 @@ internal static partial class BerichtPipeline
             () => VerwerkTeamContactAsync(classificatie, clubCode));
     }
 
-    /// <summary>
-    /// De KNVB-regio als de KNVB-kalender als bijlage meegaat (#561/#1141/#2032): alleen met een ingestelde
-    /// <c>knvbStandaardRegio</c>, de PDF-bijlage-instelling aan en een (toekomstig) seizoen in <c>public.clubseason</c>;
-    /// anders <c>null</c>. Nooit een regio gokken of hardcoden.
-    /// </summary>
-    private static async Task<string?> KnvbBijlageRegioAsync(ClubAppSettingsSnapshot? clubSettings, string clubCode, ILogger log)
+    private static bool KnvbBijlageIngeschakeld(ClubAppSettingsSnapshot? clubSettings)
     {
-        var regio = clubSettings != null ? clubSettings.KnvbStandaardRegio : PostgresAppSettings.GetSetting("knvbStandaardRegio");
-        var raw = clubSettings == null ? PostgresAppSettings.GetSetting("knvbPdfBijlageIngeschakeld") : null;
-        var bijlageAan = clubSettings != null
-            ? clubSettings.KnvbPdfBijlageIngeschakeld ?? false
-            : !(string.IsNullOrWhiteSpace(raw) || raw == "0" || string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase));
-        if (string.IsNullOrWhiteSpace(regio) || !bijlageAan)
-        {
-            log.LogInformation("VERZET-ZONDER-DATUM - geen knvbStandaardRegio ingesteld of KNVB-PDF-bijlage staat uit; geen bijlage");
-            return null;
-        }
-
-        var seizoen = await PostgresSeasonHelper.GetCurrentKnvbSeizoenAsync(log, clubCode);
-        return string.IsNullOrWhiteSpace(seizoen) ? null : regio;
+        if (clubSettings is not null) return clubSettings.KnvbPdfBijlageIngeschakeld ?? false;
+        var raw = PostgresAppSettings.GetSetting("knvbPdfBijlageIngeschakeld");
+        return !(string.IsNullOrWhiteSpace(raw) || raw == "0" || string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>
