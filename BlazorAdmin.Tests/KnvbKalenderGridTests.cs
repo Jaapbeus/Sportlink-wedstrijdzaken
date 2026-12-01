@@ -1,8 +1,10 @@
 using System.Net;
+using System.Security.Claims;
 using System.Text.RegularExpressions;
 using BlazorAdmin.Pages;
 using BlazorAdmin.Services;
 using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -83,6 +85,77 @@ public class KnvbKalenderGridTests
         Assert.Equal([onbekend], KalenderGridSelectie.Kolommen(grid, 3, Schema));
         Assert.Equal([onbekend, oost], KalenderGridSelectie.Kolommen(grid, null, null));
         Assert.Empty(KalenderGridSelectie.Kolommen(grid, 99, Schema));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(null)]
+    public void GebruikteTeamschemas_BlijfGeselecteerdBijHerladenEnSeizoenwissel(string? leeg)
+    {
+        var naHerladen = KalenderGridSelectie.SpoorVoorSeizoen(leeg, [Schema, "pupillen"]);
+        var naWissel = KalenderGridSelectie.SpoorVoorSeizoen(naHerladen, ["junioren-b"]);
+        Assert.Equal(leeg, naHerladen);
+        Assert.Equal(leeg, naWissel);
+    }
+
+    [Fact]
+    public void Seizoenwissel_VervangtAlleenEenNietMeerBeschikbaarSpecifiekSpoor()
+    {
+        Assert.Equal(Schema, KalenderGridSelectie.SpoorVoorSeizoen(Schema, ["pupillen", Schema]));
+        Assert.Equal("pupillen", KalenderGridSelectie.SpoorVoorSeizoen(Schema, ["pupillen"]));
+    }
+
+    [Fact]
+    public async Task DrieRegios_MarkeertAlleenDeTweeVerschillendeBekendeCellen()
+    {
+        var html = await RenderAsync([Kolom("West", Schema, Dag(19, "Vrij")),
+            Kolom("Oost", Schema, Dag(19, "InhaalOfBeker")), Kolom("Zuid", Schema)]);
+        var rij = Rij(html, 19);
+        Assert.Contains("Verschil", rij);
+        var cellen = Regex.Matches(rij, "<td[^>]*>.*?</td>", RegexOptions.Singleline);
+        Assert.Collection(cellen.Cast<Match>(),
+            west => Assert.Contains("kalender-afwijkend", west.Value),
+            oost => Assert.Contains("kalender-afwijkend", oost.Value),
+            zuid =>
+            {
+                Assert.Contains("Geen dagtype bekend", zuid.Value);
+                Assert.DoesNotContain("kalender-afwijkend", zuid.Value);
+            });
+    }
+
+    [Theory]
+    [InlineData(true, "admin", true)]
+    [InlineData(true, "user,Wedstrijdzaken", true)]
+    [InlineData(true, "user", false)]
+    [InlineData(true, "user,Sectiehoofd", false)]
+    [InlineData(false, "", false)]
+    public async Task Kalenderlink_VolgtDeRollenVanDeIngelogdeGebruiker(bool ingelogd, string rollen, bool zichtbaar)
+    {
+        var claims = rollen.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(r => new Claim("roles", r));
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, ingelogd ? "Test" : null, "name", "roles"));
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddAuthorizationCore();
+        await using var provider = services.BuildServiceProvider();
+        await using var renderer = new HtmlRenderer(provider, NullLoggerFactory.Instance);
+        var html = await renderer.Dispatcher.InvokeAsync(async () =>
+        {
+            RenderFragment link = builder =>
+            {
+                builder.OpenComponent<KnvbKalenderLink>(0);
+                builder.AddAttribute(1, nameof(KnvbKalenderLink.Seizoen), "2026/2027");
+                builder.CloseComponent();
+            };
+            var parameters = ParameterView.FromDictionary(new Dictionary<string, object?>
+            {
+                ["Value"] = Task.FromResult(new AuthenticationState(principal)), ["ChildContent"] = link
+            });
+            var component = await renderer.RenderComponentAsync<CascadingValue<Task<AuthenticationState>>>(parameters);
+            return component.ToHtmlString();
+        });
+
+        if (zichtbaar) Assert.Contains("href=\"knvb-kalender?seizoen=2026%2F2027\"", html);
+        else Assert.DoesNotContain("KNVB-kalenders vergelijken", html);
     }
 
     private static KalenderGridKolom Kolom(string regio, string? spoor, params KalenderGridDag[] dagen) => new()

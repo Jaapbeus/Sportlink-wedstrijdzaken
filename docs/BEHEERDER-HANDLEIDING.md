@@ -1414,7 +1414,8 @@ medewerkers Wedstrijdzaken kunnen de kalender bekijken. De link neemt het getoon
    **Verschil** geeft aan dat er een verschil in dagtype of fase is voor hetzelfde schema.
 2. Kies bij **Competitieschema** voor **Gebruikte teamschema’s** om de combinaties van regio en
    schema van de club te zien. Teams met dezelfde combinatie delen een kolom. Kies bij **Team**
-   één team om alleen zijn kalender te zien. Het teamfilter gebruikt de actuele poule-indeling.
+   één team om alleen zijn kalender te zien. Bij senioren volgt schema 12 of 14 uit de actuele poule.
+   Bij pupillen volstaat de leeftijdscategorie.
    Voor eerdere of komende seizoenen kunt u de regio’s vergelijken via **Competitieschema**.
 3. Kies **PDF West** of **PDF Oost** in de kolomkop. De app opent de meegeleverde KNVB-kalender
    voor die regio en dat seizoen. Bij **PDF Oost** in 2025/2026 opent de gezamenlijke kalender

@@ -24,7 +24,7 @@ public static class KalenderGridEndpointCore
             var actueel = seizoenen.Any(s => s.Naam == naam && s.Van <= vandaag && vandaag <= s.TotEnMet);
             var instellingen = await poort.HaalClubInstellingenOpAsync();
             grid.Teams = KalenderGrid.Teams(await leesTeams(naam), instellingen.IngesteldeKalenderRegio,
-                actueel ? await leesPoules() : []);
+                actueel ? await leesPoules() : null);
             grid.Kolommen = KalenderGrid.Kolommen(naam, grid.Teams, await leesDagen(naam));
         }
         return new OkObjectResult(grid);

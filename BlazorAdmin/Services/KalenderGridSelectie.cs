@@ -10,6 +10,10 @@ public static class KalenderGridSelectie
         .Where(k => k.Regio is "West" or "Oost")
         .Select(k => k.Spoor).OfType<string>().Distinct().OrderBy(SpoorTekst).ToList();
 
+    // De lege selectiewaarde staat voor alle gebruikte teamschema’s en blijft ook bij een nieuw seizoen geldig.
+    public static string? SpoorVoorSeizoen(string? gekozen, IReadOnlyList<string> beschikbaar) =>
+        string.IsNullOrEmpty(gekozen) || beschikbaar.Contains(gekozen) ? gekozen : beschikbaar.FirstOrDefault();
+
     public static List<KalenderGridKolom> Kolommen(KalenderGridDto grid, int? teamId, string? spoor)
     {
         IEnumerable<KalenderGridKolom> gekozen;

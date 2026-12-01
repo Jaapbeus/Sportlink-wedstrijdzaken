@@ -7,7 +7,7 @@
 
 <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
     <h1>Teamrooster</h1>
-    <a href="@KnvbKalender.PadVoorSeizoen(_antwoord?.Seizoen)">KNVB-kalenders vergelijken</a>
+    <KnvbKalenderLink Seizoen="@(_antwoord?.Seizoen)" />
 </div>
 <p class="text-muted">
     Kies een team en een wedstrijd om te zien op welke speeldagen een nieuwe datum denkbaar is: eerst de

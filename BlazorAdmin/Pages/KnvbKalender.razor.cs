@@ -68,8 +68,7 @@ public partial class KnvbKalender : ClubSelectorPageBase
             _seizoenen = grid.Seizoenen;
             _seizoen = grid.Seizoen;
             _sporen = KalenderGridSelectie.VergelijkbareSporen(grid);
-            if (_spoor is not null && !_sporen.Contains(_spoor))
-                _spoor = _sporen.FirstOrDefault();
+            _spoor = KalenderGridSelectie.SpoorVoorSeizoen(_spoor, _sporen);
             if (!grid.Teams.Any(t => t.TeamId == _teamId)) _teamId = null;
         });
     }

@@ -45,7 +45,7 @@
                     {
                         var kolom = Kolommen[i];
                         var dag = rij.Cellen[i];
-                        <td class="@(rij.VerschillendeSporen.Contains(kolom.Spoor) ? "kalender-afwijkend" : null)">
+                        <td class="@(dag is not null && rij.VerschillendeSporen.Contains(kolom.Spoor) ? "kalender-afwijkend" : null)">
                             @if (dag is null)
                             {
                                 <span class="text-muted">Geen dagtype bekend</span>

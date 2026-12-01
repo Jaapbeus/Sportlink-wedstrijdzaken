@@ -52,10 +52,10 @@ public class KalenderGridTests
 
     [Theory]
     [InlineData("2025/2026", "veld-noord-oost-2025-2026.pdf", "veld-west-2025-2026.pdf")]
-    [InlineData("2027/2028", null, null)]
+    [InlineData("2099/2100", null, null)]
     public async Task AnderSeizoen_HoudtEigenRegioEnBronEnNeemtGeenActuelePouleOver(string seizoen, string? oost, string? west)
     {
-        var poort = new FakeTeamRoosterPoort { Seizoenen = [Vorig, Seizoen, new("2027/2028", new(2027, 7, 1), new(2028, 6, 30))] };
+        var poort = new FakeTeamRoosterPoort { Seizoenen = [Vorig, Seizoen, new("2099/2100", new(2099, 7, 1), new(2100, 6, 30))] };
         var antwoord = await KalenderGridEndpointCore.LeesAsync(poort, seizoen, Vandaag,
             s => Task.FromResult<List<TeamKenmerkDto>>([Team(6, s == seizoen ? "Oost" : "West")]),
             () => throw new InvalidOperationException("Actuele poule werd opgevraagd voor een ander seizoen."),
@@ -82,6 +82,30 @@ public class KalenderGridTests
         Assert.All(poules, p => Assert.Equal(6, p.TeamId));
         var teams = KalenderGrid.Teams([Team(5), Team(6), Team(7)], null, [.. poules, Poule(7) with { Speelschema = 8 }]);
         Assert.All(teams, t => { Assert.Null(t.Spoor); Assert.Null(t.Regio); });
+    }
+
+    [Theory]
+    [InlineData("JO11", "pupillen")]
+    [InlineData("JO19", "junioren-b")]
+    [InlineData("MO15", "meiden")]
+    [InlineData("JO23", "o23-b")]
+    public void JeugdspoorIsOokZonderEenduidigePouleHerkenbaarInHetLopendeSeizoen(string leeftijd, string spoor)
+    {
+        var team = Team(5);
+        team.LeeftijdsCategorie = leeftijd;
+        Assert.Equal(spoor, KalenderGrid.Teams([team], "West", [])[0].Spoor);
+        Assert.Equal(spoor, KalenderGrid.Teams([team], "West", [Poule(5), Poule(5) with { Poulecode = 14 }])[0].Spoor);
+        Assert.Null(KalenderGrid.Teams([team], "West", null)[0].Spoor);
+    }
+
+    [Fact]
+    public void TegenstrijdigeJeugdsporenBlijvenOnbekend()
+    {
+        var team = Team(5);
+        team.LeeftijdsCategorie = "JO19";
+        team.Categorie = "A";
+        var poules = new[] { Poule(5), Poule(5) with { Poulecode = 13, Competitie = "Divisie" } };
+        Assert.Null(KalenderGrid.Teams([team], "West", poules)[0].Spoor);
     }
 
     [Fact]

@@ -28,29 +28,36 @@ public static class KalenderGrid
     }
 
     public static List<KalenderGridTeam> Teams(IEnumerable<TeamKenmerkDto> teams, string? clubRegio,
-        IEnumerable<KalenderTeamPoule> poules)
+        IEnumerable<KalenderTeamPoule>? actuelePoules)
     {
-        var perTeam = poules.ToLookup(p => p.TeamId);
+        // null = ander seizoen: de huidige leeftijd en poule onderbouwen geen historisch teamspoor.
+        var perTeam = actuelePoules?.ToLookup(p => p.TeamId);
         return teams.Select(t => new KalenderGridTeam
         {
             TeamId = t.TeamId, Teamnaam = t.Teamnaam, Regio = t.KalenderRegio ?? clubRegio,
-            Spoor = BepaalSpoor(t, perTeam[t.TeamId])
+            Spoor = perTeam is null ? null : BepaalSpoor(t, perTeam[t.TeamId])
         }).ToList();
     }
 
     private static string? BepaalSpoor(TeamKenmerkDto team, IEnumerable<KalenderTeamPoule> poules)
     {
-        var regulier = poules.Where(p => p.Poulecode.HasValue && PouleSpeelschema.IsReguliereCompetitie(p.Competitiesoort)).ToList();
-        if (regulier.Select(p => p.Poulecode).Distinct().Count() != 1) return null;
-        // Meerdere schrijfwijzen mogen dezelfde poule bevestigen, maar geen tegenstrijdig schema opleveren.
-        var sporen = regulier.Select(p =>
-        {
-            var (categorie, _) = KnvbCategorieBepaling.Bepaal(team.Categorie, p.Competitie, p.Klasse);
-            if (KnvbSporen.IsSenioren(team.LeeftijdsCategorie, p.Competitie, p.Klasse)
-                && PouleSpeelschema.NaarSchema(p.Speelschema) is null) return null;
-            return KnvbSporen.Bepaal(team.LeeftijdsCategorie, categorie, p.Competitie, p.Klasse, p.Speelschema);
-        }).Distinct().ToList();
+        var regulier = poules.Where(p => PouleSpeelschema.IsReguliereCompetitie(p.Competitiesoort)).ToList();
+        if (regulier.Count == 0) return SpoorVan(team, null, null, null);
+
+        // Alleen senioren hebben één eenduidige poule met schema 12 of 14 nodig. Bij jeugd
+        // kunnen opeenvolgende poules hetzelfde spoor bevestigen, ook zonder bekend speelschema.
+        var eenPoule = regulier.Where(p => p.Poulecode.HasValue).Select(p => p.Poulecode).Distinct().Count() == 1;
+        var sporen = regulier.Select(p => SpoorVan(team, p.Competitie, p.Klasse,
+            eenPoule && p.Poulecode.HasValue ? p.Speelschema : null)).Distinct().ToList();
         return sporen.Count == 1 ? sporen[0] : null;
+    }
+
+    private static string? SpoorVan(TeamKenmerkDto team, string? competitie, string? klasse, int? schema)
+    {
+        if (KnvbSporen.IsSenioren(team.LeeftijdsCategorie, competitie, klasse)
+            && PouleSpeelschema.NaarSchema(schema) is null) return null;
+        var (categorie, _) = KnvbCategorieBepaling.Bepaal(team.Categorie, competitie, klasse);
+        return KnvbSporen.Bepaal(team.LeeftijdsCategorie, categorie, competitie, klasse, schema);
     }
 
     public static List<KalenderGridKolom> Kolommen(string seizoen, List<KalenderGridTeam> teams, List<KalenderBronRij> bron)
