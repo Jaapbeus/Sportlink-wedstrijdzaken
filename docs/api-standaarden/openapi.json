@@ -3,7 +3,7 @@
   "info": {
     "title": "Sportlink Wedstrijdzaken API",
     "description": "API voor het beheer van wedstrijden, veldplanning en club-instellingen.\n\n## Beveiliging\n\nEén beveiligingsschema:\n\n- **easyAuth** — Azure Easy Auth Bearer token (Entra ID) in de `Authorization`-header, vereist\n  voor alle endpoints behalve `/health`; gedetailleerde healthinformatie is admin-only. De rolcontrole gebeurt server-side, met vier niveaus:\n  `admin` (`EasyAuthHelper.RequireAdmin`, via de wrappers `AdminEndpoint.ExecuteAsync` /\n  `ExecuteZonderDatabaseAsync`) voor de meeste `/beheer/`-, `/planner/`- en\n  `/test/`-endpoints (waaronder het feedbackoverzicht `/beheer/feedback`) — sinds #1350 óók voor `/postgres/sync-matches` en `/sync-matches`;\n  `admin` óf `user` (`AdminEndpoint.ExecuteAuthenticatedAsync`, #1330) voor `/planner/veldbezetting`\n  (#1400), de drie `/feedback/`-endpoints (#764: elke ingelogde gebruiker mag feedback geven), de twee Sportlink-viewing-endpoints (`GET /sportlink/match/{wedstrijdcode}` en\n  `.../public-match-id`, #1400) en de drie Teambegeleiding-lookup/doorstuur-endpoints; op\n  **beide** tiers identiek `Wedstrijdzaken` óf `admin` (`EasyAuthHelper.RequireWedstrijdzaken`,\n  beide poorten sinds #1400) voor de Sportlink-mutatie-endpoints (`PUT`/`POST` onder\n  `/sportlink/`), via `SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync`. Netto: een gewone\n  `user` (zonder `Wedstrijdzaken`, zonder `admin`) kan Planning en het Sportlink-paneel bekijken\n  maar geen Sportlink-mutatie triggeren; dat laatste vereist `Wedstrijdzaken` óf `admin`. Lokaal\n  alleen omzeild met de expliciete schakelaar `LOCAL_AUTH_BYPASS=true`; in Azure wordt die\n  geweigerd (#1700).\n\nZonder token volgt `401`. Met een geldig token maar zonder de vereiste rol volgt `403` met\n`{ \"error\": \"Forbidden: vereiste rol ontbreekt\" }`.\n\n## Tiers\n\nAlle endpoints bestaan sinds #1266 op beide databasetiers, met één uitzondering: de handmatige\nsynchronisatie heet `/postgres/sync-matches` op de Postgres-tier (productie) en\n`/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.\n\nAlle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.\n",
-    "version": "3.20.3.0",
+    "version": "3.20.4.0",
     "contact": {
       "name": "Sportlink Wedstrijdzaken",
       "url": "https://github.com/jaapbeus/Sportlink-wedstrijdzaken"
@@ -46,6 +46,18 @@
     }
   ],
   "components": {
+    "parameters": {
+      "PlanningMutatiedatum": {
+        "name": "planningDatum",
+        "in": "query",
+        "required": false,
+        "description": "Datum die op Planning is geopend. Voor de wijziging raadpleegt de server de veldplanner\nopnieuw. Een ongeldige datum geeft 400. Een storing geeft 409 met code PlanningNietActueel.\n",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
     "securitySchemes": {
       "easyAuth": {
         "type": "http",
@@ -347,6 +359,10 @@
           "error": {
             "type": "string",
             "description": "Foutomschrijving"
+          },
+          "code": {
+            "type": "string",
+            "description": "Optionele foutcode, bijvoorbeeld PlanningNietActueel bij een geblokkeerde Planning-mutatie."
           }
         },
         "required": [
@@ -7007,6 +7023,9 @@
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
+          {
             "name": "wedstrijdcode",
             "in": "path",
             "required": true,
@@ -7064,7 +7083,7 @@
             "description": "Wedstrijd of PublicMatchId niet gevonden"
           },
           "409": {
-            "description": "Extension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Kleedkamers toewijzen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Kleedkamers toewijzen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -7112,6 +7131,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "wedstrijdcode",
             "in": "path",
@@ -7170,7 +7192,7 @@
             "description": "Wedstrijd of PublicMatchId niet gevonden"
           },
           "409": {
-            "description": "Extension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Veld wijzigen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Veld wijzigen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -7218,6 +7240,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "wedstrijdcode",
             "in": "path",
@@ -7280,7 +7305,7 @@
             "description": "Wedstrijd of PublicMatchId niet gevonden"
           },
           "409": {
-            "description": "Extension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Scheidsrechters toewijzen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Scheidsrechters toewijzen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -7328,6 +7353,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "wedstrijdcode",
             "in": "path",
@@ -7396,7 +7424,7 @@
             "description": "Wedstrijd of PublicMatchId niet gevonden"
           },
           "409": {
-            "description": "Extension staat uit, koppeling ontbreekt/verlopen, of guardrail geblokkeerd\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, koppeling ontbreekt/verlopen, of guardrail geblokkeerd\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -7444,6 +7472,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "id",
             "in": "path",
@@ -7493,6 +7524,16 @@
           },
           "413": {
             "$ref": "#/components/responses/RequestBodyTooLarge"
+          },
+          "409": {
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -7684,6 +7725,11 @@
             "easyAuth": []
           }
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          }
+        ],
         "requestBody": {
           "description": "UTF-8 JSON request body; maximum 1 MiB. Invalid UTF-8 or JSON returns 400; an oversized body returns 413 before the mutation.",
           "required": true,
@@ -7775,7 +7821,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "409": {
-            "description": "Extension staat uit, of de Sportlink-koppeling ontbreekt/is verlopen\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, of de Sportlink-koppeling ontbreekt/is verlopen\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -7823,6 +7869,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "publicMatchId",
             "in": "path",
@@ -7880,7 +7929,7 @@
             "description": "Sportlink kent dit `PublicMatchId` niet (meer)"
           },
           "409": {
-            "description": "Extension staat uit, de Sportlink-koppeling ontbreekt/is verlopen, of de guard weigert (geen clubwedstrijd, `IsKernelMatch` ontbreekt, of geen thuiswedstrijd)\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, de Sportlink-koppeling ontbreekt/is verlopen, of de guard weigert (geen clubwedstrijd, `IsKernelMatch` ontbreekt, of geen thuiswedstrijd)\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -13510,7 +13559,7 @@
         ],
         "operationId": "veldbezetting",
         "summary": "Wedstrijden op een datum ophalen, zonder optimalisatie",
-        "description": "Geeft de wedstrijden terug die op een datum al gepland staan, rechtstreeks uit de\nlaatst gesynchroniseerde Sportlink-data — zonder de scheduling-optimalisatie die\n`/planner/auto-plan` uitvoert. Bedoeld als snelle,\ngoedkope \"wat staat er nu al gepland\"-weergave. Voedt de Planning-pagina, die sinds #1400\ngeneriek zichtbaar is voor elke ingelogde gebruiker — vereist daarom alleen `admin` óf\n`user` (voorheen uitsluitend `admin`); in deze tag geldt dat verder alleen voor\n`/planner/pdf-export` (#1459).\n\nSinds #1563 komen `veld`, `aanvangsTijd`, `veldafmeting` en `duurMinuten` van een wedstrijd uit de\nSportlink-veldplanner als de Sportlink Web Extension aan en bereikbaar is; anders (of voor een wedstrijd\ndie Sportlink niet kent) blijft de eigen berekening.\n\nHet JSON-antwoord blijft standaard de kale array van wedstrijdregels (ongewijzigd contract, ook voor een\nreeds geopende of oudere client). Met `?status=true` (opt-in, #1774) is het antwoord een envelope\n`{ sportlink, wedstrijden }`: `sportlink` zegt of de veldplanner is geraadpleegd en zo niet waarom\n(WZ-ADR-013: een afwijking is zichtbaar, nooit stil). Het HTML- en PDF-document toont bij terugval altijd\neen melding onder de titel; `status` heeft daar geen invloed op.\n",
+        "description": "Geeft de wedstrijden terug die op een datum al gepland staan, rechtstreeks uit de\nlaatst gesynchroniseerde Sportlink-data — zonder de scheduling-optimalisatie die\n`/planner/auto-plan` uitvoert. Bedoeld als snelle,\ngoedkope \"wat staat er nu al gepland\"-weergave. Voedt de Planning-pagina, die sinds #1400\ngeneriek zichtbaar is voor elke ingelogde gebruiker — vereist daarom alleen `admin` óf\n`user` (voorheen uitsluitend `admin`); in deze tag geldt dat verder alleen voor\n`/planner/pdf-export` (#1459).\n\nSportlink is leidend voor veld, aanvangstijd, veldafmeting en duur. Bij uitval geeft\nstatus=true samen met bevriezen=true een lege wedstrijdlijst en een bronstatus. Planning\nkan daarmee de laatst geslaagde stand van dezelfde club en dag tonen. Andere JSON-aanroepen,\ndemo en uitgeschakelde of niet-ingestelde koppelingen behouden de databaseweergave.\n\nJSON is standaard een array. Met `?status=true` wordt het antwoord `{ sportlink, wedstrijden }`.\nDelen als HTML of PDF vraagt de veldplanner opnieuw op en geeft bij uitval HTTP 409.\n",
         "security": [
           {
             "easyAuth": []
@@ -13548,6 +13597,16 @@
             "in": "query",
             "required": false,
             "description": "true = het JSON-antwoord is de envelope `{ sportlink, wedstrijden }` met de Sportlink-status (#1774); weggelaten of een andere waarde = de kale array (oud contract). Geen effect op html/pdf.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "bevriezen",
+            "in": "query",
+            "required": false,
+            "description": "Met status=true levert deze optie bij Sportlink-uitval een lege lijst met de bronstatus.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -13596,7 +13655,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "409": {
-            "description": "`?format=pdf` terwijl de clubinstelling PdfExportIngeschakeld uit staat (#1459)"
+            "description": "Sportlink-uitval bij HTML/PDF of PDF-export staat uit voor deze club (#1459)."
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"

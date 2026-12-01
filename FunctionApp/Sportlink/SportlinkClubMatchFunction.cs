@@ -57,8 +57,8 @@ public static class SportlinkClubMatchFunction
     public static Task<IActionResult> Post(
         [HttpTrigger(AuthorizationLevel.Anonymous, "post", Route = "sportlink/club-match")] HttpRequest req,
         FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SqlSportlinkClubMatchPost"), "oefenwedstrijd aanmaken",
-            async clubCode =>
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SqlSportlinkClubMatchPost"), "oefenwedstrijd aanmaken", planningContext: context,
+            work: async clubCode =>
             {
                 var log = context.GetLogger("SqlSportlinkClubMatchPost");
 
@@ -116,8 +116,8 @@ public static class SportlinkClubMatchFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "delete", Route = "sportlink/club-match/{publicMatchId}")] HttpRequest req,
         string publicMatchId,
         FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SqlSportlinkClubMatchDelete"), "oefenwedstrijd verwijderen",
-            clubCode => ClubMatchVerwijderCore.VerwijderAsync(
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SqlSportlinkClubMatchDelete"), "oefenwedstrijd verwijderen", planningContext: context,
+            work: clubCode => ClubMatchVerwijderCore.VerwijderAsync(
                 publicMatchId, SportlinkEndpointSupport.ControleerToggleEnEgress, () => SportlinkEndpointSupport.ClientOfFout(context), RolNaam,
                 context.InstanceServices.GetService<ISportlinkMutationAuditService>() is { } audit
                     ? new(clubCode, EasyAuthHelper.GetAuditActor(req), e => audit.LogPogingAsync(e), (id, r, s) => audit.VoltooiAsync(id, r, s))

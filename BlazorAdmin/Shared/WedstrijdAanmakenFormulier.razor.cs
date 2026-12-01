@@ -8,6 +8,9 @@ namespace BlazorAdmin.Shared;
 /// <summary>Code-behind van <c>WedstrijdAanmakenFormulier.razor</c> (#997/#1116, code-behind sinds #1122; gedeeld component sinds #1468).</summary>
 public partial class WedstrijdAanmakenFormulier : ClubSelectorPageBase
 {
+    [Parameter] public string? PlanningDatum { get; set; }
+    [Parameter] public EventCallback OnPlanningVerouderd { get; set; }
+
     /// <summary>Begindatum van het formulier (bijv. de gekozen datum op Planning); zonder waarde: vandaag.</summary>
     [Parameter] public DateTime? BeginDatum { get; set; }
 
@@ -190,7 +193,7 @@ public partial class WedstrijdAanmakenFormulier : ClubSelectorPageBase
         SportlinkMutatieResultaatDto? data = null;
         try
         {
-            var r = await SportlinkApi.DeleteOefenwedstrijdAsync(publicMatchId);
+            var r = await SportlinkActieStatus.ControleerPlanningAsync(SportlinkApi.DeleteOefenwedstrijdAsync(publicMatchId, planningDatum: PlanningDatum), OnPlanningVerouderd);
             data = r.Success ? r.Data : null;
             var geslaagd = _verwijderStatus.Verwerk(r.Success, r.ErrorMessage, r.Data, "Wedstrijd verwijderd uit Sportlink Club.", "Sportlink heeft het verwijderen afgewezen");
             if (geslaagd && !_verwijderStatus.IsDryRun)
@@ -209,9 +212,9 @@ public partial class WedstrijdAanmakenFormulier : ClubSelectorPageBase
         StateHasChanged();
         try
         {
-            var r = await SportlinkApi.PostOefenwedstrijdAsync(
+            var r = await SportlinkActieStatus.ControleerPlanningAsync(SportlinkApi.PostOefenwedstrijdAsync(
                 _form.Datum.Date + TimeSpan.Parse(_form.Tijd!), _form.Duur, _form.TeamNaam!, _form.IsVrijeTekst,
-                _form.Tegenstander!, _form.VeldNummer, _form.Omschrijving, _form.Velddeel, _form.AgeClassCode);
+                _form.Tegenstander!, _form.VeldNummer, _form.Omschrijving, _form.Velddeel, _form.AgeClassCode, planningDatum: PlanningDatum), OnPlanningVerouderd);
             _resultaat = r.Success ? r.Data : null;
             var geslaagd = _status.Verwerk(r.Success, r.ErrorMessage, r.Data, "Wedstrijd aangemaakt in Sportlink Club.", "Sportlink heeft de aanmaak afgewezen");
             if (geslaagd && _resultaat?.IsDryRun == false)

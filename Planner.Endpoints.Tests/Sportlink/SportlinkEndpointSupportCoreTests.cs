@@ -235,23 +235,28 @@ public class SportlinkEndpointSupportCoreTests
     }
 
     [Fact]
-    public async Task RondMutatieAfAsync_LiveSuccess_InvalidatesVeldplannerCache()
+    public async Task PlanningMutatie_LiveSucces_MaaktDeVerseKopieVanVoorDeWijzigingOngeldig()
     {
         var client = VeldplannerClient("F-audit-invalidate");
-        await VeldplannerOverlayCore.HaalBlokkenAsync(() => SportlinkTimerStatus.MagDraaien,
-            () => (client.Object, null), "role", "Facility F-audit-invalidate", new DateOnly(2030, 5, 4),
-            NullLogger.Instance);
-
-        var result = await SportlinkEndpointSupportCore.RondMutatieAfAsync(
+        var datum = new DateOnly(2030, 5, 4);
+        var request = new Microsoft.AspNetCore.Http.DefaultHttpContext().Request;
+        request.QueryString = new Microsoft.AspNetCore.Http.QueryString("?planningDatum=2030-05-04");
+        var result = await PlanningMutatieCore.VerwerkAsync(request, async gekozenDatum =>
+        {
+            gekozenDatum.Should().Be(datum);
+            var stand = await VeldplannerOverlayCore.HaalBlokkenAsync(() => SportlinkTimerStatus.MagDraaien,
+                () => (client.Object, null), "role", "Facility F-audit-invalidate", gekozenDatum,
+                NullLogger.Instance, actueel: true);
+            return stand.Status;
+        }, () => SportlinkEndpointSupportCore.RondMutatieAfAsync(
             new SportlinkClubResponse<Payload>(SportlinkClubCallStatus.Ok, new Payload("x"), null, 200),
             voltooiAuditAsync: (_, _) => Task.CompletedTask,
             naarMutatieResultaat: _ => new SportlinkMutationResult(true, null, IsDryRun: false),
-            ok: _ => new OkObjectResult("ok"));
+            ok: _ => new OkObjectResult("ok")));
 
         result.Should().BeOfType<OkObjectResult>();
         await VeldplannerOverlayCore.HaalBlokkenAsync(() => SportlinkTimerStatus.MagDraaien,
-            () => (client.Object, null), "role", "Facility F-audit-invalidate", new DateOnly(2030, 5, 4),
-            NullLogger.Instance);
+            () => (client.Object, null), "role", "Facility F-audit-invalidate", datum, NullLogger.Instance);
         client.Verify(c => c.GetVeldplannerAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<DateOnly>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 

@@ -124,8 +124,8 @@ public static class SportlinkMatchFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "sportlink/match/{wedstrijdcode}/dressingrooms")] HttpRequest req,
         string wedstrijdcode,
         FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkMatchDressingRoomsPut"), "sportlink-kleedkamers wijzigen",
-            async clubCode =>
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkMatchDressingRoomsPut"), "sportlink-kleedkamers wijzigen", planningContext: context,
+            work: async clubCode =>
             {
                 if (!long.TryParse(wedstrijdcode, out var wedstrijdcodeValue))
                     return new BadRequestObjectResult(new { error = "wedstrijdcode moet numeriek zijn." });
@@ -155,8 +155,8 @@ public static class SportlinkMatchFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "sportlink/match/{wedstrijdcode}/field")] HttpRequest req,
         string wedstrijdcode,
         FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkMatchFieldPut"), "sportlink-veld wijzigen",
-            async clubCode =>
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkMatchFieldPut"), "sportlink-veld wijzigen", planningContext: context,
+            work: async clubCode =>
             {
                 if (!long.TryParse(wedstrijdcode, out var wedstrijdcodeValue))
                     return new BadRequestObjectResult(new { error = "wedstrijdcode moet numeriek zijn." });
@@ -186,8 +186,8 @@ public static class SportlinkMatchFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "sportlink/match/{wedstrijdcode}/officials")] HttpRequest req,
         string wedstrijdcode,
         FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkMatchOfficialsPut"), "sportlink-officials toewijzen",
-            async clubCode =>
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkMatchOfficialsPut"), "sportlink-officials toewijzen", planningContext: context,
+            work: async clubCode =>
             {
                 if (!long.TryParse(wedstrijdcode, out var wedstrijdcodeValue))
                     return new BadRequestObjectResult(new { error = "wedstrijdcode moet numeriek zijn." });
@@ -224,8 +224,8 @@ public static class SportlinkMatchFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "sportlink/match/{wedstrijdcode}/change-request")] HttpRequest req,
         string wedstrijdcode,
         FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkMatchChangeRequestPut"), "sportlink-wijzigingsverzoek datum/tijd/accommodatie",
-            async clubCode =>
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkMatchChangeRequestPut"), "sportlink-wijzigingsverzoek datum/tijd/accommodatie", planningContext: context,
+            work: async clubCode =>
             {
                 if (!long.TryParse(wedstrijdcode, out var wedstrijdcodeValue))
                     return new BadRequestObjectResult(new { error = "wedstrijdcode moet numeriek zijn." });

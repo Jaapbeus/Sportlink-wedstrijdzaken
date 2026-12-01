@@ -398,7 +398,7 @@ namespace SportlinkFunction.Planner
                     return await PlannerDeelEndpointCore.VerwerkAsync(req.Query["format"], null, datumParam,
                         () => PdfExportInstelling.IsIngeschakeldAsync(clubCode),
                         async () => await VeldbezettingSportlinkOverlay.PasToeAsync(
-                            await PlannerService.VeldbezettingAsync(datum, clubCode), context, datum, clubCode, log),
+                            await PlannerService.VeldbezettingAsync(datum, clubCode), context, datum, clubCode, log, req.Query["format"], metStatus ? req.Query[PlanningUitval.QueryBevriezen].ToString() : null),
                         (deel, antwoord) => deel.VanVeldbezetting(antwoord.Wedstrijden, clubCode, antwoord.Sportlink), antwoord => new OkObjectResult(antwoord.JsonVorm(metStatus)));
                 });
         }

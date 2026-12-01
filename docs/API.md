@@ -249,6 +249,13 @@ Deze auditafronding geldt voor precies deze bestaande mutatieroutes (alle paden 
 - `POST /sportlink/club-match`
 - `DELETE /sportlink/club-match/{publicMatchId}`
 
+**Actuele Planning bij schrijven (#1964).** De formulieren op Planning sturen `planningDatum=yyyy-MM-dd` mee
+voor kleedkamers, veld, officials, wijzigingsverzoek, auditnotitie en het aanmaken of verwijderen van een
+oefenwedstrijd. Beide databasetiers controleren eerst de Sportlink-veldplanner voor de geautoriseerde club
+en deze datum. Bij een configuratiestatus gelden de eigen regels van de route. Bij uitval geeft de server 409 met code `PlanningNietActueel`, voordat de schrijfactie begint.
+Bij een ongeldige datum geeft de server 400. Bestaande aanroepen zonder Planning-context houden hun bestaande
+gedrag. Een pagina die vóór de uitrol is geopend, krijgt de nieuwe controle na herladen.
+
 ---
 
 ## GET /api/health
@@ -1015,17 +1022,20 @@ gesynchroniseerde Sportlink-data — **zonder** de scheduling-optimalisatie te d
 `/planner/auto-plan` uitvoert. Bedoeld als snelle, goedkope
 "wat staat er nu al gepland"-weergave (zie de pagina Planning in de Admin GUI, sinds #1361).
 
-**Veld, tijd en blokduur uit Sportlink (#1563):** is de Sportlink Web Extension aan en bereikbaar, dan komen `veld`,
-`aanvangsTijd`, `veldafmeting` en `duurMinuten` van een wedstrijd rechtstreeks uit de Sportlink-veldplanner (blokduur =
-speelduur + pauze + in-/uitloop). Wat Sportlink niet kent, of als Sportlink niet bereikbaar is, behoudt de eigen berekening.
-
-**Sportlink-status (#1774):** Sportlink is leidend (WZ-ADR-013), dus een terugval is zichtbaar en nooit stil. Het JSON-antwoord is
-een envelope `{ "sportlink": {...}, "wedstrijden": [...] }`, maar **alleen op aanvraag met `?status=true`**. Zonder die parameter blijft
-het antwoord de kale array van wedstrijdregels (ongewijzigd contract, zodat een reeds geopende of oudere client blijft werken); de
-Planning-pagina vraagt de envelope expliciet aan. `sportlink` heeft de velden `geraadpleegd` (bool), `reden` (vaste code), `toelichting` (leesbare tekst),
-`geraadpleegdOpUtc` (UTC-tijdstip of `null` bij terugval) en `koppelingHerstelNodig` (bool: de beheerder moet de koppeling herstellen).
-Bij `geraadpleegd: false` toont de Planning de databasekopie, die kan afwijken van Sportlink; het HTML- en PDF-document zet dan een
-melding onder de titel.
+**Sportlink-status (#1774, #1964).** Sportlink is leidend voor veld, aanvangstijd, veldafmeting en blokduur.
+Het JSON-antwoord is een array, of met `?status=true` een envelop `{ "sportlink": {...}, "wedstrijden": [...] }`.
+Met `status=true&bevriezen=true` is de wedstrijdlijst bij uitval leeg en vermeldt de envelop de reden.
+Bij een koppeling die aandacht vraagt bevat de status ook `koppelingHerstelNodig`. De pagina toont haar
+laatst geslaagde stand van dezelfde club en dag. Bestaande JSON-aanroepen behouden de databaseweergave
+bij uitval en vermelden dat deze kopie kan afwijken van Sportlink. Ook met `bevriezen=true` blijft de
+databaseweergave beschikbaar bij de democlub (`Democlub`), een uitgeschakelde extensie (`ExtensieUit`),
+geblokkeerd uitgaand verkeer (`EgressGeblokkeerd`), een ontbrekende accommodatie (`GeenAccommodatie`)
+of een niet-geconfigureerde Sportlink-client (`ClientNietGeconfigureerd`).
+Bij de eerste drie redenen blijft de bestaande statustoelichting behouden. Bij een ontbrekende
+accommodatie of niet-geconfigureerde client vermeldt de status zowel de ontbrekende instelling als
+de mogelijke afwijking van de databasekopie.
+Delen als HTML of PDF vraagt bij Sportlink een actuele stand op. Bij uitval geeft de server 409 met de melding
+"Synchronisatie mislukt - planning mogelijk niet actueel".
 
 **Sportlink is leidend (#1582):** een Sportlink-blok zonder eigen regel (bijvoorbeeld een wedstrijd van een andere club op
 hetzelfde park) komt als eigen regel in het antwoord (`wedstrijdCode` is dan `null`, `bron` is `Sportlink`). Een eigen regel die
@@ -1037,7 +1047,7 @@ Sportlink niet kent blijft staan met `nietInSportlink: true`. `tegenstander` is 
 blokken van de veldplanner) en de regel geen geverifieerd Sportlink-ID heeft: de knoppen *Toon* en de zoekende *Open in Sportlink*
 kunnen dan niet slagen, en het ID dat die route levert wordt ook voor schrijfacties gebruikt. `sportlinkDeeplinkId` is alleen gevuld
 bij `nummerDubbel` en een regel die aan een Sportlink-blok gekoppeld is: het ID van dat blok, waarmee alleen *Open in Sportlink*
-(alleen lezen, nieuw tabblad) mag openen. Is de Sportlink-veldplanner niet te raadplegen (terugval), dan wordt `nummerDubbel` toch gezet voor
+(alleen lezen, nieuw tabblad) mag openen. Bij de databaseweergave voor een bewust uitgeschakelde koppeling wordt `nummerDubbel` gezet voor
 dubbele nummers bij de eigen regels, zonder `sportlinkDeeplinkId`. Het eigen `PublicMatchId` en het wedstrijdnummer staan nog steeds niet
 in het antwoord.
 
@@ -1052,6 +1062,7 @@ ingelogde gebruiker zichtbaar zijn.
 | `datum` | `string` | **Ja** | Datum in `yyyy-MM-dd` formaat |
 | `format` | `string` | Nee | `json` (standaard), `html` (zelfstandige pagina, `text/html`) of `pdf` (`application/pdf`, bestandsnaam `veldbezetting-<datum>.pdf`). Andere waarde: 400 (#1364) |
 | `status` | `boolean` | Nee | `true` = JSON-antwoord als envelope met de Sportlink-status (#1774); weggelaten of een andere waarde = kale array (oud contract). Geen effect op `html`/`pdf` |
+| `bevriezen` | `boolean` | Nee | Samen met `status=true` levert `true` bij Sportlink-uitval een lege wedstrijdlijst met de bronstatus |
 
 ### Antwoord — JSON (200)
 

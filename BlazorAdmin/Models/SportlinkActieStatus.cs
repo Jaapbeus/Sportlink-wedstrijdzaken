@@ -1,3 +1,6 @@
+using Microsoft.AspNetCore.Components;
+using Planner.Shared.Planning;
+
 namespace BlazorAdmin.Models;
 
 /// <summary>
@@ -44,5 +47,13 @@ public sealed class SportlinkActieStatus
         var violations = data?.Violations;
         Fout(afgewezenTekst + (violations is { Count: > 0 } ? $": {string.Join(", ", violations)}" : "."));
         return false;
+    }
+
+    public static async Task<ApiResult<T>> ControleerPlanningAsync<T>(Task<ApiResult<T>> actie, EventCallback bijUitval)
+    {
+        var resultaat = await actie;
+        if (resultaat.Code == PlanningUitval.NietActueelCode)
+            await bijUitval.InvokeAsync();
+        return resultaat;
     }
 }
