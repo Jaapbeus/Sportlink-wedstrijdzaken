@@ -33,3 +33,9 @@ public sealed class KalenderGridDag
     public string Dagtype { get; set; } = "";
     public int? Fase { get; set; }
 }
+
+public sealed record KalenderTeamPoule(int TeamId, long? Poulecode, string? Competitiesoort,
+    string? Competitie, string? Klasse, int? Speelschema);
+
+public sealed record KalenderBronRij(string Regio, string Spoor, string Status, DateOnly? Startdatum,
+    DateOnly? Datum, string? Dagtype, int? Fase);

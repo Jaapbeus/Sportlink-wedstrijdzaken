@@ -2,12 +2,6 @@ using Planner.Shared.Knvb;
 
 namespace Planner.Shared.Teamrooster;
 
-public sealed record KalenderTeamPoule(int TeamId, long? Poulecode, string? Competitiesoort,
-    string? Competitie, string? Klasse, int? Speelschema);
-
-public sealed record KalenderBronRij(string Regio, string Spoor, string Status, DateOnly? Startdatum,
-    DateOnly? Datum, string? Dagtype, int? Fase);
-
 public static class KalenderGrid
 {
     /// <summary>Koppel reguliere poules via unieke club-eigen schrijfwijzen; dubbele aliassen binnen één team mogen.</summary>
