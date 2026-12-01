@@ -224,9 +224,8 @@ Als je dezelfde browser gebruikt voor een persoonlijk Microsoft-account én `adm
 
 ## Verificatie — gebruikersrollentest (verplicht na elke auth-wijziging)
 
-Dit is de test die `AGENTS.md` de **3-user-test** noemt. Sinds #988 telt hij vijf profielen; de
-eerste drie rijen zijn die oorspronkelijke drie. Eén test, drie namen in omloop — houd deze tabel
-aan als de bron.
+Doorloop na elke auth-wijziging alle profielen in de tabel hieronder. De historische naam
+**3-user-test** verwijst naar de eerste drie rijen. De tabel bepaalt welke profielen vandaag vereist zijn.
 
 | Test-user | Configuratie in Azure | Verwacht in browser |
 |---|---|---|

@@ -879,7 +879,7 @@ vóórdat hij het token gebruikt — Blazor levert alleen het token aan, beslist
 - **Risico:** middel — dit is de enige bestaande call-site met productieverkeer (recent gemerged,
   #765).
 - **Verificatie:** bestaande/nieuwe tests voor deze flow + handmatige smoke test via
-  `Teambegeleiding.razor` in de lokale verificatielus (root-AGENTS.md, Stap 2, verificatielus) + controleer dat de
+  `Teambegeleiding.razor` in de lokale verificatielus ([Verificatielus vóór overdracht](VERIFICATIE-SCRIPTS.md#verificatielus-vóór-overdracht)) + controleer dat de
   Email-log-pagina de nieuwe rij toont met `Richting=Uitgaand`, `Oorsprong=TeambegeleidingDoorsturen`.
 
 ### Fase 2 — Generiek endpoint + Blazor-component (nog geen nieuw scherm)
@@ -890,21 +890,20 @@ vóórdat hij het token gebruikt — Blazor levert alleen het token aan, beslist
   nieuw scherm het gebruikt.
 - **Risico:** middel — `Teambegeleiding.razor`'s bestaande UI-gedrag (Herstel-knop, Kopieer-knop,
   `OnbekendeAdressen`-waarschuwing) moet exact behouden blijven in het component.
-- **Verificatie:** browser-rendercheck (root-AGENTS.md, Stap 2, browser-rendercheck) op `/teambegeleiding`, alle
+- **Verificatie:** browser-rendercheck uit de [verificatielus vóór overdracht](VERIFICATIE-SCRIPTS.md#verificatielus-vóór-overdracht) op `/teambegeleiding`, alle
   bestaande knoppen/gedrag handmatig doorlopen vóór en na de migratie vergelijken.
 
 ### Fase 3 — Afzenderstrategie (OBO), pas ná de spike uit §3.6
 
 - Alleen starten als de tokenforwarding-vraag (§3.6) beantwoord is.
 - Entra-configuratie via `scripts/azure/Configure-EntraApp.ps1` (nieuwe permission + secret), CISO
-  security-review, de bestaande 3-user-test (root-AGENTS.md, defense-in-depth) uitgebreid met een 4e
-  scenario: "ingelogde gebruiker kiest 'verzenden als mezelf', Mail.Send-consent nog niet gegeven" →
+  security-review en de volledige [gebruikersrollentest](ENTRA-AUTH-BEHEER.md#verificatie--gebruikersrollentest-verplicht-na-elke-auth-wijziging), uitgebreid met het OBO-scenario: "ingelogde gebruiker kiest 'verzenden als mezelf', Mail.Send-consent nog niet gegeven" →
   moet een nette foutmelding geven, geen crash.
 - `EmailComposer.razor` krijgt de "Van"-dropdown, alleen zichtbaar/bruikbaar als de backend meldt dat
   OBO geconfigureerd is (feature-detection via een nieuwe instelling, geen hardcoded aanname).
 - **Risico:** hoog — nieuwe auth-mechaniek, nieuwe Entra-permissions, potentiële escalatie conform
   root-AGENTS.md ("AVG/CISO-blokkade die codekeuze vereist").
-- **Verificatie:** volledige 4-scenario-test + Security Gate groen + browser-rendercheck.
+- **Verificatie:** volledige gebruikersrollentest inclusief het OBO-scenario, groene Security Gate en browser-rendercheck.
 
 ### Fase 4 — Opruimen
 

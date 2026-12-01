@@ -86,7 +86,7 @@ leg de overdracht en memory vast. Ga nooit andermans werk herstellen om de sessi
 > `lsof -nP -iTCP:5242 -sTCP:LISTEN` (macOS/Linux) of `Get-NetTCPConnection -LocalPort 5242`
 > (Windows) laat dat zien. Een tweede `dotnet build` naast of vlak na die draaiende server
 > genereert een tweede set content-hash fingerprints → 404 op framework-JS → "An unhandled
-> error has occurred. Reload" (zie AGENTS.md-verificatielus stap b en de `startdebug`-skill).
+> error has occurred. Reload" (zie `docs/VERIFICATIE-SCRIPTS.md`, *Verificatielus vóór overdracht*, en de `startdebug`-skill).
 >
 > - Server draait niet → bouw gewoon: `dotnet build BlazorAdmin/BlazorAdmin.csproj --no-restore 2>&1 | tail -8`
 > - Server draait wel → sla deze build over (Fase 1a dekt de compileerbaarheid al voor de

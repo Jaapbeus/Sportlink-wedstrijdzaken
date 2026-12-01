@@ -1,16 +1,14 @@
 # AGENTS.md — FunctionApp/ (SQL Server-tier)
 
-Geldt voor `FunctionApp/` en komt bovenop de root-`AGENTS.md`. **Lees `../AGENTS.md` als de rootregels niet in je context staan**: Claude Code laadt de root-import niet vanuit een submap zolang `hasClaudeMdExternalIncludesApproved` voor het project uit staat (een gebruikersinstelling, niet af te dwingen vanuit de repository); Codex leest beide bestanden samen.
+De rootregels gelden ook hier en zijn leidend. Ontbreken ze in je context, lees **vóór elke actie** `../AGENTS.md`. Claude Code kan bij start in deze submap de rootimport overslaan als externe imports geen projecttoestemming hebben. Codex laadt beide bestanden.
 
-**Harde stops uit de root** (samenvatting; de volledige regel staat in `../AGENTS.md`, daar wint de tekst bij verschil): Security Gate rood = niets mergen; geheimen, persoonsgegevens en clubwaarden nooit in bestanden of GitHub; nooit direct naar `main`/`develop`, altijd een eigen worktree; geen Azure-resource of tier zonder bevestiging; merge/deploy alleen met eigenaarsautorisatie.
+**Harde stops.** Rode Security Gate: stop, meld, geen merge. Geen geheimen, persoonsgegevens of clubwaarden in bestanden of GitHub. Werk in je eigen worktree. Nooit direct naar main/develop. Azure-resources en tierwijzigingen vragen expliciete bevestiging. Merge/deploy alleen volgens de autorisatie van de eigenaar.
 
-- Dit is de **SQL Server-tier** (`net10.0`, isolated worker, namespace `SportlinkFunction`); productie draait op `FunctionApp.Postgres/`. Een feature landt op beide gebouwde tiers (root: Databasetiers).
-- **`Pooling=false`** in `SystemUtilities.DatabaseConfig` (#808) nooit verwijderen: een gepoolde verbinding blijft na `Dispose()` als sessie open en blokkeert de auto-pause van de gratis database.
-- **Log nooit een Sportlink-request-URL**: de `clientId` in de querystring is een publieke identifier (SECURITY.md) maar hoort niet in git, logs of telemetrie. Log het endpoint plus de `wedstrijdcode`; CI blokkeert een logtemplate met een URL-placeholder (#1200).
-- **Sync**: `/programma` is de enige bron voor toekomstige wedstrijden. `/uitslagen` verrijkt alleen scorevelden en voegt alleen verleden wedstrijden toe: het overschrijft nooit gedeelde velden (wedstrijd, teams, veld, aanvangstijd) en voegt geen toekomstige wedstrijden toe. Handmatige sync `GET /api/sync-matches` vereist een Entra-Bearer-token met rol `admin` (#1350; de master key werkt niet meer).
-- **Automatische Sportlink-login (#1411)**: een agent voert die nooit zelf uit; credentials en `SportlinkAutoLoginEncryptionKey` staan nooit in code, logs of tekst (egress-guard en menselijke live-testgrens, `SPORTLINK-AUTOLOGIN.md`).
-- **Feedback (#764)**: `POST feedback/*` is open voor admin én user (`ExecuteAuthenticatedAsync`); de melder komt uitsluitend uit het Easy Auth-principal en staat nooit in het publieke issue (`FEEDBACK.md`).
-- Tests: `dotnet test FunctionApp.Tests/FunctionApp.Tests.csproj`; lokale SQL Server via Docker (`docs/DEVELOPER-SETUP.md` §4.4).
-- Uitwerking: `docs/SPORTLINK-DATASERVICE.md` (veldreferentie, nieuwe databron, debug-SQL) en `docs/API.md`.
+- SQL Server, `net10.0` isolated, namespace `SportlinkFunction`. Productie draait op Postgres. Lever op beide gebouwde tiers. Behoud `Pooling=false` in `SystemUtilities.DatabaseConfig`: gepoolde sessies blokkeren na `Dispose()` de auto-pause.
+- Log endpoint en `wedstrijdcode`. Nooit de Sportlink-request-URL of `clientId` in git, logs of telemetrie. CI blokkeert URL-placeholders (#1200).
+- Alleen `/programma` levert toekomstige wedstrijden. `/uitslagen` verrijkt scores en voegt uitsluitend verleden wedstrijden toe. Overschrijf geen gedeelde wedstrijd-, team-, veld- of aanvangsgegevens. Handmatige `GET /api/sync-matches` vereist Entra-Bearer met rol `admin`. De master key geeft geen toegang.
+- Voer nooit de automatische Sportlink-login uit. Geen credentials of `SportlinkAutoLoginEncryptionKey` in code, logs of tekst. Lees vóór dit werk `../docs/SPORTLINK-AUTOLOGIN.md`.
+- `POST feedback/*` staat open voor admin én user via `ExecuteAuthenticatedAsync`. Melder alleen uit de Easy Auth-principal, nooit in het publieke issue. Lees vooraf `../docs/FEEDBACK.md`.
+- Test vanaf de reporoot met `dotnet test FunctionApp.Tests/FunctionApp.Tests.csproj`. SQL Server lokaal in Docker (DEVELOPER-SETUP §4.4). Lees voor velden, nieuwe bronnen en debug-SQL `../docs/SPORTLINK-DATASERVICE.md` en voor routes `../docs/API.md`.
 
 Laadcontrole: einde van FunctionApp/AGENTS.md bereikt (canary FUNCTIONAPP-EINDE-1898).
