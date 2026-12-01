@@ -11,12 +11,12 @@ public sealed record HerplanRoosterOpties(
 
 /// <summary>
 /// Wat alleen een databasetier kan: de bestaande beschikbaarheidscheck op de gewenste datum (alleen voor een thuiswedstrijd), de bestaande
-/// herplancheck (terugval) en de KNVB-regio als de KNVB-kalender als bijlage meegaat (<c>null</c> = geen bijlage).
+/// herplancheck (terugval) en de clubinstelling voor het meesturen van de KNVB-kalender als bijlage.
 /// </summary>
 public sealed record HerplanTierFuncties(
     Func<string, Task<IAntwoordBeschikbaarheid>> ControleerGewensteDatumAsync,
     Func<long, Task<object?>> HerplanOptiesAsync,
-    Func<Task<string?>> KnvbBijlageRegioAsync);
+    bool KnvbBijlageIngeschakeld);
 
 /// <summary>
 /// Het herplanpad van de e-mailverwerking op basis van het teamrooster (#2032), voor beide databasetiers gelijk:
@@ -90,10 +90,12 @@ public static class HerplanRoosterVerwerking
             return RoosterAntwoordJson.HerplanOpties(wedstrijd, await tier.HerplanOptiesAsync(wedstrijd.Wedstrijdcode));
 
         // De KNVB-kalender gaat mee zoals bij het eerdere "verzet zonder datum": alleen als de tegenstander vraagt.
-        if (classificatie.NamensWie == NamensWie.Tegenstander && await tier.KnvbBijlageRegioAsync() is { } regio)
+        if (classificatie.NamensWie == NamensWie.Tegenstander && tier.KnvbBijlageIngeschakeld
+            && !string.IsNullOrWhiteSpace(resultaat.Regio))
         {
             classificatie.VoegKnvbPdfBijlageToe = true;
-            classificatie.KnvbBijlageRegio = regio;
+            classificatie.KnvbBijlageRegio = resultaat.Regio;
+            classificatie.KnvbBijlageSeizoen = resultaat.Seizoen.Naam;
         }
 
         if (resultaat.WieBeslist == WieBeslist.Knvb)

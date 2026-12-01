@@ -91,7 +91,7 @@ internal static partial class BerichtPipeline
                 Wedstrijdcode = code, VoorkeurTijd = classificatie.AanvangsTijd, Dagdeel = classificatie.Dagdeel,
                 Richting = BerichtTekstHeuristiek.DetecteerRichting(bericht.Onderwerp, bericht.Body ?? "")
             }, log, clubCode),
-            () => KnvbBijlageRegioAsync(clubSettings, cc, log));
+            KnvbBijlageIngeschakeld(clubSettings));
         return HerplanRoosterVerwerking.VerwerkAsync(poort, classificatie, opties, tier);
     }
 

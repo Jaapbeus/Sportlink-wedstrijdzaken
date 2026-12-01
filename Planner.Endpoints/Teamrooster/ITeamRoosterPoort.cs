@@ -42,6 +42,8 @@ public interface ITeamRoosterPoort
     /// <summary>De kalender van seizoen + regio + spoor, of null als er geen versie bestaat.</summary>
     Task<SpoorKalender?> HaalKalenderOpAsync(string seizoen, string regio, string spoor);
 
+    Task<string?> HaalTeamRegioOpAsync(int teamId, string seizoen);
+
     Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync();
 
     /// <summary>

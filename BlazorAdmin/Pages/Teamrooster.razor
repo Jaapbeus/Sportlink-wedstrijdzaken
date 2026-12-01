@@ -74,6 +74,8 @@ else if (_antwoord != null)
                         <span class="text-muted small ms-2">@hint</span>
                     }
                 </dd>
+                <dt>KNVB-regio</dt>
+                <dd>@(_antwoord.Regio ?? "Niet ingesteld")</dd>
                 <dt>Spoor</dt>
                 <dd>@(string.IsNullOrWhiteSpace(_antwoord.Spoor) ? "Onbekend" : _antwoord.Spoor)</dd>
                 <dt>Fase</dt>

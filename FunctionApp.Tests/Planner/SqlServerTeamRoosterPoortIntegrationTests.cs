@@ -27,6 +27,26 @@ public class SqlServerTeamRoosterPoortIntegrationTests
     // ── Team zoeken ──
 
     [SqlServerFact]
+    public async Task KalenderRegio_GeldtVoorEenTeamEnSeizoen_EnIsTeWissen()
+    {
+        await using var db = await TeamRoosterSqlOmgeving.OpenAsync();
+        const string Seizoen = "2026/2027";
+        var id = db.TeamId1;
+        var anderId = db.TeamId2;
+        Task<bool> Zet(string? regio) => SportlinkFunction.Admin.AdminTeamKenmerkenRepository.ZetRegioAsync(
+            TeamRoosterSqlOmgeving.Club, TeamRoosterSqlOmgeving.ConnectionString, id, Seizoen, regio);
+
+        (await Zet("Oost")).Should().BeTrue();
+        (await Zet("Oost")).Should().BeTrue();
+        (await Poort().HaalTeamRegioOpAsync(id, Seizoen)).Should().Be("Oost");
+        (await Poort().HaalTeamRegioOpAsync(anderId, Seizoen)).Should().BeNull();
+        (await Poort().HaalTeamRegioOpAsync(id, "2101/2102")).Should().BeNull();
+        (await Zet(null)).Should().BeTrue();
+        (await Zet(null)).Should().BeTrue();
+        (await Poort().HaalTeamRegioOpAsync(id, Seizoen)).Should().BeNull();
+    }
+
+    [SqlServerFact]
     public async Task ZoekTeam_OpId_GeeftTeamMetLeeftijdEnHandmatigeCategorie()
     {
         await using var db = await TeamRoosterSqlOmgeving.OpenAsync();

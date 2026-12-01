@@ -36,6 +36,25 @@ public class TeamRoosterPoortIntegrationTests : IDisposable
         => new(ConnectionString, club, NullLogger.Instance);
 
     [PostgresFact]
+    public async Task KalenderRegio_GeldtVoorEenTeamEnSeizoen_EnIsTeWissen()
+    {
+        await using var conn = await OpenSchoonAsync(Club);
+        var id = await TeamAsync(conn, Club, Team);
+        var anderId = await TeamAsync(conn, Club, "ALLSTARS 7");
+        Task<bool> Zet(string? regio) => TeamKenmerkRepository.ZetRegioAsync(ConnectionString, Club, id, Seizoen, regio);
+        (await TeamKenmerkRepository.ZetRegioAsync(ConnectionString, Andere, id, Seizoen, "Oost")).Should().BeFalse();
+
+        (await Zet("Oost")).Should().BeTrue();
+        (await Zet("Oost")).Should().BeTrue();
+        (await Poort().HaalTeamRegioOpAsync(id, Seizoen)).Should().Be("Oost");
+        (await Poort().HaalTeamRegioOpAsync(anderId, Seizoen)).Should().BeNull();
+        (await Poort().HaalTeamRegioOpAsync(id, "2101/2102")).Should().BeNull();
+        (await Zet(null)).Should().BeTrue();
+        (await Zet(null)).Should().BeTrue();
+        (await Poort().HaalTeamRegioOpAsync(id, Seizoen)).Should().BeNull();
+    }
+
+    [PostgresFact]
     public async Task ZoekTeam_OpIdOpNaamEnOpGevalideerdeAlias_VindtHetTeamMetHandmatigeCategorie()
     {
         await using var conn = await OpenSchoonAsync(Club);

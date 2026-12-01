@@ -14,9 +14,9 @@ internal static class TestHaken
     internal static ReplyTierHaken Standaard { get; } = Maak();
 
     internal static ReplyTierHaken Maak(
-        Func<string, Task<string?>>? begeleiding = null, Func<string, Task<EmailBijlage?>>? bijlage = null)
+        Func<string, Task<string?>>? begeleiding = null, Func<string, string, Task<EmailBijlage?>>? bijlage = null)
         => new(begeleiding ?? (_ => Task.FromResult<string?>(null)),
-               bijlage ?? (_ => Task.FromResult<EmailBijlage?>(null)),
+               bijlage ?? ((_, _) => Task.FromResult<EmailBijlage?>(null)),
                ex => ex is GraphStatusFout g ? g.Status : null);
 }
 

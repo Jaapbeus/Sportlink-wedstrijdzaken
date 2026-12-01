@@ -80,6 +80,10 @@ internal sealed class FakeTeamRoosterPoort : ITeamRoosterPoort
         return Task.FromResult(Kalender(seizoen, regio, spoor));
     }
 
+    public Func<int, string, string?> TeamRegio { get; set; } = (_, _) => null;
+
+    public Task<string?> HaalTeamRegioOpAsync(int teamId, string seizoen) => Task.FromResult(TeamRegio(teamId, seizoen));
+
     public Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync() => Task.FromResult(Instellingen);
 
     public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team)

@@ -16,7 +16,7 @@ public static class AppSettingsValidatieCore
 {
     /// <summary>Geldige waarden voor <c>KnvbStandaardRegio</c> — de PK-waarden van de KNVB-kalendertabel.</summary>
     public static readonly IReadOnlyList<string> GeldigeKnvbRegios =
-        ["West", "Noord", "Oost", "Zuid", "Landelijk", "LandelijkJeugd"];
+        Planner.Shared.Teamrooster.KnvbKalenderRegios.Alle;
 
     /// <summary>Breedte van de kolom <c>SportlinkSpelactiviteit</c> (#1437).</summary>
     public const int MaxSpelactiviteitLengte = 100;

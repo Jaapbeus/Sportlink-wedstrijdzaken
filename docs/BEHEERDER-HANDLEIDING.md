@@ -1396,6 +1396,12 @@ telt als B en staat als *B (standaard)*. Een handmatige keuze wint van de catego
 competitietekst volgt. Daarnaast het vakje *Snipperdag gebruikt* (per team en seizoen). Kies **Opslaan** per rij.
 Wijzigen kan alleen een beheerder of wedstrijdzaken; anderen krijgen een melding.
 
+Kies boven het teamgrid het seizoen. Onder **KNVB-regio** volgt elk team standaard de regio uit de clubinstellingen.
+Kies bijvoorbeeld **Oost** voor team 6 in 2026/2027 en sla de rij op. Bij een clubstandaard West gebruiken de overige
+teams West. In het volgende seizoen volgt ook team 6 weer de clubstandaard, tenzij u daar opnieuw een regio kiest.
+Met **Volg clubstandaard** wist u een eerdere keuze. Het teamrooster toont de gebruikte regio naast het kalenderspoor.
+Voor Oost 2026/2027 is senioren categorie B, schema 12, beschikbaar.
+
 ### Clubspeeldag en doordeweekse data (`/instellingen`, App instellingen)
 
 - **Speeldag**: zaterdag (standaard) of zondag; het rooster toont die weekdag als speeldag.

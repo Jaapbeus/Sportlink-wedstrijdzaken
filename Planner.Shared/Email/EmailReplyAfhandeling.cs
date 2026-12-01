@@ -84,7 +84,7 @@ public interface IReplyPersistentie
 /// <param name="GraphStatusCode">HTTP-statuscode van een Graph-foutrespons, of <c>null</c> als de fout geen respons is (#1133).</param>
 public sealed record ReplyTierHaken(
     Func<string, Task<string?>> ZoekBegeleidingEmailAsync,
-    Func<string, Task<EmailBijlage?>> HaalKnvbBijlageAsync,
+    Func<string, string, Task<EmailBijlage?>> HaalKnvbBijlageAsync,
     Func<Exception, int?> GraphStatusCode,
     Func<int, TeamContactDoorstuurVerzoek, Task<TeamContactDoorstuurUitkomst>>? VerwerkTeamContactDoorstuurAsync = null);
 
@@ -286,6 +286,13 @@ public static class EmailReplyAfhandeling
         // Delay template evaluation until the pre-send hook has durably confirmed forwarding. This
         // lets the accepted path use the configured TeamContact template while review paths above
         // always use truthful wording that does not claim the request was forwarded.
+        var bijlageGevraagd = classificatie.VoegKnvbPdfBijlageToe;
+        EmailBijlage? bijlage = null;
+        if (bijlageGevraagd && !string.IsNullOrWhiteSpace(classificatie.KnvbBijlageRegio)
+            && !string.IsNullOrWhiteSpace(classificatie.KnvbBijlageSeizoen))
+            bijlage = await haken.HaalKnvbBijlageAsync(classificatie.KnvbBijlageRegio, classificatie.KnvbBijlageSeizoen);
+
+        classificatie.VoegKnvbPdfBijlageToe = bijlage is not null;
         var (onderwerp, antwoordBody) = await bouwTemplateAntwoordAsync();
 
         // Verzendintentie vóór het versturen. Wordt de invocatie hierna hard afgebroken
@@ -296,8 +303,7 @@ public static class EmailReplyAfhandeling
         await persistentie.MarkeerVerzendPogingAsync(verwerkingId);
 
         IReadOnlyList<string>? bcc = null;
-        EmailBijlage? bijlage = null;
-        if (classificatie.VoegKnvbPdfBijlageToe)
+        if (bijlageGevraagd)
         {
             // #561/#1141: verzet-zonder-datum — begeleiding van ons eigen team in BCC, KNVB-
             // kalender als bijlage. Beide zijn fail-safe: ontbreekt het contact of het bestand, dan
@@ -319,8 +325,6 @@ public static class EmailReplyAfhandeling
                 log.LogWarning(ex, "VERZET-ZONDER-DATUM - ophalen begeleidingscontact mislukt, verzonden zonder BCC");
             }
 
-            if (!string.IsNullOrWhiteSpace(classificatie.KnvbBijlageRegio))
-                bijlage = await haken.HaalKnvbBijlageAsync(classificatie.KnvbBijlageRegio);
         }
 
         try

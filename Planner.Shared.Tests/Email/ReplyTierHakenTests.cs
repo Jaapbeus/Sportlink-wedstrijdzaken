@@ -14,7 +14,7 @@ public class ReplyTierHakenTests
 {
     private static BerichtClassificatie VerzetZonderDatum(string? regio = "Zuid") => new()
     {
-        Type = VerzoekType.HerplanVerzoek, TeamNaam = "JO13-1", VoegKnvbPdfBijlageToe = true, KnvbBijlageRegio = regio
+        Type = VerzoekType.HerplanVerzoek, TeamNaam = "JO13-1", VoegKnvbPdfBijlageToe = true, KnvbBijlageRegio = regio, KnvbBijlageSeizoen = "2026/2027"
     };
 
     private static Task<ReplyVerwerkingUitkomst> Draai(
@@ -32,7 +32,7 @@ public class ReplyTierHakenTests
         string? gezochtTeam = null, gevraagdeRegio = null;
         var haken = TestHaken.Maak(
             begeleiding: t => { gezochtTeam = t; return Task.FromResult<string?>("trainer@voorbeeld.nl"); },
-            bijlage: r => { gevraagdeRegio = r; return Task.FromResult<EmailBijlage?>(pdf); });
+            bijlage: (r, seizoen) => { seizoen.Should().Be("2026/2027"); gevraagdeRegio = r; return Task.FromResult<EmailBijlage?>(pdf); });
         var graph = new FakeReplyGraph();
 
         (await Draai(VerzetZonderDatum(), graph, haken)).Should().Be(ReplyVerwerkingUitkomst.AntwoordVerstuurd);
@@ -50,7 +50,7 @@ public class ReplyTierHakenTests
         var aangeroepen = false;
         var haken = TestHaken.Maak(
             begeleiding: _ => { aangeroepen = true; return Task.FromResult<string?>("x@voorbeeld.nl"); },
-            bijlage: _ => { aangeroepen = true; return Task.FromResult<EmailBijlage?>(null); });
+            bijlage: (_, _) => { aangeroepen = true; return Task.FromResult<EmailBijlage?>(null); });
         var graph = new FakeReplyGraph();
 
         await Draai(new BerichtClassificatie { Type = VerzoekType.HerplanVerzoek }, graph, haken);
@@ -78,12 +78,34 @@ public class ReplyTierHakenTests
 
         var uitkomst = await Draai(VerzetZonderDatum(), graph, TestHaken.Maak(
             begeleiding: _ => throw new InvalidOperationException("database weg"),
-            bijlage: _ => Task.FromResult<EmailBijlage?>(pdf)));
+            bijlage: (_, _) => Task.FromResult<EmailBijlage?>(pdf)));
 
         uitkomst.Should().Be(ReplyVerwerkingUitkomst.AntwoordVerstuurd);
         var verstuurd = graph.SentReplies.Should().ContainSingle().Subject;
         verstuurd.Bcc.Should().BeNull();
         verstuurd.Bijlage.Should().BeSameAs(pdf);
+    }
+
+    [Theory]
+    [InlineData("2027/2028")]
+    [InlineData(null)]
+    public async Task OntbrekendePdfOfOudeClassificatieZonderSeizoen_VerstuurtZonderBijlage(string? seizoen)
+    {
+        var bericht = VerzetZonderDatum("Oost");
+        bericht.KnvbBijlageSeizoen = seizoen;
+        var graph = new FakeReplyGraph();
+        var opgevraagd = false;
+        var haken = TestHaken.Maak(bijlage: (regio, gevraagdSeizoen) =>
+        {
+            opgevraagd = true;
+            regio.Should().Be("Oost");
+            gevraagdSeizoen.Should().Be(seizoen);
+            return Task.FromResult<EmailBijlage?>(null);
+        });
+        (await Draai(bericht, graph, haken)).Should().Be(ReplyVerwerkingUitkomst.AntwoordVerstuurd);
+        opgevraagd.Should().Be(seizoen is not null);
+        bericht.VoegKnvbPdfBijlageToe.Should().BeFalse();
+        graph.SentReplies.Should().ContainSingle().Which.Bijlage.Should().BeNull();
     }
 
     [Fact]
@@ -93,7 +115,7 @@ public class ReplyTierHakenTests
         var graph = new FakeReplyGraph();
 
         await Draai(VerzetZonderDatum(regio: " "), graph, TestHaken.Maak(
-            bijlage: _ => { bijlageOpgehaald = true; return Task.FromResult<EmailBijlage?>(null); }));
+            bijlage: (_, _) => { bijlageOpgehaald = true; return Task.FromResult<EmailBijlage?>(null); }));
 
         bijlageOpgehaald.Should().BeFalse();
     }

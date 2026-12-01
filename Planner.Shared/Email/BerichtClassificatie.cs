@@ -74,6 +74,8 @@ public class BerichtClassificatie
     // grote binaire payloads horen daar niet in.
     public bool VoegKnvbPdfBijlageToe { get; set; }
     public string? KnvbBijlageRegio { get; set; }
+    [Newtonsoft.Json.JsonProperty(NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore)]
+    public string? KnvbBijlageSeizoen { get; set; }
 
     // Door de pipeline gezet (niet door AI, #2032) uit het plannerresponse van het herplanpad: de regel voor het
     // reviewblok (team, wedstrijd, verwijzing naar de pagina Teamrooster) en de aanvulling met het KNVB-oordeel bij

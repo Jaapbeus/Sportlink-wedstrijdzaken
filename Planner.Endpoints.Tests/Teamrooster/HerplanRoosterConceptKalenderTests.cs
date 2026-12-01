@@ -18,7 +18,7 @@ public class HerplanRoosterConceptKalenderTests
     private static HerplanTierFuncties Tier => new(
         _ => Task.FromResult<IAntwoordBeschikbaarheid>(FakeAntwoord.MetSlot()),
         _ => Task.FromResult<object?>(new { alternatieven = 0 }),
-        () => Task.FromResult<string?>(null));
+        false);
 
     private static FakeTeamRoosterPoort Poort(KalenderStatus status)
     {

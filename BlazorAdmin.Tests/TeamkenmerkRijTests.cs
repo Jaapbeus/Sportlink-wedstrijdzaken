@@ -43,6 +43,19 @@ public class TeamkenmerkRijTests
     }
 
     [Fact]
+    public void KalenderRegio_KanLosVanCategorieGewijzigdEnHersteldWorden()
+    {
+        var rij = Rij("B");
+        rij.KalenderRegio = "Oost";
+        rij.IsGewijzigd.Should().BeTrue();
+        rij.RegioVoorOpslaan.Should().Be("Oost");
+        rij.CategorieGewijzigd.Should().BeFalse();
+        rij.Herstel();
+        rij.RegioVoorOpslaan.Should().BeNull();
+        rij.IsGewijzigd.Should().BeFalse();
+    }
+
+    [Fact]
     public void WijzigingenWordenApartHerkend()
     {
         var rij = Rij("B");
@@ -92,7 +105,7 @@ public class TeamkenmerkRijTests
     }
 
     [Theory]
-    [InlineData(403, null, "Alleen een beheerder of wedstrijdzaken mag categorie en snipperdag wijzigen.")]
+    [InlineData(403, null, "Alleen een beheerder of wedstrijdzaken mag de teamkenmerken wijzigen.")]
     [InlineData(500, "Kapot", "Kapot")]
     [InlineData(500, null, "Opslaan mislukt.")]
     public void FoutTekst_GeeftDeRolboodschapBij403(int status, string? serverFout, string verwacht)

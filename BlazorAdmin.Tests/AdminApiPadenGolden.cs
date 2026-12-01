@@ -128,6 +128,8 @@ internal static class AdminApiPadenGolden
         """GetOnbekendeTeamTekstenAsync | GET api/beheer/onbekende-teamteksten?limit=100&status=open | """,
         """ZetOnbekendeTeamTekstStatusAsync | PUT api/beheer/onbekende-teamteksten/3/status | {"status":"afgehandeld"}""",
         """GetTeamRoosterAsync | GET api/planner/team-schedule?teamId=7&weergave=speeldagen&wedstrijdcode=123456&veldVanaf=2026-10-03&veldAantal=8 | """,
+        """GetKalenderInstellingenAsync | GET api/beheer/teams/kalenderinstellingen?seizoen=2026%2F2027 | """,
+        """ZetTeamKalenderRegioAsync | PUT api/beheer/teams/7/kalenderregio | {"seizoen":"2026/2027","regio":null}""",
         """GetTeamKenmerkenAsync | GET api/beheer/teams/kenmerken | """,
         """ZetTeamCategorieAsync | PUT api/beheer/teams/7/categorie | {"categorie":"A"}""",
         """ZetTeamSnipperdagAsync | PUT api/beheer/teams/7/snipperdag | {"gebruikt":true,"seizoen":"2026/2027"}""",
