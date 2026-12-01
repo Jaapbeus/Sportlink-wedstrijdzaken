@@ -24,6 +24,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- BlazorAdmin publiceert deze PDF's. De API heeft alleen hun relatieve paden nodig. -->
+    <KnvbKalenderPdf Include="../docs/knvb-speeldagenkalenders/**/*.pdf" />
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute" Condition="'@(KnvbKalenderPdf)' != ''">
+      <_Parameter1>KnvbKalenderArchief</_Parameter1>
+      <_Parameter2>@(KnvbKalenderPdf->'%(RecursiveDir)%(Filename)%(Extension)', '|')</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- #994: SportlinkClubClient.BuildMatchOfficialsBody/VerrijkOfficialsResultaat zijn bewust
          internal (geen publiek contract voor een nog niet live bevestigde requestbody/parser) maar
          moeten wel direct testbaar zijn — zelfde precedent als FunctionApp.Postgres.csproj. -->

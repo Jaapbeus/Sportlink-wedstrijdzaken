@@ -88,7 +88,8 @@ public class EndpointAutorisatieTests
     public static IEnumerable<object[]> TeamKenmerkEndpoints() =>
         VindAlleHttpEndpoints().Where(e => e.Route.StartsWith("beheer/teams/", StringComparison.Ordinal)
                 && (e.Route.EndsWith("/kenmerken", StringComparison.Ordinal) || e.Route.EndsWith("/categorie", StringComparison.Ordinal)
-                    || e.Route.EndsWith("/snipperdag", StringComparison.Ordinal)))
+                    || e.Route.EndsWith("/snipperdag", StringComparison.Ordinal) || e.Route.EndsWith("/kalendergrid", StringComparison.Ordinal)
+                    || e.Route.EndsWith("/kalenderinstellingen", StringComparison.Ordinal) || e.Route.EndsWith("/kalenderregio", StringComparison.Ordinal)))
             .Select(e => new object[] { e.Naam });
 
     private const int MinimaalVerwachtAantalEndpoints = 90;
@@ -332,10 +333,11 @@ public class EndpointAutorisatieTests
     // ── Teamkenmerken en teamrooster (#2032) ───────────────────────────────────────────────────
 
     [Fact]
-    public void TeamKenmerkEndpoints_ZijnAlleDrieGevonden()
+    public void TeamKenmerkEndpoints_ZijnAllemaalGevonden()
     {
         TeamKenmerkEndpoints().Select(o => (string)o[0]).Should().BeEquivalentTo(
-            "AdminTeamKenmerkenGet", "AdminTeamKenmerkenCategoriePut", "AdminTeamKenmerkenSnipperdagPut");
+            "AdminTeamKenmerkenGet", "AdminTeamKenmerkenCategoriePut", "AdminTeamKenmerkenSnipperdagPut",
+            "AdminTeamKalenderOverzicht", "AdminTeamKalenderRegioPut", "AdminTeamKalenderGrid");
     }
 
     [Theory]

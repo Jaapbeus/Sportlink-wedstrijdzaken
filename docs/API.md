@@ -112,6 +112,7 @@ verwerking plaats.
 | `GET` | `/beheer/teams` | **Admin** | Teamlijst ophalen |
 | `GET` | `/beheer/teams/keuzelijst` | **Admin/User** | Actieve teams met `teamId` + canonieke naam, voor het koppelen van een teamtekst aan een team (#1568); sinds #2032 voor elke ingelogde gebruiker leesbaar (de Teamrooster-pagina gebruikt hem). Met `?voor=teamrooster` zonder teams met een andere speeldag dan de club (#2045) |
 | `GET` | `/beheer/teams/kenmerken` | **Admin/Wedstrijdzaken** | Per team `teamId`, `teamnaam`, `leeftijdsCategorie`, `categorie` (`A`/`B`/`null`) en `snipperdagGebruikt`, voor het seizoen dat de datum van vandaag bevat (#2032) |
+| `GET` | `/beheer/teams/kalendergrid` | **Admin/Wedstrijdzaken** | Vergelijkt kalenderdagen per regio en schema voor het gekozen clubseizoen. Zie [kalendergrid](#get-apibeheerteamskalendergrid). |
 | `GET` | `/beheer/teams/kalenderinstellingen` | **Admin/Wedstrijdzaken** | Optioneel `?seizoen=2026/2027`. Geeft `seizoen`, `seizoenen`, `clubRegio` en `teams` met de eventuele expliciete `kalenderRegio`. Een onbekend clubseizoen geeft 400. |
 | `PUT` | `/beheer/teams/{teamId}/kalenderregio` | **Admin/Wedstrijdzaken** | Body `{"seizoen":"2026/2027","regio":"Oost"}`. Met `"regio":null` volgt het team weer de clubstandaard. Een ongeldig seizoen of een ongeldige regio geeft 400, een team buiten de club 404. |
 | `PUT` | `/beheer/teams/{teamId}/categorie` | **Admin/Wedstrijdzaken** | Body `{ "categorie": "A"\|"B"\|null }`; `null` of leeg wist de keuze (telt als B, standaard); iets anders geeft `400` (#2032) |
@@ -1103,6 +1104,28 @@ Reden-codes (`sportlink.reden`): `Ok` (geraadpleegd), en bij terugval `Democlub`
 `SportlinkFout` en `Onverwacht`. `koppelingHerstelNodig` is `true` bij `KoppelingVerlopen` en `RolNietGekoppeld`.
 
 ---
+
+## GET /api/beheer/teams/kalendergrid
+
+Een beheerder of medewerker Wedstrijdzaken kan de KNVB-kalenders voor een clubseizoen
+opvragen. Bijvoorbeeld `GET /api/beheer/teams/kalendergrid?seizoen=2026%2F2027`.
+Zonder parameter kiest de server het huidige of eerstvolgende seizoen. Als alle seizoenen afgelopen zijn, opent het nieuwste archiefseizoen. Een ongeldige seizoennaam
+of een seizoen dat de geselecteerde club niet kent, geeft HTTP 400.
+
+Het antwoord bevat `seizoen`, de beschikbare clubseizoenen (`seizoenen`), de actieve `teams`
+en de kalenderkolommen (`kolommen`). Koppel een team aan een kolom op **regio én spoor**.
+Voor een team met `regio: Oost` en `spoor: senioren-b-schema12` leest u de datums uit de kolom met diezelfde waarden.
+Het veld `spoor` kan leeg zijn als de poule voor het gevraagde seizoen onbekend is.
+
+Elke kolom bevat de controlestatus, de eventuele startdatum, `pdfUrl` en de overgenomen dagen.
+Los `pdfUrl` op ten opzichte van de **basis-URL van de Admin GUI**. Het relatieve pad onder
+`knvb-speeldagenkalenders/` wijst naar de meegepubliceerde KNVB-PDF. Voor Oost in 2025/2026 krijgt u
+de gezamenlijke kalender van Noord en Oost. Als het archief geen passende PDF bevat, is `pdfUrl` null.
+
+Vergelijk de dagen op `datum`. Voor 19 december 2026 geeft het spoor
+`senioren-b-schema12` in West `Vrij` en in Oost `InhaalOfBeker`. Bij fasevoetbal bevat de dag ook
+het fasenummer. Bij een ontbrekende datum is voor die kolom geen dagwaarde overgenomen.
+De kalender beschrijft het KNVB-programma. Voor de beschikbaarheid van een team gebruikt u het teamrooster.
 
 ## GET /api/planner/team-schedule?weergave=speeldagen — teamrooster (#2032)
 

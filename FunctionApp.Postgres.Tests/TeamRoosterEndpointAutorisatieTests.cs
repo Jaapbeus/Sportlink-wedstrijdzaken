@@ -86,6 +86,7 @@ public class TeamRoosterEndpointAutorisatieTests
 
     public static IEnumerable<object[]> KenmerkenEndpoints() =>
     [
+        ["grid", (Func<HttpRequest, FunctionContext, Task<IActionResult>>)AdminTeamKenmerkenFunction.KalenderGrid],
         ["overzicht", (Func<HttpRequest, FunctionContext, Task<IActionResult>>)AdminTeamKenmerkenFunction.KalenderOverzicht],
         ["kalenderregio", (Func<HttpRequest, FunctionContext, Task<IActionResult>>)((r, c) => AdminTeamKenmerkenFunction.ZetKalenderRegio(r, 1, c))],
         ["get", (Func<HttpRequest, FunctionContext, Task<IActionResult>>)AdminTeamKenmerkenFunction.Get],

@@ -48,7 +48,7 @@
     )
 
     # ──────────────────────────────────────────────────────────────────────────
-    # De 13 functionele routes van de Admin-GUI.
+    # Functionele routes van de Admin-GUI.
     #
     # Context: 'demo' of 'primair'. De demomodus zet de clubcode in localStorage en stuurt hem als
     # header mee; de planner neemt daar een ANDER codepad. Het niet-demo-plannerpad roept een
@@ -77,6 +77,7 @@
         # #952 opgelost: de zes endpoints achter deze pagina zijn vertaald naar de Postgres-tier
         # (AdminTestDataFunction, DeriveWedstrijdcode voor de sleutelvertaling). Niet langer geblokkeerd.
         @{ Path = '/testdata/wedstrijden';     Context = 'demo';    Assert = 'Exact 224 wedstrijden. Deze route is alleen zichtbaar in demomodus.' }
+        @{ Path = '/knvb-kalender';            Context = 'demo';    Assert = 'Kies een clubseizoen en vergelijk hetzelfde schema. De koppen tonen West en Oost met elk hun controlestatus. In 2026/2027 toont senioren B schema 12 op 19 december Vrij naast Inhaal / beker en opent elke PDF voor de eigen regio.' }
         @{ Path = '/instellingen';             Context = 'demo';    Assert = 'De testmodus-melding is zichtbaar. Een gevulde instellingenpagina is hier FOUT — dat bewijst juist dat de clubscheiding werkt.' }
         @{ Path = '/instellingen/velden';      Context = 'demo';    Assert = 'Drie velden en 21 beschikbaarheidsrijen.' }
         @{ Path = '/instellingen/speeltijden'; Context = 'demo';    Assert = 'Minstens een speeltijdregel.' }

@@ -34,6 +34,13 @@ public sealed class TeamsApiClient
         return _t.GetAsync<TeamKenmerkenOverzicht>(pad);
     }
 
+    public Task<ApiResult<KalenderGridDto>> GetKalenderGridAsync(string? seizoen)
+    {
+        var pad = "api/beheer/teams/kalendergrid";
+        if (!string.IsNullOrEmpty(seizoen)) pad += "?seizoen=" + Uri.EscapeDataString(seizoen);
+        return _t.GetAsync<KalenderGridDto>(pad);
+    }
+
     public Task<ApiResult<object>> ZetTeamKalenderRegioAsync(int teamId, string seizoen, string? regio)
         => _t.PutAsync<object>($"api/beheer/teams/{teamId}/kalenderregio", new { seizoen, regio });
 

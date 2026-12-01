@@ -54,6 +54,47 @@ public class PouleSpeelschemaIntegrationTests : IDisposable
     }
 
     [PostgresFact]
+    public async Task KalenderGrid_KoppeltGevalideerdeAliasEnSchemaUitsluitendBinnenDeGekozenClub()
+    {
+        await using var conn = await OpenSchoonAsync(Club);
+        await using var vreemdeConn = await OpenSchoonAsync(Andere);
+        var team = await SeniorenTeamAsync(conn);
+        await ExecAsync(conn, """
+            INSERT INTO public.teamaliassen (clubcode, teamid, ruwetekst, ruwetekstgenormaliseerd, bron, status)
+            VALUES (@club, @id, 'Kalender 6', 'KALENDER 6', 'Sync', 'validated'),
+                   (@club, @id, 'Kalender 2', 'KALENDER 2', 'Sync', 'pending')
+            """, ("club", Club), ("id", team.TeamId));
+        await HisTeamAsync(conn, Club, "Kalender 6", 9921);
+        await HisTeamAsync(conn, Club, "Kalender 2", 9922);
+        await HisTeamAsync(conn, Andere, "Kalender 6", 9923);
+        await HisTeamAsync(conn, Club, Team, 9924);
+        await ExecAsync(conn, "UPDATE his.teams SET mta_deleted = NOW() WHERE clubcode = @club AND poulecode = 9924", ("club", Club));
+        await PouleSpeelschemaRepository.BewaarAsync(ConnectionString, Andere, 9921, new PouleSamenvatting(14, 14));
+
+        var eigen = await TeamRoosterRepository.LeesKalenderGridPoulesAsync(ConnectionString, Club);
+
+        var poule = eigen.Should().ContainSingle().Which;
+        poule.TeamId.Should().Be(team.TeamId);
+        poule.Poulecode.Should().Be(9921L);
+        poule.Speelschema.Should().BeNull("het bekende schema bij dezelfde poulecode hoort bij de andere club");
+    }
+
+    [PostgresFact]
+    public async Task KalenderGrid_VerbindtDatumsMetHetBijbehorendeSeizoenDeRegioEnHetSpoor()
+    {
+        var seizoen = await TeamRoosterRepository.LeesKalenderGridDagenAsync(ConnectionString, "2026/2027");
+        var datum = new DateOnly(2026, 12, 19);
+        var dag = seizoen.Where(r => r.Spoor == "senioren-b-schema12" && r.Datum == datum);
+        dag.Select(r => (r.Regio, r.Status, r.Dagtype)).Should().BeEquivalentTo(
+            [("West", "gecontroleerd", "Vrij"), ("Oost", "gecontroleerd", "InhaalOfBeker")]);
+
+        var later = await TeamRoosterRepository.LeesKalenderGridDagenAsync(ConnectionString, "2027/2028");
+        var start = later.Single(r => r.Regio == "West" && r.Spoor == "pupillen");
+        start.Startdatum.Should().Be(new DateOnly(2027, 9, 4));
+        start.Datum.Should().BeNull("bij alleen een startdatum blijft de kolom beschikbaar zonder speeldagen");
+    }
+
+    [PostgresFact]
     public async Task Speelschema_VanDeReguliereRijVanHetTeam_WordtTerugGegeven()
     {
         await using var conn = await OpenSchoonAsync(Club);

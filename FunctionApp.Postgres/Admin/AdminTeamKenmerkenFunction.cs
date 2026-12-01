@@ -24,16 +24,28 @@ public static class AdminTeamKenmerkenFunction
     [Function("AdminTeamKalenderOverzicht")]
     public static Task<IActionResult> KalenderOverzicht(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalenderinstellingen")] HttpRequest req,
-        FunctionContext context)
+        FunctionContext context) =>
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("AdminTeamKalenderOverzicht"),
+            "teamkalenders ophalen", club => LeesKalenderAsync(req, club, context, grid: false));
+
+    [Function("AdminTeamKalenderGrid")]
+    public static Task<IActionResult> KalenderGrid(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalendergrid")] HttpRequest req,
+        FunctionContext context) =>
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("AdminTeamKalenderGrid"),
+            "kalendergrid ophalen", club => LeesKalenderAsync(req, club, context, grid: true));
+
+    private static Task<IActionResult> LeesKalenderAsync(HttpRequest req, string club, FunctionContext context, bool grid)
     {
-        var log = context.GetLogger("AdminTeamKalenderOverzicht");
-        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkalenders ophalen", clubCode =>
-        {
-            var cs = PostgresDatabaseConfig.ConnectionString;
-            return TeamKalenderRegioEndpointCore.OverzichtAsync(new PostgresTeamRoosterPoort(cs, clubCode, log),
-                req.Query["seizoen"].ToString(), NederlandseBedrijfsKlok.Vandaag(),
-                seizoen => TeamKenmerkRepository.HaalKenmerkenOpAsync(cs, clubCode, seizoen ?? ""));
-        });
+        var cs = PostgresDatabaseConfig.ConnectionString;
+        var poort = new PostgresTeamRoosterPoort(cs, club, context.GetLogger(nameof(PostgresTeamRoosterPoort)));
+        var seizoen = req.Query["seizoen"].ToString();
+        var vandaag = NederlandseBedrijfsKlok.Vandaag();
+        Task<List<TeamKenmerkDto>> Teams(string? gekozen) => TeamKenmerkRepository.HaalKenmerkenOpAsync(cs, club, gekozen ?? "");
+        return grid
+            ? KalenderGridEndpointCore.LeesAsync(poort, seizoen, vandaag, Teams,
+                () => TeamRoosterRepository.LeesKalenderGridPoulesAsync(cs, club), gekozen => TeamRoosterRepository.LeesKalenderGridDagenAsync(cs, gekozen))
+            : TeamKalenderRegioEndpointCore.OverzichtAsync(poort, seizoen, vandaag, Teams);
     }
 
     [Function("AdminTeamKalenderRegioPut")]

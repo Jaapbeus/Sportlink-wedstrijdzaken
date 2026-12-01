@@ -32,6 +32,23 @@ public static class AdminTeamKenmerkenFunction
         });
     }
 
+    [Function("AdminTeamKalenderGrid")]
+    public static Task<IActionResult> KalenderGrid(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalendergrid")] HttpRequest req,
+        FunctionContext context)
+    {
+        var log = context.GetLogger("AdminTeamKalenderGrid");
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "kalendergrid ophalen", clubCode =>
+        {
+            var cs = SystemUtilities.DatabaseConfig.ConnectionString;
+            var poort = new SqlServerTeamRoosterPoort(cs, clubCode, log);
+            return KalenderGridEndpointCore.LeesAsync(poort,
+                req.Query["seizoen"].ToString(), NederlandseBedrijfsKlok.Vandaag(),
+                seizoen => AdminTeamKenmerkenRepository.GetKenmerkenAsync(clubCode, cs, seizoen),
+                poort.LeesKalenderGridPoulesAsync, poort.LeesKalenderGridDagenAsync);
+        });
+    }
+
     [Function("AdminTeamKalenderRegioPut")]
     public static Task<IActionResult> ZetKalenderRegio(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/kalenderregio")] HttpRequest req,
