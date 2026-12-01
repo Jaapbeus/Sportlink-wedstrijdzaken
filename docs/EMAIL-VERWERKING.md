@@ -829,9 +829,17 @@ leveren alleen de poort (`PostgresTeamRoosterPoort` / `SqlServerTeamRoosterPoort
      erop terug"; nooit ongecontroleerde data. Dit is ook de uitkomst als de KNVB-kalender of de regels van het seizoen nog niet
      gecontroleerd zijn.
    - Alleen als het rooster of het seizoen ontbreekt valt het pad terug op de herplancheck van de bestaande planner (Template L).
-4. **Met gewenste datum** (Template K): het bestaande beschikbaarheidsantwoord, aangevuld met het KNVB-oordeel voor die datum
-   (uit het rooster, of de regelset rechtstreeks als de datum geen speeldag is). Past de datum niet, is het oordeel onbekend of
-   is er geen veld (alleen thuis), dan staan er hoogstens drie voorstelbare alternatieven onder.
+4. **Met gewenste datum** (Template K): eerst beoordeelt het rooster die ene datum, met dezelfde regels als een rij van het
+   raster (bezetting, dekking en publicatie, KNVB-oordeel, wie beslist).
+   - Plant de KNVB de wedstrijd opnieuw in (afgelaste competitiewedstrijd in categorie A), dan volgt het antwoord "De KNVB plant
+     deze wedstrijd opnieuw in", zonder datums en zonder veldsuggestie.
+   - Alleen als de datum vrij is, de KNVB-regels hem toestaan, de clubs zelf beslissen en er (bij een thuiswedstrijd) een veld met
+     starttijd is, noemt het antwoord die mogelijkheid positief.
+   - In alle andere gevallen (bezet, programma nog niet gepubliceerd of niet volledig opgehaald, KNVB-oordeel onbekend of
+     past niet) zegt het antwoord dat de datum nog niet bevestigd kan worden, zonder de veldbeschikbaarheid als voorstel te
+     presenteren (vlag `roosterGewensteDatum`, met de reden). Daaronder staan hoogstens drie voorstelbare alternatieven.
+   - Bij een uitwedstrijd wordt geen eigen veld gecontroleerd: het antwoord noemt het KNVB-oordeel en "de thuisclub bevestigt
+     veld en tijd".
 5. **Reviewmodus.** De mail aan de beoordelaar noemt het team en de wedstrijd en zegt dat de club het kan nakijken op de pagina
    "Teamrooster"; er staat geen link in, want er is geen instelling met het adres van de app.
 
