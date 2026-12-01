@@ -32,7 +32,10 @@ public enum SportlinkClubCallStatus
     /// <summary>
     /// Netwerkfout (HttpRequestException, TaskCanceledException).
     /// </summary>
-    NetwerkFout
+    NetwerkFout,
+
+    /// <summary>De run heeft zijn maximum voor Club-verzoeken bereikt.</summary>
+    AanvraagbudgetOp
 }
 
 /// <summary>
@@ -45,5 +48,7 @@ public sealed record SportlinkClubResponse<T>(
     string? FoutmeldingVoorLog,
     int? HttpStatusCode) where T : class
 {
+    internal DateTimeOffset? OpnieuwVanafUtc { get; init; }
+
     public bool IsSuccess => Status == SportlinkClubCallStatus.Ok && Data != null;
 }

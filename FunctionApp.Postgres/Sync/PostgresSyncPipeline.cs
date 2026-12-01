@@ -1,3 +1,4 @@
+using Planner.Shared.Integrations.SportlinkClub;
 using Database.Postgres;
 using FunctionApp.Postgres.Planner.Repositories;
 using Microsoft.Extensions.Logging;
@@ -49,7 +50,7 @@ internal static partial class PostgresSyncPipeline
         string sportlinkApiUrl, string sportlinkClientId,
         string clubCode, string connectionString,
         ILogger log, DateOnly? reconciliatieOndergrens = null, SyncLogWriter? syncLog = null,
-        PostgresSyncStagingLease? acquiredLease = null)
+        PostgresSyncStagingLease? acquiredLease = null, ISportlinkClubClient? teamFaseClubClient = null)
     {
         await using var ownedLease = acquiredLease is null
             ? await PostgresSyncStagingLease.TryAcquireAsync(connectionString, log: log) ?? throw new SyncAlreadyRunningException()
@@ -82,7 +83,11 @@ internal static partial class PostgresSyncPipeline
             SyncLogReporting.ReconciliationStatus(allReconciliationSkipped, reconciliationSkipped, reconciliationFailed),
             reasonCode: SyncLogReporting.ReconciliationReason(reconciliationSkipped, reconciliationFailed));
 
-        await RondAfNaMergeAsync(connectionString, clubCode, log, syncLog);
+        var canonicalisatieFailed = !await RondAfNaMergeAsync(connectionString, clubCode, log, syncLog);
+
+        if (!uitkomst.GedeeltelijkMislukt && !canonicalisatieFailed && !reconciliationFailed)
+            uitkomst.Registreer("teamfasen", !await TeamFaseSyncRepository.VerwerkAsync(
+                connectionString, clubCode, teamFaseClubClient, log));
 
         if (!uitkomst.GedeeltelijkMislukt)
             await SaveLastSyncTimestampAsync(connectionString, clubCode, log);
@@ -159,7 +164,7 @@ internal static partial class PostgresSyncPipeline
     {
         try
         {
-            var volledig = await FetchAndStoreTeamsAsync(connectionString, $"{sportlinkApiUrl}/teams?{sportlinkClientId}", clubCode, log, budget: budget,
+            var volledig = await FetchAndStoreTeamsAsync(connectionString, $"{sportlinkApiUrl}/teams?{sportlinkClientId}&competitieperiode=ALLES", clubCode, log, budget: budget,
                 fetched: async count => { setFetched(count); await SyncLogReporting.ReportProgressAsync(syncLog, "teams", fetched: count); });
             log.LogInformation("TEAMS - GET endpoint=/teams");
             // #1558 R1-F1: een lege of ontbrekende respons is geen geldige snapshot; dat telt als

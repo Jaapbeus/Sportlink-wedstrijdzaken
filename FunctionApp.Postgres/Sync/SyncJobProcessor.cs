@@ -26,10 +26,10 @@ public static class SyncJobProcessor
         var log = context.GetLogger("SyncJobProcessor");
         return SyncQueuedJobCore.RunAsync(message, log,
             id => SyncJobsRepository.TryClaimAttemptAsync(PostgresDatabaseConfig.ConnectionString, id),
-            (job, attempt) => ProcessClaimedPostgresJobAsync(job, attempt, log));
+            (job, attempt) => ProcessClaimedPostgresJobAsync(job, attempt, log, context));
     }
 
-    private static async Task ProcessClaimedPostgresJobAsync(SyncJobMessage job, int attempt, ILogger log)
+    private static async Task ProcessClaimedPostgresJobAsync(SyncJobMessage job, int attempt, ILogger log, FunctionContext context)
     {
         if (await OverslaanZonderUitgaandVerkeerAsync(job.JobId, log,
                 EgressGuard.ExternalIntegrationsAllowed, (id, ok, msg) => SyncJobsRepository.MarkCompletedAsync(id, ok, msg, attempt)))
@@ -46,7 +46,7 @@ public static class SyncJobProcessor
             () => SyncLogRepository.CleanupAllAsync(DateTime.UtcNow),
             (id, outcome, claimedAttempt, incomplete) => SyncJobsRepository.MarkOutcomeAsync(id, outcome, claimedAttempt, incomplete),
             (id, succeeded, error, claimedAttempt) => SyncJobsRepository.MarkCompletedAsync(id, succeeded, error, claimedAttempt),
-            (queued, writer) => SyncFunction.RunConfiguredSyncAsync(queued.WeekOffsetFrom, queued.WeekOffsetTo, log, writer));
+            (queued, writer) => SyncFunction.RunConfiguredSyncAsync(queued.WeekOffsetFrom, queued.WeekOffsetTo, log, writer, context: context));
     }
 
     /// <summary>

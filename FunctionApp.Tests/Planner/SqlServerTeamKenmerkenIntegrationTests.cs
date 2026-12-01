@@ -39,6 +39,63 @@ public class SqlServerTeamKenmerkenIntegrationTests
     // ── Repository ──
 
     [SqlServerFact]
+    public async Task Teamfase_LeestBronEnBewaartBeideKeuzesOnafhankelijkPerSeizoen()
+    {
+        await using var db = await TeamRoosterSqlOmgeving.OpenAsync();
+        const string Seizoen = "2026/2027";
+        var teamId = db.TeamId2; // Heeft al een globale categorie A.
+        var cs = TeamRoosterSqlOmgeving.ConnectionString;
+        const string club = TeamRoosterSqlOmgeving.Club;
+        Task<bool> Zet(TeamFaseKeuzeAanvraag keuze) =>
+            AdminTeamKenmerkenRepository.ZetFaseKeuzeAsync(club, cs, teamId, Seizoen, keuze);
+        async Task<TeamKenmerkDto?> Lees(string seizoen) =>
+            (await AdminTeamKenmerkenRepository.GetKenmerkenAsync(club, cs, seizoen, teamId)).SingleOrDefault();
+        (await Lees(Seizoen))!.RegioBron.Should().Be("clubstandaard", "de bestaande clubkalender geldt vóór de eerste fase-import");
+        await db.ExecAsync("""
+            INSERT INTO dbo.TeamFaseIndeling
+                (ClubCode,TeamId,Seizoen,DeelnameSleutel,Versie,TeamCode,PouleCode,Competitie,Klasse,Fase,Categorie,
+                 CategorieBron,KalenderRegio,RegioBron,Definitief,EersteDuel,GeldigVanafUtc,Signatuur)
+            VALUES (@club,@id,@seizoen,@fase,1,5,11,'Onder 13 (2e fase)','1e klasse',2,'B',
+                    'sportlink','Oost','sportlink',1,'2026-09-10','2026-09-01T04:00:00','test')
+            """, ("@id", teamId), ("@seizoen", Seizoen), ("@fase", new string('A', 64)));
+
+        var ander = (await AdminTeamKenmerkenRepository.GetKenmerkenAsync(club, cs, Seizoen, db.TeamId1)).Single();
+        ander.EffectieveRegio.Should().Be("West");
+        ander.RegioBron.Should().Be("clubstandaard");
+        ander.TeControleren.Should().BeTrue();
+        (await Lees("2100/2101"))!.EffectieveRegio.Should().Be("West");
+        var oud = (await Lees(Seizoen))!;
+        oud.EffectieveCategorie.Should().Be("A");
+        oud.EffectieveRegio.Should().Be("Oost");
+        oud.ActieveIndeling!.Klasse.Should().Be("1e klasse");
+        oud.Historie.Should().ContainSingle().Which.Categorie.Should().Be("B");
+        oud.ActieveIndeling!.GeldigVanafUtc.Offset.Should().Be(TimeSpan.Zero);
+        // Een oude, reeds passende waarde mag pas na bevestiging de volgende fase volgen.
+        Task ZetOudeWaarde(string waarde) => db.ExecAsync("UPDATE dbo.Teams SET Categorie=@cat WHERE TeamId=@id AND ClubCode=@club", ("@cat", waarde), ("@id", teamId));
+        Task<int?> Volg(TeamFaseOvernameAanvraag aanvraag) =>
+            AdminTeamFaseOvernameFunction.NeemOverAsync(cs, club, aanvraag);
+        await ZetOudeWaarde("B");
+        var voorstel = TeamFaseOvername.Voorstel((await Lees(Seizoen))!)!;
+        var aanvraag = new TeamFaseOvernameAanvraag(Seizoen, [voorstel]);
+        (await Volg(aanvraag with { Teams = [voorstel, voorstel with { TeamId = int.MaxValue }] })).Should().BeNull();
+        (await Lees(Seizoen))!.CategorieKeuze.Should().BeNull();
+        (await Volg(aanvraag)).Should().Be(1);
+        (await Volg(aanvraag)).Should().Be(0);
+        (await Lees(Seizoen))!.CategorieKeuze.Should().Be("sportlink");
+        await ZetOudeWaarde("A");
+        (await Zet(new() { CategorieKeuze = "sportlink", RegioKeuze = "handmatig", KalenderRegio = "West" })).Should().BeTrue();
+        var gewijzigd = (await Lees(Seizoen))!;
+        gewijzigd.EffectieveCategorie.Should().Be("B");
+        gewijzigd.CategorieBron.Should().Be("sportlink");
+        gewijzigd.EffectieveRegio.Should().Be("West");
+        (await Zet(new() { RegioKeuze = "sportlink" })).Should().BeTrue();
+        (await Lees(Seizoen))!.EffectieveRegio.Should().Be("Oost");
+        (await Zet(new() { CategorieKeuze = "handmatig", Categorie = "B" })).Should().BeTrue();
+        (await Lees(Seizoen))!.CategorieBron.Should().Be("handmatig");
+        (await Lees("2100/2101"))!.EffectieveCategorie.Should().Be("A");
+    }
+
+    [SqlServerFact]
     public async Task Kenmerken_ToonActieveTeamsMetCategorieEnSnipperdagVanHetSeizoen()
     {
         await using var db = await TeamRoosterSqlOmgeving.OpenAsync();

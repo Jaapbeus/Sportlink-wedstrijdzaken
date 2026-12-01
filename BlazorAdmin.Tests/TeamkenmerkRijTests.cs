@@ -13,12 +13,12 @@ public class TeamkenmerkRijTests
         new(new TeamKenmerkDto { TeamId = 7, Teamnaam = "ALLSTARS JO11-1", Categorie = categorie, SnipperdagGebruikt = snipper });
 
     [Fact]
-    public void NieuweRij_IsNietGewijzigd_EnLeegToontAlsBStandaard()
+    public void NieuweRij_IsNietGewijzigd_EnVolgtSportlink()
     {
         var rij = Rij();
 
         rij.IsGewijzigd.Should().BeFalse();
-        TeamkenmerkRij.CategorieLabel(rij.Categorie).Should().Be("B (standaard)");
+        TeamkenmerkRij.CategorieLabel(rij.Categorie).Should().Be("Volg Sportlink");
         rij.CategorieVoorOpslaan.Should().BeNull();
     }
 
@@ -40,6 +40,19 @@ public class TeamkenmerkRijTests
         var rij = Rij("B");
         rij.Categorie = "A";
         rij.SnipperdagUitgeschakeld.Should().BeTrue();
+    }
+
+    [Theory]
+    [InlineData("clubstandaard", "West")]
+    [InlineData("sportlink", "Oost")]
+    public void AutomatischeRegioKanOokBijBewezenBronExplicietSportlinkVolgen(string bron, string regio)
+    {
+        var rij = new TeamkenmerkRij(new TeamKenmerkDto { RegioBron = bron, EffectieveRegio = regio });
+        rij.KalenderRegio.Should().Be(TeamkenmerkRij.AutomatischeRegio);
+        rij.KanRegioVastzetten.Should().BeFalse();
+        rij.IsGewijzigd.Should().BeFalse();
+        rij.KalenderRegio = "";
+        rij.MaakFaseKeuze("2026/2027").RegioKeuze.Should().Be("sportlink");
     }
 
     [Fact]
@@ -102,6 +115,38 @@ public class TeamkenmerkRijTests
 
         rij.IsGewijzigd.Should().BeFalse();
         rij.Opgeslagen.Categorie.Should().Be("A");
+    }
+
+    [Fact]
+    public void SportlinkVolgen_NegeertBewusteOudeWaarde_EnBewaartClubstandaardLos()
+    {
+        var rij = new TeamkenmerkRij(new TeamKenmerkDto
+        {
+            Categorie = "B", CategorieKeuze = "sportlink",
+            ActieveIndeling = new() { Categorie = "A" }, RegioKeuze = "clubstandaard"
+        });
+        rij.Categorie.Should().BeEmpty();
+        rij.SnipperdagUitgeschakeld.Should().BeTrue();
+        rij.KalenderRegio.Should().Be("clubstandaard");
+        rij.KalenderRegio = "";
+        var keuze = rij.MaakFaseKeuze("2026/2027");
+        keuze.CategorieKeuze.Should().BeNull();
+        keuze.RegioKeuze.Should().Be("sportlink");
+        keuze.KalenderRegio.Should().BeNull();
+    }
+
+    [Fact]
+    public void EerdereHandwaardeKanZonderLetterwijzigingBewustWordenVastgezet()
+    {
+        var rij = Rij("B");
+        rij.KanCategorieVastzetten.Should().BeTrue();
+        rij.CategorieVastzetten = true;
+        var keuze = rij.MaakFaseKeuze("2026/2027");
+        keuze.CategorieKeuze.Should().Be("handmatig");
+        keuze.Categorie.Should().Be("B");
+        rij.NeemOpgeslagenKeuzeOver(keuze);
+        rij.IsGewijzigd.Should().BeFalse();
+        rij.KanCategorieVastzetten.Should().BeFalse();
     }
 
     [Theory]

@@ -45,6 +45,8 @@ public interface ITeamRoosterPoort
     /// <summary>De kalender van seizoen + regio + spoor, of null als er geen versie bestaat.</summary>
     Task<SpoorKalender?> HaalKalenderOpAsync(string seizoen, string regio, string spoor);
 
+    Task<TeamKenmerkDto?> HaalTeamKenmerkOpAsync(int teamId, string seizoen);
+
     Task<string?> HaalTeamRegioOpAsync(int teamId, string seizoen);
 
     Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync();
@@ -53,7 +55,7 @@ public interface ITeamRoosterPoort
     /// Het speelschema (12 of 14, uit <c>/poule-indeling</c>, #2045) van de poule van de reguliere competitie van het
     /// team; null als de poule niet eenduidig is, nog niet is opgehaald of geen bekend schema heeft. Alleen nodig voor senioren.
     /// </summary>
-    Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team);
+    Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team, long? pouleCode = null);
 
     /// <summary>
     /// De speeldagteksten van Sportlink (<c>/teams</c>, reguliere competitie) van het team; leeg = onbekend (#2045). Zie

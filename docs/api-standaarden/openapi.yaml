@@ -34,7 +34,7 @@ info:
     `/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.
 
     Alle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.
-  version: 3.21.2.0
+  version: 3.21.3.0
   contact:
     name: Sportlink Wedstrijdzaken
     url: https://github.com/jaapbeus/Sportlink-wedstrijdzaken
@@ -846,7 +846,7 @@ components:
 
     TeamKenmerk:
       type: object
-      description: Categorie en snipperdagvlag van één team (#2032).
+      description: Opgeslagen keuzes, effectieve waarden en gepubliceerde indelingen van één clubteam in het gevraagde seizoen.
       properties:
         teamId:
           type: integer
@@ -858,15 +858,107 @@ components:
         categorie:
           type: string
           nullable: true
-          enum: [A, B]
-          description: Handmatige categorie; null telt als B (standaard).
-        snipperdagGebruikt:
-          type: boolean
-
         kalenderRegio:
           type: string
           nullable: true
-          description: Expliciete regiokeuze voor dit seizoen. Bij ontbreken volgt het team de clubregio.
+        categorieKeuze:
+          type: string
+          nullable: true
+        regioKeuze:
+          description: Bij null geldt een bestaande handmatige regio. Ontbreekt die, dan geldt de bevestigde regio van de fase of, zolang die ontbreekt, de ingestelde clubkalender. Bij sportlink blijft een onbewezen regio leeg.
+          type: string
+          nullable: true
+        effectieveCategorie:
+          type: string
+          nullable: true
+        categorieBron:
+          type: string
+          nullable: true
+        effectieveRegio:
+          type: string
+          nullable: true
+        regioBron:
+          type: string
+          nullable: true
+        teControleren:
+          type: boolean
+        snipperdagGebruikt:
+          type: boolean
+        actieveIndeling:
+          type: object
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/TeamFaseIndeling'
+        historie:
+          type: array
+          items:
+            $ref: '#/components/schemas/TeamFaseIndeling'
+
+    TeamFaseIndeling:
+      type: object
+      description: Reguliere deelname inclusief de afzonderlijke bronnen van categorie en kalender. Een vervangen versie blijft in de historie.
+      properties:
+        deelnameSleutel:
+          type: string
+        versie:
+          type: integer
+        pouleCode:
+          type: integer
+          format: int64
+          nullable: true
+        competitie:
+          type: string
+          nullable: true
+        klasse:
+          type: string
+          nullable: true
+        poule:
+          type: string
+          nullable: true
+        fase:
+          type: integer
+          nullable: true
+        reeks:
+          type: string
+          nullable: true
+        categorie:
+          type: string
+          nullable: true
+        categorieBron:
+          type: string
+          nullable: true
+        organiserendDistrict:
+          type: string
+          nullable: true
+        kalenderRegio:
+          type: string
+          nullable: true
+        regioBron:
+          type: string
+          nullable: true
+        definitief:
+          type: boolean
+        eersteDuel:
+          type: string
+          format: date
+          nullable: true
+        laatsteDuel:
+          type: string
+          format: date
+          nullable: true
+        wedstrijdcode:
+          type: integer
+          format: int64
+          nullable: true
+        geldigVanafUtc:
+          type: string
+          format: date-time
+        geldigTotUtc:
+          type: string
+          format: date-time
+          nullable: true
+        vervangen:
+          type: boolean
 
     KalenderGrid:
       type: object
@@ -979,10 +1071,8 @@ components:
           type: boolean
         categorieBron:
           type: string
-          enum: [standaard, handmatig]
-          description: |
-            `handmatig` als een beheerder A of B instelde, anders `standaard` (leeg veld = B). Ook als Sportlink de
-            markering "A-cat" meldt blijft een leeg veld B (standaard); zie `sportlinkMeldtCategorieA`.
+          enum: [standaard, handmatig, sportlink, knvb]
+          description: Herkomst voor de geselecteerde indeling. Standaard B duidt op ontbrekend categoriebewijs.
         sportlinkMeldtCategorieA:
           type: boolean
           description: |
@@ -4832,6 +4922,8 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          description: De gekozen wedstrijdcode heeft tegenstrijdige actieve registraties of meerdere clubseizoenen omvatten de wedstrijddag.
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -6565,7 +6657,7 @@ paths:
       description: |
         Voor beheerders en Wedstrijdzaken. Geeft per regio en spoor de controlestatus,
         de beschikbare kalenderdagen en het pad naar de meegepubliceerde KNVB-PDF van het gekozen seizoen.
-        De teams van de geselecteerde club geven aan welke combinaties in gebruik zijn.
+        De teams van de geselecteerde club geven aan welke combinaties in gebruik zijn. De regio volgt de seizoenskeuze in Teamkenmerken. Bij een gepubliceerde fase bepaalt de bijbehorende indeling het competitieschema.
       parameters:
         - name: seizoen
           in: query
@@ -6588,6 +6680,103 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /beheer/teams/{teamId}/fasekeuze:
+    put:
+      tags: [beheer]
+      operationId: zetTeamFaseKeuze
+      summary: Bepaal per kenmerk de bron voor één team en seizoen
+      security:
+        - easyAuth: []
+      parameters:
+        - name: teamId
+          in: path
+          required: true
+          schema: {type: integer}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seizoen]
+              description: Geef minstens één keuze op. Geef bij handmatig ook de bijbehorende waarde op. Een weggelaten keuze behoudt de bestaande instelling.
+              properties:
+                seizoen: {type: string, example: "2026/2027"}
+                categorieKeuze: {type: string, enum: [sportlink, handmatig]}
+                categorie: {type: string, enum: [A, B]}
+                regioKeuze: {type: string, enum: [sportlink, handmatig, clubstandaard]}
+                kalenderRegio: {type: string, enum: [West, Noord, Oost, Zuid, Landelijk, LandelijkJeugd]}
+      responses:
+        '200':
+          description: Keuze opgeslagen
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  teamId: {type: integer}
+                  seizoen: {type: string}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /beheer/teams/faseovername:
+    put:
+      tags: [beheer]
+      operationId: volgBevestigdeTeamIndelingen
+      summary: Laat geselecteerde overeenkomende oudere waarden voortaan Sportlink volgen
+      security:
+        - easyAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [seizoen, teams]
+              properties:
+                seizoen: {type: string, example: "2026/2027"}
+                teams:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    type: object
+                    required: [teamId, deelnameSleutel, versie]
+                    description: Geef de uit de voorvertoning gekozen categorie en/of kalenderregio mee.
+                    properties:
+                      teamId: {type: integer}
+                      deelnameSleutel: {type: string, minLength: 64, maxLength: 64}
+                      versie: {type: integer, minimum: 1}
+                      categorie: {type: string, nullable: true, enum: [A, B, null]}
+                      kalenderRegio: {type: string, nullable: true, enum: [West, Noord, Oost, Zuid, Landelijk, LandelijkJeugd, null]}
+      responses:
+        '200':
+          description: Aantal gewijzigde teams. Een identieke herhaling levert nul op.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  gewijzigdeTeams: {type: integer}
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: De indeling of beheerkeuze is na het openen van de voorvertoning gewijzigd. Lees de gegevens opnieuw.
         '500':
           $ref: '#/components/responses/InternalServerError'
 

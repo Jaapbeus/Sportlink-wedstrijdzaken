@@ -35,7 +35,7 @@ public static class TeamRoosterBouwer
             ConceptKalenderGebruikt = invoer.ConceptKalenderGebruikt,
             GekozenWedstrijd = gekozen,
             Situatie = knvbContext?.Situatie,
-            Fase = gekozen is null ? null : FaseHerkenning.Herken(gekozen.Competitie, gekozen.Klasse, gekozen.Poule),
+            Fase = gekozen is null ? null : (invoer.GekozenIndeling ?? FaseHerkenning.Herken(gekozen.Competitie, gekozen.Klasse, gekozen.Poule)),
             WieBeslist = wie,
             Melding = Melding(invoer, gekozen, wie, status),
             Snipperdag = knvbContext is null || invoer.Regelset is null ? null : invoer.Regelset.Snipperdag(knvbContext, invoer.SnipperdagGebruikt),
@@ -56,13 +56,14 @@ public static class TeamRoosterBouwer
     /// </summary>
     public static RoosterDatumBeoordeling BeoordeelDatum(TeamRoosterInvoer invoer, DateOnly datum, DateOnly? clubHorizon = null)
     {
-        var (_, _, wie, ctx) = MaakRijContext(invoer);
+        var (gekozen, _, wie, ctx) = MaakRijContext(invoer);
         var dag = RoosterRijBouwer.Bouw(invoer, datum, false, ctx);
         var gedekt = DekkingRegel.Beoordeel(invoer.Jobs, datum, invoer.NuUtc, invoer.MaxDekkingsLeeftijd).Gedekt
             && clubHorizon is { } horizon && datum <= horizon;
         return new RoosterDatumBeoordeling(dag, dag.Knvb?.WieBeslist ?? wie)
         {
             CategorieIsStandaard = invoer.CategorieIsStandaard,
+            KalenderRegioOntbreekt = gekozen?.Soort != WedstrijdSoort.Oefenwedstrijd && string.IsNullOrWhiteSpace(invoer.Regio),
             ClubVeldVoorlopig = !gedekt,
         };
     }
@@ -88,8 +89,8 @@ public static class TeamRoosterBouwer
     public static KnvbWedstrijdContext MaakContext(TeamRoosterInvoer invoer, RoosterWedstrijd gekozen) => new(
         gekozen.Status == WedstrijdStatus.Afgelast ? Situatie.Inhalen : Situatie.Verplaatsen,
         gekozen.Soort, gekozen.Datum, gekozen.ThuisUit, invoer.Categorie, invoer.CategorieIsStandaard,
-        invoer.LeeftijdsCategorie, gekozen.Competitie, gekozen.Klasse, invoer.Spoor,
-        FaseHerkenning.Herken(gekozen.Competitie, gekozen.Klasse, gekozen.Poule).Fase,
+        invoer.LeeftijdsCategorie, invoer.GekozenCompetitie ?? gekozen.Competitie, invoer.GekozenKlasse ?? gekozen.Klasse, invoer.Spoor,
+        (invoer.GekozenIndeling ?? FaseHerkenning.Herken(gekozen.Competitie, gekozen.Klasse, gekozen.Poule)).Fase,
         invoer.Seizoen.Naam, invoer.Seizoen.TotEnMet, invoer.Speeldag);
 
     private static WieBeslist? BepaalWie(TeamRoosterInvoer invoer, KnvbWedstrijdContext? context)

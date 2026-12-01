@@ -15,7 +15,7 @@ public class TeamRoosterSpeelschemaTests
         => new()
         {
             Team = new RoosterTeam(7, "ALLSTARS 1", leeftijd, null),
-            Wedstrijden = Programma(),
+            Wedstrijden = Programma().Select(w => w with { PouleCode = 20 }).ToList(),
             Speelschema = speelschema,
             Kalender = (_, _, spoor) => spoor.Contains("-schema") || !spoor.StartsWith("senioren") ? TeamRoosterTestData.Kalender(spoor) : null,
         };
@@ -82,6 +82,16 @@ public class TeamRoosterSpeelschemaTests
         uitkomst.Resultaat.KalenderStatus.Should().Be(schema == 12 ? KalenderStatus.Gecontroleerd : KalenderStatus.Ontbreekt);
         uitkomst.Resultaat.Dagen.Single(d => d.Datum == datum).Status.Should().Be(bezet ? DagStatus.Bezet : DagStatus.Vrij);
         uitkomst.Voorstellen.Any(d => d.Datum == datum).Should().Be(voorstelbaar);
+    }
+
+    [Fact]
+    public async Task GekozenSeniorenwedstrijdZonderPoule_NeemtHetHuidigeTeamschemaNietOver()
+    {
+        var poort = Poort(14);
+        poort.Wedstrijden = Programma();
+        var uitkomst = await Haal(poort);
+        uitkomst.Resultaat!.Spoor.Should().Be("senioren-b");
+        poort.Aanroepen.Should().NotContain("HaalSpeelschemaOpAsync");
     }
 
     [Fact]

@@ -56,9 +56,15 @@ internal sealed class SportlinkClubTransport
         string functioneleRol,
         RetryBeleid beleid,
         Func<string, CancellationToken, Task<SportlinkClubResponse<T>>> putAction,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, SportlinkVerzoekbudget? budget = null)
         where T : class
     {
+        static SportlinkClubResponse<T> Uitgesteld() => new(SportlinkClubCallStatus.AanvraagbudgetOp, null, null, null);
+        Task<SportlinkClubResponse<T>> VerstuurAsync(string toegang) =>
+            budget is null || budget.Reserveer()
+                ? putAction(toegang, cancellationToken)
+                : Task.FromResult(Uitgesteld());
+
         var tokenResult = await _tokens.RefreshTokenIfNeededAsync(functioneleRol, cancellationToken);
         if (tokenResult.Status != SportlinkClubCallStatus.Ok)
             return new SportlinkClubResponse<T>(tokenResult.Status, null, tokenResult.FoutmeldingVoorLog, null);
@@ -68,15 +74,16 @@ internal sealed class SportlinkClubTransport
             return new SportlinkClubResponse<T>(
                 SportlinkClubCallStatus.SportlinkFout, null, "Access token is leeg na vernieuwing", null);
 
-        var response = await putAction(token, cancellationToken);
+        var response = await VerstuurAsync(token);
 
         if (IsTransientFout(response.Status, response.HttpStatusCode))
         {
             if (beleid == RetryBeleid.Lezen)
             {
+                if (budget?.Op == true) return Uitgesteld();
                 await WachtVoorTransienteRetryAsync(_logger, 
                     $"{response.Status}, HTTP {response.HttpStatusCode}, rol '{functioneleRol}'", cancellationToken);
-                response = await putAction(token, cancellationToken);
+                response = await VerstuurAsync(token);
             }
             else
             {
@@ -93,8 +100,9 @@ internal sealed class SportlinkClubTransport
         if (response.Status == SportlinkClubCallStatus.Ok || response.HttpStatusCode != 401)
             return response;
 
-        _logger.LogInformation("401 ontvangen voor rol '{Rol}', cache wordt ongeldig gemaakt en opnieuw geprobeerd", functioneleRol);
         _tokens.InvalidateTokenCache(functioneleRol);
+        if (budget?.Op == true) return Uitgesteld();
+        _logger.LogInformation("401 ontvangen voor rol '{Rol}', cache wordt ongeldig gemaakt en opnieuw geprobeerd", functioneleRol);
         var retryTokenResult = await _tokens.RefreshTokenIfNeededAsync(functioneleRol, cancellationToken, forceRefresh: true);
         if (retryTokenResult.Status != SportlinkClubCallStatus.Ok)
             return new SportlinkClubResponse<T>(retryTokenResult.Status, null, retryTokenResult.FoutmeldingVoorLog, null);
@@ -104,7 +112,7 @@ internal sealed class SportlinkClubTransport
             return new SportlinkClubResponse<T>(
                 SportlinkClubCallStatus.SportlinkFout, null, "Access token is leeg na hernieuwing", null);
 
-        var retryResponse = await putAction(retryToken, cancellationToken);
+        var retryResponse = await VerstuurAsync(retryToken);
         if (retryResponse.HttpStatusCode == 401)
             return new SportlinkClubResponse<T>(
                 SportlinkClubCallStatus.HerkoppelingVereist,

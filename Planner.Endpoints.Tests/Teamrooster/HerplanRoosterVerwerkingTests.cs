@@ -222,6 +222,25 @@ public class HerplanRoosterVerwerkingTests
     }
 
     [Fact]
+    public async Task KalenderbijlageHoudtDeRegioVanDeWedstrijdNaHerindeling()
+    {
+        var poort = Poort();
+        poort.Wedstrijden = poort.Wedstrijden.Select(w => w with { PouleCode = 20 }).ToList();
+        TeamFaseIndelingDto Fase(int fase, long pouleCode, string regio) => new()
+        {
+            Fase = fase, DeelnameSleutel = $"fase{fase}", Versie = 1, PouleCode = pouleCode,
+            Competitie = $"Onder 13 fase {fase}", Klasse = "3e klasse", Definitief = true, Categorie = "B",
+            CategorieBron = "sportlink", KalenderRegio = regio, RegioBron = "sportlink", GeldigVanafUtc = Nu
+        };
+        poort.TeamKenmerk = (_, _) => new() { Historie = [Fase(2, 20, "Oost"), Fase(3, 30, "West")] };
+        var bericht = Bericht();
+        await Verwerk(poort, bericht, new TierTeller { BijlageAan = true });
+        bericht.VoegKnvbPdfBijlageToe.Should().BeTrue();
+        bericht.KnvbBijlageRegio.Should().Be("Oost");
+        bericht.KnvbBijlageSeizoen.Should().Be(Seizoen.Naam);
+    }
+
+    [Fact]
     public async Task BijlageVoorWedstrijdInVolgendSeizoen_VolgtDatSeizoenEnDieTeamRegio()
     {
         var poort = Poort();

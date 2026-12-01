@@ -166,6 +166,19 @@ public partial class HerplanRoosterGewensteDatumTests
     }
 
     [Fact]
+    public async Task OefenwedstrijdMetBekendeCategorie_HoudtHetBestaandeOverlegZonderCompetitiekalender()
+    {
+        var poort = Poort();
+        poort.Wedstrijden = poort.Wedstrijden.Select(w => w.Wedstrijdcode == GekozenCode
+            ? w with { Soort = WedstrijdSoort.Oefenwedstrijd } : w).ToList();
+        poort.TeamKenmerk = (_, _) => new() { Categorie = "B", RegioKeuze = "sportlink" };
+        var tier = new Tier();
+        var (_, mail) = await Verwerk(poort, tier, rechtstreeks: true);
+        mail.Should().Contain("Veld 1 beschikbaar om 10:00");
+        tier.VeldChecks.Should().Equal(GewensteZaterdag);
+    }
+
+    [Fact]
     public async Task BevestigdeDatum_WordtPositiefGepresenteerdMetKnvbOordeelEnVeld()
     {
         var tier = new Tier();

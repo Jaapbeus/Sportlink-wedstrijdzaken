@@ -17,12 +17,15 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ---
 
 ## [Unreleased]
+
+
 ### Changed
 - Compiler- en analyzerwaarschuwingen bij de PR-build opgeruimd in de applicatie en de tests. De tests delen één Blazor-renderer voor bestaande pagina-instanties (#2058).
 - De gedeelde werkinstructies van Codex en Claude Code hebben ruimte voor onderhoud. CI waarschuwt boven 80% en blokkeert bij overschrijding van de vaste plafonds. De autonome workflow laadt fase-instructies wanneer ze nodig zijn. De release controleert de deploy en een pagina met gegevens na login op dezelfde merge-SHA vóór het taggen (#2060).
 
 ### Added
 
+- Teamkenmerken kan de gepubliceerde Sportlink-indeling per fase volgen. De wedstrijdsecretaris ziet competitieklasse, A/B, kalenderregio, bron en historie, kan afwijkingen vastzetten en bestaande bevestigde waarden in één selectie aan de sync koppelen. Teams zonder eigen regiokeuze behouden de ingestelde clubkalender totdat hun fase een bevestigde kalender heeft (#2063).
 - In Teamkenmerken kan een beheerder of wedstrijdzaken voor één team en seizoen een KNVB-regio kiezen. Het teamrooster en de kalenderbijlage bij een herplanantwoord gebruiken die keuze. Overige teams volgen de clubregio. Voor Oost 2026/2027 is senioren categorie B, schema 12, gecontroleerd. Zie issue #2052.
 - Het KNVB-kalendergrid zet West en Oost per speeldatum naast elkaar voor hetzelfde competitieschema. Het markeert verschillen in dagtype en fase. Met het teamfilter ziet u het schema van één team. Vanuit de kolomkop opent u de meegeleverde KNVB-PDF van de regio voor het gekozen seizoen (#2052).
 

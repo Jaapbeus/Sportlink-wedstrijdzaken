@@ -82,11 +82,22 @@ internal sealed class FakeTeamRoosterPoort : ITeamRoosterPoort
 
     public Func<int, string, string?> TeamRegio { get; set; } = (_, _) => null;
 
+    public Func<int, string, TeamKenmerkDto?>? TeamKenmerk { get; set; }
+    public Task<TeamKenmerkDto?> HaalTeamKenmerkOpAsync(int teamId, string seizoen)
+    {
+        var regio = TeamRegio(teamId, seizoen);
+        return Task.FromResult(TeamKenmerk is not null ? TeamKenmerk(teamId, seizoen) : new TeamKenmerkDto
+        {
+            Categorie = Team?.HandmatigeCategorie, KalenderRegio = regio,
+            RegioKeuze = regio is null ? "clubstandaard" : "handmatig"
+        });
+    }
+
     public Task<string?> HaalTeamRegioOpAsync(int teamId, string seizoen) => Task.FromResult(TeamRegio(teamId, seizoen));
 
     public Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync() => Task.FromResult(Instellingen);
 
-    public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team)
+    public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team, long? pouleCode = null)
     {
         Aanroepen.Add(nameof(HaalSpeelschemaOpAsync));
         return Task.FromResult(Speelschema);

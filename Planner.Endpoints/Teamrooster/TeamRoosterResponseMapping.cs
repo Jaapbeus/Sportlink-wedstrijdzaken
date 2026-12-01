@@ -22,6 +22,8 @@ public static class TeamRoosterResponseMapping
         CategorieBron = r.CategorieBron switch
         {
             CategorieBron.Handmatig => "handmatig",
+            CategorieBron.Sportlink => "sportlink",
+            CategorieBron.Knvb => "knvb",
             _ => "standaard",
         },
         SportlinkMeldtCategorieA = r.SportlinkMeldtCategorieA,

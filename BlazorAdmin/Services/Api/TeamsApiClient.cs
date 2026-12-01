@@ -4,7 +4,7 @@ using Planner.Shared.Teamrooster;
 namespace BlazorAdmin.Services;
 
 /// <summary>Teams, voorkeurstijden, teamregels, teambegeleiding en speeltijden. HTTP, status- en foutafhandeling zit in <see cref="AdminApiTransport"/> (#1630).</summary>
-public sealed class TeamsApiClient
+public sealed partial class TeamsApiClient
 {
     private readonly AdminApiTransport _t;
 
@@ -33,6 +33,9 @@ public sealed class TeamsApiClient
         if (!string.IsNullOrEmpty(seizoen)) pad += "?seizoen=" + Uri.EscapeDataString(seizoen);
         return _t.GetAsync<TeamKenmerkenOverzicht>(pad);
     }
+
+    public Task<ApiResult<object>> ZetTeamFaseKeuzeAsync(int teamId, TeamFaseKeuzeAanvraag aanvraag)
+        => _t.PutAsync<object>($"api/beheer/teams/{teamId}/fasekeuze", aanvraag);
 
     public Task<ApiResult<KalenderGridDto>> GetKalenderGridAsync(string? seizoen)
     {

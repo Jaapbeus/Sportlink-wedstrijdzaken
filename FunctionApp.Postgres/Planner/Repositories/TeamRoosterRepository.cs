@@ -69,7 +69,10 @@ internal static partial class TeamRoosterRepository
 
         var gesynchroniseerd = await LeesAsync(conn, $@"
             SELECT m.wedstrijdcode, m.kaledatum::date, m.aanvangstijd, m.thuisteam, m.uitteam, m.competitiesoort,
-                   m.status, m.competitie, m.klasse, m.poule, m.veld, m.accommodatie, m.wedstrijd
+                   m.status, m.competitie, m.klasse, m.poule, m.veld, m.accommodatie, m.wedstrijd,
+                   (SELECT CASE WHEN MIN(d.poulecode)=MAX(d.poulecode) THEN MIN(d.poulecode)::bigint END
+                      FROM his.matchdetails d WHERE d.interncode=m.wedstrijdcode AND d.matchdate=m.kaledatum::date
+                       AND {PostgresClubScope.HisFilter("d")}) AS poulecode
               FROM {HuisMatches} m
              WHERE m.kaledatum::date BETWEEN @van AND @tot
                AND UPPER(TRIM(m.teamnaam)) = ANY(@sleutels)
@@ -192,7 +195,8 @@ internal static partial class TeamRoosterRepository
             r.IsDBNull(0) ? null : r.GetInt64(0), r.GetFieldValue<DateOnly>(1), TijdVan(Tekst(r, 2)),
             isThuis ? ThuisUit.Thuis : ThuisUit.Uit, isThuis ? uit : thuis,
             SportlinkWedstrijdVertaling.Soort(Tekst(r, 5)), SportlinkWedstrijdVertaling.Status(Tekst(r, 6)),
-            Tekst(r, 7), Tekst(r, 8), Tekst(r, 9), Tekst(r, 10)?.Trim(), Tekst(r, 11), Tekst(r, 12), false);
+            Tekst(r, 7), Tekst(r, 8), Tekst(r, 9), Tekst(r, 10)?.Trim(), Tekst(r, 11), Tekst(r, 12), false)
+            { PouleCode = r.IsDBNull(13) ? null : r.GetInt64(13) };
     }
 
     private static TimeOnly? TijdVan(string? tekst) => TimeOnly.TryParse(tekst?.Trim(), out var tijd) ? tijd : null;
@@ -214,9 +218,9 @@ internal static partial class TeamRoosterRepository
 
     /// <summary>Voert een SELECT uit en vertaalt elke rij; houdt de lees-boilerplate op één plek.</summary>
     internal static async Task<List<T>> LeesAsync<T>(
-        NpgsqlConnection conn, string sql, Action<NpgsqlParameterCollection> bind, Func<NpgsqlDataReader, T> map)
+        NpgsqlConnection conn, string sql, Action<NpgsqlParameterCollection> bind, Func<NpgsqlDataReader, T> map, NpgsqlTransaction? tx = null)
     {
-        await using var cmd = new NpgsqlCommand(sql, conn);
+        await using var cmd = new NpgsqlCommand(sql, conn, tx);
         bind(cmd.Parameters);
         await using var reader = await cmd.ExecuteReaderAsync();
         var resultaat = new List<T>();

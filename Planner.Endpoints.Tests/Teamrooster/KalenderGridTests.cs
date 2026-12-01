@@ -108,6 +108,108 @@ public class KalenderGridTests
         Assert.Null(KalenderGrid.Teams([team], "West", poules)[0].Spoor);
     }
 
+    [Theory]
+    [InlineData("sportlink", "sportlink", "junioren-a-divisie", "LandelijkJeugd")]
+    [InlineData("handmatig", "sportlink", "junioren-b", "LandelijkJeugd")]
+    [InlineData("sportlink", "handmatig", "junioren-a-divisie", "Oost")]
+    [InlineData("sportlink", "clubstandaard", "junioren-a-divisie", "West")]
+    public void LaatsteIndelingEnAfzonderlijkeSeizoenskeuzesBepalenHetTeamspoor(
+        string categorieKeuze, string regioKeuze, string spoor, string regio)
+    {
+        var team = Team(5, "Oost");
+        team.CategorieKeuze = categorieKeuze;
+        team.RegioKeuze = regioKeuze;
+        team.Historie = [Fase(1, 21, "Onder 19", "1e klasse"), Fase(2, 22, "Onder 19", "Divisie 3")];
+        var gridTeam = Assert.Single(KalenderGrid.Teams([team], "West", [Poule(5) with { Poulecode = 21 }]));
+        Assert.Equal(spoor, gridTeam.Spoor);
+        Assert.Equal(regio, gridTeam.Regio);
+    }
+
+    [Theory]
+    [InlineData("regulier", 22, 14, "senioren-a-schema14")]
+    [InlineData("regulier", 25, 14, null)]
+    [InlineData("beker", 22, 14, null)]
+    public void SeniorenschemaHoortBijDeGeselecteerdeRegulierePoule(
+        string soort, long code, int schema, string? verwacht)
+    {
+        var team = Team(5);
+        team.CategorieKeuze = "sportlink";
+        team.Historie = [Fase(1, 21, "Mannen", "2e klasse"), Fase(2, 22, "Mannen", "1e klasse")];
+        var poules = new[] { Poule(5) with { Poulecode = 21 },
+            Poule(5) with { Competitiesoort = soort, Poulecode = code, Speelschema = schema } };
+        Assert.Equal(verwacht, Assert.Single(KalenderGrid.Teams([team], "West", poules)).Spoor);
+        Assert.Null(Assert.Single(KalenderGrid.Teams([team], "West", null)).Spoor);
+    }
+
+    [Fact]
+    public void TegenstrijdigeSchemasVanDezelfdeSeniorenpouleBlijvenOnbekend()
+    {
+        var team = Team(5);
+        team.Historie = [Fase(1, 12, "Mannen", "1e klasse")];
+        var poules = new[] { Poule(5), Poule(5) with { Speelschema = 14 } };
+        Assert.Null(Assert.Single(KalenderGrid.Teams([team], "West", poules)).Spoor);
+    }
+
+    [Fact]
+    public void ConflictInDeNieuwsteFaseKanGeenEerdereIndelingOfClubregioOvernemen()
+    {
+        var team = Team(5, "Oost");
+        team.CategorieKeuze = team.RegioKeuze = "sportlink";
+        var conflict = Fase(2, 22, "Onder 19", "Hoofdklasse");
+        conflict.Definitief = false;
+        conflict.CategorieBron = "conflict";
+        team.Historie = [Fase(1, 21, "Onder 19", "Divisie 3"), conflict];
+        var gridTeam = Assert.Single(KalenderGrid.Teams([team], "West", [Poule(5) with { Poulecode = 21 }]));
+        Assert.Null(gridTeam.Regio);
+        Assert.Null(gridTeam.Spoor);
+    }
+
+    [Theory]
+    [InlineData("JO19", null)]
+    [InlineData("JO11", "pupillen")]
+    public void SportlinkVolgenZonderBewijsHoudtAlleenCategorieOnafhankelijkSpoor(string leeftijd, string? spoor)
+    {
+        var team = Team(5, "Oost");
+        team.LeeftijdsCategorie = leeftijd;
+        team.CategorieKeuze = team.RegioKeuze = "sportlink";
+        var gridTeam = Assert.Single(KalenderGrid.Teams([team], "West", []));
+        Assert.Null(gridTeam.Regio);
+        Assert.Equal(spoor, gridTeam.Spoor);
+    }
+
+    [Fact]
+    public void BestaandTeamZonderIndelingOfKeuzeBehoudtHetStandaardspoor()
+    {
+        var team = Team(5);
+        team.Categorie = null;
+        team.LeeftijdsCategorie = "JO19";
+        var gridTeam = Assert.Single(KalenderGrid.Teams([team], "West", []));
+        Assert.Equal("West", gridTeam.Regio);
+        Assert.Equal("junioren-b", gridTeam.Spoor);
+    }
+
+    [Theory]
+    [InlineData("Onder 17 (2e fase)", "junioren-a-divisie")]
+    [InlineData("2e fase", null)]
+    public async Task ArchiefseizoenGebruiktAlleenDeBijbehorendeIndelingAlsLeeftijdsbewijs(string competitie, string? spoor)
+    {
+        var poort = new FakeTeamRoosterPoort { Seizoenen = [Vorig, Seizoen] };
+        var team = Team(5);
+        team.LeeftijdsCategorie = "JO11";
+        team.CategorieKeuze = "sportlink";
+        team.Historie = [Fase(2, 22, competitie, "Divisie 3")];
+        var antwoord = await KalenderGridEndpointCore.LeesAsync(poort, Vorig.Naam, Vandaag, s =>
+            {
+                Assert.Equal(Vorig.Naam, s);
+                return Task.FromResult<List<TeamKenmerkDto>>([team]);
+            }, () => throw new InvalidOperationException("De actuele poule hoort niet bij het archiefseizoen."),
+            _ => Task.FromResult<List<KalenderBronRij>>([]));
+        var grid = Assert.IsType<KalenderGridDto>(Assert.IsType<OkObjectResult>(antwoord).Value);
+        var gridTeam = Assert.Single(grid.Teams);
+        Assert.Equal("LandelijkJeugd", gridTeam.Regio);
+        Assert.Equal(spoor, gridTeam.Spoor);
+    }
+
     [Fact]
     public async Task AlleenHistorie_BegintMetLaatsteArchiefseizoen()
     {
@@ -132,4 +234,10 @@ public class KalenderGridTests
         new() { TeamId = id, Teamnaam = $"ALLSTARS {id}", Categorie = "B", LeeftijdsCategorie = "Senioren", KalenderRegio = regio };
 
     private static KalenderTeamPoule Poule(int id) => new(id, 12, "regulier", null, null, 12);
+
+    private static TeamFaseIndelingDto Fase(int fase, long pouleCode, string competitie, string klasse) => new()
+    {
+        DeelnameSleutel = $"fase-{fase}", Fase = fase, PouleCode = pouleCode, Competitie = competitie, Klasse = klasse,
+        Categorie = "A", CategorieBron = "sportlink", KalenderRegio = "LandelijkJeugd", RegioBron = "sportlink", Definitief = true
+    };
 }
