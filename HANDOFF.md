@@ -1,4 +1,4 @@
-# HANDOFF — open punten na release v3.20.1.0 (stand 2026-11-30)
+# HANDOFF — open punten na release v3.20.1.0 (stand 2026-12-01)
 
 v3.20.1.0 staat live. Wat daarna op `develop` is gemerged, wacht op de volgende release: zie de tabel hieronder en `CHANGELOG.md` onder `[Unreleased]`. Oudere overdrachten staan in de git-geschiedenis van dit bestand en in de gesloten issues.
 
@@ -6,13 +6,14 @@ v3.20.1.0 staat live. Wat daarna op `develop` is gemerged, wacht op de volgende 
 
 | Issue | Stand | Wie aan zet |
 |---|---|---|
-| #2032 teamrooster | Planversie 4 is goedgekeurd. De eigenaar gaf op 2026-11-30 het startsein voor de implementatie in één branch (`feature/#2032-teamrooster`). Die loopt in een andere Claude Code-sessie; de werkafspraken staan op het issue. | Claude Code (andere sessie), Codex reviewt |
-| #1964 Planning opruimen en bevriezen bij onbereikbaar Sportlink | Toegewezen op 2026-11-30. Stap 1: opruimen. Stap 2: eerst een uitgeschreven voorstel. Bouwen pas na akkoord van de eigenaar. | Codex (implementer, door de eigenaar te starten). Claude Code reviewt. |
+| #2032 teamrooster | PR #2042 is open (andere Claude Code-sessie). Vervolgwerk staat in #2045, voortbouwend op die branch. Werkafspraken staan op de issues. | Claude Code (andere sessie), Codex reviewt |
+| #1964 Planning opruimen en bevriezen bij onbereikbaar Sportlink | Stap 1 (opruimen) is gemerged naar `develop` (PR #2043) en wacht op de release. Het uitgeschreven voorstel voor stap 2 wacht op akkoord van de eigenaar; bouwen pas daarna. | Eigenaar (akkoord stap 2). Codex implementeert, Claude Code reviewt. |
 | #2033 bewaartermijn mutatie-auditlog als besluit in commentaar en documentatie | Gemerged naar `develop` (PR #2036), wacht op de release. | Niemand |
-| #2034 SQL Server-importtests teambegeleiding in de CI-filter | PR #2037. Ronde 1 zonder bevindingen; na het inmergen van `develop` volgt ronde 2. Workflowwijziging: de eigenaar merget. | Codex (ronde 2), daarna de eigenaar |
-| #2035 dit bestand opschonen | PR #2038, in review. | Claude Code. Codex reviewt. |
-| #2039 themaguard faalt wisselend (SIGPIPE onder `pipefail`) | Vastgelegd, nog niet toegewezen. | Eigenaar wijst aan |
-| #2040 letterlijk sjabloon voor de fasecomment in de werkinstructies | PR #2041, in review. Werkinstructie: de eigenaar merget. | Codex, daarna de eigenaar |
+| #2034 SQL Server-importtests teambegeleiding in de CI-filter | Gemerged naar `develop` (PR #2037), wacht op de release. #2032 breidt dezelfde filterregel in `build.yml` uit. | Niemand |
+| #2035 dit bestand opschonen | Gemerged naar `develop` (PR #2038), wacht op de release. | Niemand |
+| #2039 themaguard faalt wisselend (SIGPIPE onder `pipefail`) | Gemerged naar `develop` (PR #2044), wacht op de release. | Niemand |
+| #2040 letterlijk sjabloon voor de fasecomment in de werkinstructies | Gemerged naar `develop` (PR #2041), wacht op de release. | Niemand |
+| #2046 dit bestand bijwerken na de merges | Deze PR. | Claude Code. Codex reviewt. |
 
 ## Eigenaarsbesluiten van 2026-11-30 (beslissurvey)
 
