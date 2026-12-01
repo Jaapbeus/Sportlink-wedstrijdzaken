@@ -31,9 +31,11 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 - De SQL Server-integratietests van de teambegeleiding-import (`TeambegeleidingImportRequestLimitTests`) draaien nu ook in de CI-stap tegen de wegwerpdatabase, zodat ze niet meer alleen lokaal worden gecontroleerd (#2034).
 - **E-mailantwoord op een herplanverzoek** (#2032). De wedstrijd wordt bepaald uit alle wedstrijden van het team (thuis én uit, ook afgelast); bij meerdere kandidaten vraagt het antwoord welke wedstrijd bedoeld is. Zonder gewenste datum geeft het antwoord hoogstens drie voorstelbare data uit het teamrooster met veld, tijd en benodigd akkoord, of meldt dat de KNVB opnieuw inplant of dat nog niets automatisch voor te stellen is; met een gewenste datum noemt het antwoord die datum alleen positief als hij vrij is, binnen de KNVB-regels valt, de clubs zelf beslissen en er een veld is; anders zegt het dat de datum nog niet bevestigd kan worden en noemt het alternatieven. Bij een uitwedstrijd wordt geen eigen veld gecontroleerd. De "te laat"-controle geldt alleen voor een geplande wedstrijd. Vier nieuwe overschrijfbare sjablonen (`herplan_wedstrijd_onduidelijk`, `herplan_knvb_plant_opnieuw`, `herplan_voorstellen`, `herplan_geen_voorstellen`); de reviewmail noemt team en wedstrijd en verwijst naar de pagina Teamrooster. Op beide databasetiers.
 - `GET /api/beheer/teams/keuzelijst` is leesbaar voor elke ingelogde gebruiker, zodat het Teamrooster het teamkeuzeveld kan vullen (#2032).
+- De ongebruikte Sportlink-duurhelper en het achterhaalde commentaar over Veld optimalisatie zijn verwijderd (zie issue #1964).
 
 ### Fixed
 - `seizoenEinde` van `GET /api/planner/team-schedule` is nu het einde van het seizoen dat de datum van vandaag bevat; eerder was het het laatste einde in de seizoenstabel, waardoor het schema te ver doorliep (#2032).
+- De CI-guard voor themavariabelen meldt aanwezige CSS-variabelen niet meer sporadisch als ontbrekend (#2039).
 
 ## [3.20.1.0] — 2026-11-30
 
