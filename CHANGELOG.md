@@ -18,11 +18,15 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Fixed
+- De CI-guard voor themavariabelen meldt aanwezige CSS-variabelen niet meer sporadisch als ontbrekend (#2039).
+
 ### Changed
 - De fasecomment van een overdracht heeft nu letterlijke sjablonen in `CONTRIBUTING.md` (reviewaanvraag aan Codex of Claude Code, reviewteruggave, eindtoestand vóór de merge), met de regel dat een kop of samenvattende zin de velden niet vervangt. Een reviewaanvraag als kop plus zin werd door de beurtbewaking niet herkend (#2040).
 - De bewaartermijn van het mutatie-auditlog (365 dagen, per club instelbaar) is door de eigenaar bevestigd als definitief beleid; de DPO-besluiten over de relatiecode-prefill in `docs/SPORTLINK-WEB-EXTENSION.md` §8 zijn daarmee vastgelegd. Alleen documentatie en een commentaarwijziging, geen gedragswijziging (#2033).
 - `HANDOFF.md` bevat alleen nog de open punten na release v3.20.1.0; oudere overdrachten staan in de git-geschiedenis en in de gesloten issues (#2035).
 - De SQL Server-integratietests van de teambegeleiding-import (`TeambegeleidingImportRequestLimitTests`) draaien nu ook in de CI-stap tegen de wegwerpdatabase, zodat ze niet meer alleen lokaal worden gecontroleerd (#2034).
+- De ongebruikte Sportlink-duurhelper en het achterhaalde commentaar over Veld optimalisatie zijn verwijderd (zie issue #1964).
 
 ## [3.20.1.0] — 2026-11-30
 
