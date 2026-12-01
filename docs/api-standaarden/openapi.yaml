@@ -34,7 +34,7 @@ info:
     `/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.
 
     Alle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.
-  version: 3.20.1.0
+  version: 3.20.2.0
   contact:
     name: Sportlink Wedstrijdzaken
     url: https://github.com/jaapbeus/Sportlink-wedstrijdzaken
@@ -73,6 +73,15 @@ tags:
 # Beveiligingsschema's
 # ─────────────────────────────────────────────────────────────────────────────
 components:
+  parameters:
+    PlanningMutatiedatum:
+      name: planningDatum
+      in: query
+      required: false
+      description: Datum die op Planning is geopend. De server raadpleegt de veldplanner voor deze club en datum opnieuw vóór de wijziging.
+      schema:
+        type: string
+        format: date
   securitySchemes:
     easyAuth:
       type: http
@@ -4956,6 +4965,7 @@ paths:
       security:
         - easyAuth: []
       parameters:
+        - $ref: '#/components/parameters/PlanningMutatiedatum'
         - name: wedstrijdcode
           in: path
           required: true
@@ -4990,6 +5000,7 @@ paths:
           description: Wedstrijd of PublicMatchId niet gevonden
         '409':
           description: |
+            Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).
             Extension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)
             "Kleedkamers toewijzen" staat uit voor de Wedstrijdzaken-rol bij deze club.
             Ook bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde
@@ -5026,6 +5037,7 @@ paths:
       security:
         - easyAuth: []
       parameters:
+        - $ref: '#/components/parameters/PlanningMutatiedatum'
         - name: wedstrijdcode
           in: path
           required: true
@@ -5060,6 +5072,7 @@ paths:
           description: Wedstrijd of PublicMatchId niet gevonden
         '409':
           description: |
+            Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).
             Extension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)
             "Veld wijzigen" staat uit voor de Wedstrijdzaken-rol bij deze club.
             Ook bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde
@@ -5101,6 +5114,7 @@ paths:
       security:
         - easyAuth: []
       parameters:
+        - $ref: '#/components/parameters/PlanningMutatiedatum'
         - name: wedstrijdcode
           in: path
           required: true
@@ -5143,6 +5157,7 @@ paths:
           description: Wedstrijd of PublicMatchId niet gevonden
         '409':
           description: |
+            Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).
             Extension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)
             "Scheidsrechters toewijzen" staat uit voor de Wedstrijdzaken-rol bij deze club.
             Ook bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde
@@ -5187,6 +5202,7 @@ paths:
       security:
         - easyAuth: []
       parameters:
+        - $ref: '#/components/parameters/PlanningMutatiedatum'
         - name: wedstrijdcode
           in: path
           required: true
@@ -5236,6 +5252,7 @@ paths:
           description: Wedstrijd of PublicMatchId niet gevonden
         '409':
           description: |
+            Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).
             Extension staat uit, koppeling ontbreekt/verlopen, of guardrail geblokkeerd
             Ook bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde
             Sportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.
@@ -5271,6 +5288,7 @@ paths:
       security:
         - easyAuth: []
       parameters:
+        - $ref: '#/components/parameters/PlanningMutatiedatum'
         - name: id
           in: path
           required: true
@@ -5304,6 +5322,8 @@ paths:
           description: Audit-record niet gevonden voor deze club
         '413':
           $ref: '#/components/responses/RequestBodyTooLarge'
+        '409':
+          description: Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).
         '500':
           $ref: '#/components/responses/InternalServerError'
         '503':
@@ -5447,6 +5467,8 @@ paths:
         uitslag vastleggen (`ClubMatchScore`). Verwijderen: zie `DELETE /sportlink/club-match/{publicMatchId}` (#1440).
       security:
         - easyAuth: []
+      parameters:
+        - $ref: '#/components/parameters/PlanningMutatiedatum'
       requestBody:
         description: >-
           UTF-8 JSON request body; maximum 1 MiB. Invalid UTF-8 or JSON returns 400; an oversized body returns 413 before the mutation.
@@ -5525,6 +5547,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           description: |
+            Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).
             Extension staat uit, of de Sportlink-koppeling ontbreekt/is verlopen
             Ook bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde
             Sportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.
@@ -5564,6 +5587,7 @@ paths:
       security:
         - easyAuth: []
       parameters:
+        - $ref: '#/components/parameters/PlanningMutatiedatum'
         - name: publicMatchId
           in: path
           required: true
@@ -5603,6 +5627,7 @@ paths:
           description: Sportlink kent dit `PublicMatchId` niet (meer)
         '409':
           description: |
+            Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).
             Extension staat uit, de Sportlink-koppeling ontbreekt/is verlopen, of de guard weigert (geen clubwedstrijd, `IsKernelMatch` ontbreekt, of geen thuiswedstrijd)
             Ook bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde
             Sportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.
@@ -9293,15 +9318,13 @@ paths:
         `user` (voorheen uitsluitend `admin`); in deze tag geldt dat verder alleen voor
         `/planner/pdf-export` (#1459).
 
-        Sinds #1563 komen `veld`, `aanvangsTijd`, `veldafmeting` en `duurMinuten` van een wedstrijd uit de
-        Sportlink-veldplanner als de Sportlink Web Extension aan en bereikbaar is; anders (of voor een wedstrijd
-        die Sportlink niet kent) blijft de eigen berekening.
+        Sportlink is leidend voor veld, aanvangstijd, veldafmeting en duur. Bij uitval is
+        de wedstrijdlijst leeg en bevat de optionele statusenvelope de reden. Planning kan
+        daarmee de laatst geslaagde stand voor dezelfde club en dag tonen. Voor demo, een
+        uitgeschakelde koppeling en uitgeschakeld uitgaand verkeer geldt de databaseweergave.
 
-        Het JSON-antwoord blijft standaard de kale array van wedstrijdregels (ongewijzigd contract, ook voor een
-        reeds geopende of oudere client). Met `?status=true` (opt-in, #1774) is het antwoord een envelope
-        `{ sportlink, wedstrijden }`: `sportlink` zegt of de veldplanner is geraadpleegd en zo niet waarom
-        (WZ-ADR-013: een afwijking is zichtbaar, nooit stil). Het HTML- en PDF-document toont bij terugval altijd
-        een melding onder de titel; `status` heeft daar geen invloed op.
+        JSON is standaard een array. Met `?status=true` wordt het antwoord `{ sportlink, wedstrijden }`.
+        Delen als HTML of PDF vraagt de veldplanner opnieuw op en geeft bij uitval HTTP 409.
       security:
         - easyAuth: []
       parameters:
@@ -9325,6 +9348,13 @@ paths:
           in: query
           required: false
           description: "true = het JSON-antwoord is de envelope `{ sportlink, wedstrijden }` met de Sportlink-status (#1774); weggelaten of een andere waarde = de kale array (oud contract). Geen effect op html/pdf."
+          schema:
+            type: boolean
+            default: false
+        - name: actueel
+          in: query
+          required: false
+          description: Bij true wordt de recente veldenkopie op de server overgeslagen en wordt Sportlink geraadpleegd.
           schema:
             type: boolean
             default: false
@@ -9353,7 +9383,7 @@ paths:
         '403':
           $ref: '#/components/responses/Forbidden'
         '409':
-          description: "`?format=pdf` terwijl de clubinstelling PdfExportIngeschakeld uit staat (#1459)"
+          description: Sportlink-uitval bij HTML/PDF of PDF-export staat uit voor deze club (#1459).
         '500':
           $ref: '#/components/responses/InternalServerError'
 

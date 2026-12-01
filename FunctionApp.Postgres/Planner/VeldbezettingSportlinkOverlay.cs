@@ -10,16 +10,16 @@ namespace FunctionApp.Postgres.Planner;
 /// <summary>
 /// Past de Sportlink-veldplanner toe op de Planning (#1563, #1582): Sportlink is leidend. Veld, starttijd en blokduur
 /// komen uit Sportlink; een Sportlink-blok zonder eigen regel wordt zelf een regel en een eigen regel die Sportlink
-/// niet kent krijgt de markering "niet in Sportlink". Is Sportlink niet bereikbaar, dan blijft de eigen berekening.
+/// niet kent krijgt de markering "niet in Sportlink". Bij uitval bevat het antwoord alleen een status.
 /// De regels staan in <see cref="SportlinkVeldbezettingSamenvoeging"/> en <see cref="VeldplannerOverlayCore"/>;
 /// hier alleen de tier-eigen toepassing op <see cref="VeldbezettingItem"/>.
 /// </summary>
 internal static class VeldbezettingSportlinkOverlay
 {
     internal static Task<VeldbezettingAntwoord<VeldbezettingItem>> PasToeAsync(
-        List<VeldbezettingItem> items, FunctionContext context, DateOnly datum, string clubCode, ILogger log)
+        List<VeldbezettingItem> items, FunctionContext context, DateOnly datum, string clubCode, ILogger log, bool actueel)
         => VeldplannerOverlayCore.SamenvoegAsync<VeldbezettingItem>(
-                items, clubCode, context, PostgresAppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, datum, log,
+                items, clubCode, context, PostgresAppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, datum, log, actueel,
                 sleutel: i => new EigenSleutel(i.PublicMatchId, i.Wedstrijdnummer, i.Veld, i.AanvangsTijd),
                 overschrijf: (w, b) => w with
                 {

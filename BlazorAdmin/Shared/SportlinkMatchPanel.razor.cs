@@ -15,6 +15,9 @@ public partial class SportlinkMatchPanel
     [Inject] private SportlinkApiClient Api { get; set; } = default!;
 
     /// <summary>Onze eigen wedstrijdcode (his.matches) — de server resolvet daaruit het PublicMatchId.</summary>
+    [Parameter] public string? PlanningDatum { get; set; }
+    [Parameter] public EventCallback OnPlanningVerouderd { get; set; }
+
     [Parameter, EditorRequired] public long WedstrijdCode { get; set; }
     /// <summary>Ververs de bezetting na een echte veldwijziging; een simulatie verandert niets.</summary>
     [Parameter] public EventCallback OnVeldGewijzigd { get; set; }
@@ -108,7 +111,7 @@ public partial class SportlinkMatchPanel
         _kleedkamers.Start();
         try
         {
-            var r = await Api.PutSportlinkDressingRoomsAsync(Code, _kleedkamerThuis, _kleedkamerUit, _kleedkamerOfficial);
+            var r = await SportlinkActieStatus.ControleerPlanningAsync(Api.PutSportlinkDressingRoomsAsync(Code, _kleedkamerThuis, _kleedkamerUit, _kleedkamerOfficial, planningDatum: PlanningDatum), OnPlanningVerouderd);
             _kleedkamers.Verwerk(r.Success, r.ErrorMessage, r.Data, "Kleedkamers toegewezen in Sportlink Club.", "Sportlink heeft de wijziging afgewezen");
         }
         finally { _kleedkamers.Klaar(); }
@@ -119,7 +122,7 @@ public partial class SportlinkMatchPanel
         _veld.Start();
         try
         {
-            var r = await Api.PutSportlinkFieldAsync(Code, _veldFieldId, _veldFieldSize, fieldOffset: null);
+            var r = await SportlinkActieStatus.ControleerPlanningAsync(Api.PutSportlinkFieldAsync(Code, _veldFieldId, _veldFieldSize, fieldOffset: null, planningDatum: PlanningDatum), OnPlanningVerouderd);
             _veld.Verwerk(r.Success, r.ErrorMessage, r.Data, "Veld gewijzigd in Sportlink Club.", "Sportlink heeft de wijziging afgewezen");
             if (r.Success && r.Data is { IsSuccess: true, IsDryRun: false, IsForcedDryRun: false })
                 await OnVeldGewijzigd.InvokeAsync();
@@ -141,7 +144,7 @@ public partial class SportlinkMatchPanel
             .Select(o => (o.Positie, o.PersoonId!))
             .ToList();
 
-            var r = await Api.PutSportlinkOfficialsAsync(Code, officials);
+            var r = await SportlinkActieStatus.ControleerPlanningAsync(Api.PutSportlinkOfficialsAsync(Code, officials, planningDatum: PlanningDatum), OnPlanningVerouderd);
             _officials.Verwerk(r.Success, r.ErrorMessage, r.Data, "Officials toegewezen in Sportlink Club.", "Sportlink heeft de toewijzing afgewezen");
         }
         finally { _officials.Klaar(); }
@@ -172,7 +175,7 @@ public partial class SportlinkMatchPanel
         _wijziging.Start();
         try
         {
-            var r = await Api.PutSportlinkMatchChangeRequestAsync(Code, _wijzigingDatum, _wijzigingTijd, _wijzigingFacilityId, _wijzigingToelichting);
+            var r = await SportlinkActieStatus.ControleerPlanningAsync(Api.PutSportlinkMatchChangeRequestAsync(Code, _wijzigingDatum, _wijzigingTijd, _wijzigingFacilityId, _wijzigingToelichting, planningDatum: PlanningDatum), OnPlanningVerouderd);
             _wijzigingTrace = r.Data;
             _wijzigingValidatieMeldingen = r.Data?.Resultaat?.Validatie?.ValidationResultMessages;
             _wijziging.Verwerk(r.Success, r.ErrorMessage, r.Data?.Resultaat?.Mutatie, "Validatie uitgevoerd door Sportlink Club.", "Sportlink heeft het wijzigingsverzoek afgewezen");
@@ -190,7 +193,7 @@ public partial class SportlinkMatchPanel
         _wijzigingNotitieStatus.Start();
         try
         {
-            var r = await Api.PutSportlinkAuditNotitieAsync(auditId, _wijzigingNotitie ?? "");
+            var r = await SportlinkActieStatus.ControleerPlanningAsync(Api.PutSportlinkAuditNotitieAsync(auditId, _wijzigingNotitie ?? "", planningDatum: PlanningDatum), OnPlanningVerouderd);
             if (r.Success) _wijzigingNotitieStatus.Info("Notitie opgeslagen bij deze poging.");
             else _wijzigingNotitieStatus.Fout(r.ErrorMessage ?? "Notitie opslaan is mislukt.");
         }

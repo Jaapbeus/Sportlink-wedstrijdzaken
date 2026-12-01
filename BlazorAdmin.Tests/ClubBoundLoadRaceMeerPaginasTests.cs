@@ -18,7 +18,7 @@ namespace BlazorAdmin.Tests;
 /// (zelfde stijl als <see cref="ClubBoundLoadRaceTests"/>): club A hangt, club B antwoordt direct, daarna
 /// komt A alsnog binnen en mag de stand van B niet overschrijven.
 /// </summary>
-public sealed class ClubBoundLoadRaceMeerPaginasTests
+public sealed partial class ClubBoundLoadRaceMeerPaginasTests
 {
     [Fact]
     public async Task Leermomenten_LateClubAResponseCannotReplaceClubBListStatsOrLoadingState()

@@ -115,14 +115,14 @@ Volledige documentatie: [docs/TESTMODUS-ALLSTARS.md](TESTMODUS-ALLSTARS.md)
 
 ### Sneller wisselen tussen zaterdagen
 
-Planning haalt na het laden de volgende zaterdagen op de achtergrond op, tot vier zaterdagen vanaf de gekozen datum.
-Een reeds opgehaalde dag verschijnt direct met **Actuele stand controleren…** terwijl de pagina
-opnieuw de actuele stand vraagt. De server kan een Sportlink-antwoord maximaal 60 seconden hergebruiken.
-Het tijdstip bij de bron blijft het tijdstip waarop Sportlink is geraadpleegd.
-Bij een mislukte controle verschijnt de fout of de bestaande waarschuwing; een kopie wordt nooit stil als actueel bevestigd.
-De tijdelijke kopieën blijven maximaal twee minuten in het geheugen van de geopende pagina en worden gewist bij
-clubwisseling, verlaten van de pagina, een wedstrijd die u via deze pagina toevoegt of een geslaagde echte
-veldwijziging via **Toon**.
+Planning haalt na het laden tot vier volgende zaterdagen op. Een pas opgehaalde dag verschijnt direct
+met **Actuele stand controleren…** terwijl de pagina opnieuw controleert.
+
+Bij Sportlink-uitval verschijnt **Synchronisatie mislukt - planning mogelijk niet actueel** bovenaan.
+De laatst geslaagde stand voor dezelfde club en datum blijft zichtbaar zolang de pagina openstaat.
+Als deze dag nog niet kon worden opgehaald, toont Planning de waarschuwing zonder wedstrijdlijst.
+Wedstrijdwijzigingen en delen pauzeren. Klik op **Opnieuw proberen** om te controleren of de koppeling weer
+werkt. Zodra een actuele stand binnenkomt, zijn de acties weer beschikbaar.
 
 ### Planning en Veld optimalisatie — hover-highlight en sticky tijdlijn (#1315, generiek gemaakt bij #1398)
 
@@ -135,7 +135,7 @@ hieronder — zie hoofdstuk 19 voor de Sportlink Web Extension zelf.
 wedstrijd die daar op uw park staat, ook van een andere club, staat ook in de tabel en de tijdlijn (met het label *Alleen in
 Sportlink*). Een wedstrijd uit onze eigen gegevens die Sportlink niet kent blijft zichtbaar met het label *Niet in Sportlink*,
 en boven de tabel staat dan een melding: controleer in Sportlink of de wedstrijd is verwijderd of verplaatst, en voer zo nodig een
-synchronisatie uit. Een wedstrijd wordt aan Sportlink gekoppeld via het ID dat Sportlink zelf aan de wedstrijd geeft, nooit via de teamnaam: een andere schrijfwijze van een club geeft dus geen dubbele regel meer. Is Sportlink niet bereikbaar, dan toont de Planning onze eigen gegevens zoals voorheen. De kolom
+synchronisatie uit. Een wedstrijd wordt aan Sportlink gekoppeld via het ID dat Sportlink zelf aan de wedstrijd geeft, nooit via de teamnaam: een andere schrijfwijze van een club geeft dus geen dubbele regel meer. De kolom
 **Tegenstander** toont de andere ploeg van de wedstrijd, ook bij een uitwedstrijd.
 
 **Sportlink is leidend (#1547, #1563).** De tijdlijn toont elke wedstrijd zoals de veldplanner in
@@ -143,13 +143,9 @@ Sportlink Club hem toont: hetzelfde veld, dezelfde aanvangstijd en een blok van 
 tijd en blokduur worden sinds #1563 bij elk openen van de dag rechtstreeks bij Sportlink opgehaald
 (één leesaanroep per accommodatie en dag, kort onthouden): speelduur plus pauze, met het in- en
 uitloopdeel van Sportlink erbij. De pauze is dus niet altijd vijftien minuten — bij 35+ is hij tien.
-Is Sportlink niet bereikbaar, staat de Sportlink Web Extension uit, of kent Sportlink een wedstrijd
-niet, dan rekent de Planning zoals voorheen: Sportlinks speelduur plus vijftien minuten, en bij
-ontbreken daarvan **Speeltijden**. **Veld optimalisatie** gebruikt dezelfde duurvolgorde. Ontbreken
-beide bronnen voor een wedstrijd op een herkenbaar veld, dan blokkeert de planning met de melding
-"Planning geblokkeerd: wedstrijdduur onbekend voor bestaande veldbezetting." Wedstrijden
-tussen andere clubs op uw accommodatie staan wel in Sportlinks veldplanner maar niet in onze database
-en verschijnen hier dus nog niet. Een lange wedstrijdnaam loopt over twee regels door, met de
+Bij een bewust uitgeschakelde extensie en in demo gebruikt Planning de bestaande databaseweergave.
+**Veld optimalisatie** gebruikt de ingestelde speeltijden en de gekozen buffer volgens zijn eigen regels.
+Een lange wedstrijdnaam loopt over twee regels door, met de
 aanvangstijd vóór de naam op dezelfde regel; de volledige naam staat ook in de tooltip. Ziet u toch een
 verschil met Sportlink, start dan eerst een synchronisatie.
 

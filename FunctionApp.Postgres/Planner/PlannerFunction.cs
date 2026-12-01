@@ -75,7 +75,8 @@ public static partial class PlannerFunction
                     () => PdfExportInstelling.IsIngeschakeldAsync(clubCode),
                     async () => await VeldbezettingSportlinkOverlay.PasToeAsync(
                         await AutoPlanService.VeldbezettingAsync(PostgresDatabaseConfig.ConnectionString, datum, clubCode),
-                        context, datum, clubCode, log),
+                        context, datum, clubCode, log, actueel: req.Query.ContainsKey("format") ||
+                            VeldbezettingAntwoord<VeldbezettingItem>.StatusAangevraagd(req.Query["actueel"])),
                     (deel, antwoord) => deel.VanVeldbezetting(antwoord.Wedstrijden, clubCode, antwoord.Sportlink), antwoord => new OkObjectResult(antwoord.JsonVorm(metStatus)));
             });
     }

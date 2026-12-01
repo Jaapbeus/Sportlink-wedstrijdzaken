@@ -19,8 +19,8 @@ public static class SportlinkAuditFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "sportlink/audit/{id:long}/notitie")] HttpRequest req,
         long id,
         FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkAuditNotitiePut"), "sportlink-audit notitie vastleggen",
-            async clubCode =>
+        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("SportlinkAuditNotitiePut"), "sportlink-audit notitie vastleggen", planningContext: context,
+            work: async clubCode =>
             {
                 var dto = await SportlinkEndpointSupport.LeesBodyAsync<SportlinkAuditNotitieDto>(req);
                 var auditService = context.InstanceServices.GetService<ISportlinkMutationAuditService>();

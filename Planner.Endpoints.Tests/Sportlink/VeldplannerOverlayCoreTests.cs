@@ -39,6 +39,24 @@ public class VeldplannerOverlayCoreTests
             datum ?? new DateOnly(2030, 1, 5), NullLogger.Instance, nu);
 
     [Fact]
+    public async Task ActueleRaadpleging_SlaatEenNogGeldigeSuccesvolleKopieOver()
+    {
+        const string id = "F-actueel";
+        var datum = new DateOnly(2030, 12, 7);
+        var geslaagd = await HaalMetStatus(Client(id).Object, accommodatie: Naam(id), datum: datum);
+        geslaagd.Status.Geraadpleegd.Should().BeTrue();
+        var onbereikbaar = Client(id, status: SportlinkClubCallStatus.NetwerkFout).Object;
+
+        var gecachet = await HaalMetStatus(onbereikbaar, accommodatie: Naam(id), datum: datum);
+        gecachet.Status.Geraadpleegd.Should().BeTrue();
+        var actueel = await VeldplannerOverlayCore.HaalBlokkenAsync(() => SportlinkTimerStatus.MagDraaien,
+            () => (onbereikbaar, null), "Rol", Naam(id), datum, NullLogger.Instance, actueel: true);
+
+        actueel.Blokken.Should().BeNull();
+        actueel.Status.Reden.Should().Be(SportlinkVeldplannerStatus.RedenNetwerkFout);
+    }
+
+    [Fact]
     public async Task ZoektFacilityOpAccommodatienaamEnGeeftDeBlokken()
     {
         var blokken = await Haal(Client("F-1").Object, accommodatie: Naam("F-1"), datum: new DateOnly(2030, 2, 2));
@@ -161,11 +179,11 @@ public class VeldplannerOverlayCoreTests
             .Should().Contain(r => r.Wedstrijd == "Ander - Team" && r.NietInSportlink);
 
     [Fact]
-    public async Task SamenvoegAsync_SportlinkOnbereikbaar_LaatDePlanningOngewijzigd()
+    public async Task SamenvoegAsync_SportlinkOnbereikbaar_GeeftGeenVervangendePlanning()
     {
         var eigen = new Regel("A - B", "09:30");
         var resultaat = await SamenvoegMetStatus(Client("F-12", status: SportlinkClubCallStatus.NetwerkFout).Object, "CLUB", Naam("F-12"), eigen);
-        resultaat.Wedstrijden.Should().ContainSingle().Which.Should().Be(eigen);
+        resultaat.Wedstrijden.Should().BeEmpty();
         resultaat.Sportlink.Geraadpleegd.Should().BeFalse("de terugval is nooit stil (#1774)");
         resultaat.Sportlink.Reden.Should().Be(SportlinkVeldplannerStatus.RedenNetwerkFout);
     }
@@ -255,13 +273,13 @@ public class VeldplannerOverlayCoreTests
         antwoord.Wedstrijden.Single(r => r.Veld == "veld 2").Should().Match<Beperkt>(r => r.Dubbel && r.DeeplinkId == null);
     }
 
-    /// <summary>#2022 (review ronde 1): bij een onbereikbare veldplanner worden dubbele nummers uit de eigen regels toch beperkt.</summary>
+    /// <summary>Bij een bewust uitgeschakelde koppeling gelden de bestaande beperkingen op dubbele nummers.</summary>
     [Fact]
-    public async Task SamenvoegAsync_SportlinkOnbereikbaar_BeperktDubbeleNummersUitDeEigenRegels()
+    public async Task SamenvoegAsync_ExtensieUit_BeperktDubbeleNummersUitDeEigenRegels()
     {
         var antwoord = await VeldplannerOverlayCore.SamenvoegAsync<Beperkt>(
             new[] { new Beperkt("t - t", "12:00", "veld 1", 19), new Beperkt("t - t", "12:00", "veld 2", 19), new Beperkt("A - B", "10:00", "veld 4", 77) },
-            "CLUB", () => SportlinkTimerStatus.MagDraaien, () => (Client("F-31", status: SportlinkClubCallStatus.NetwerkFout).Object, null),
+            "CLUB", () => SportlinkTimerStatus.ExtensieUit, () => throw new InvalidOperationException("Sportlink hoort uit te blijven"),
             "Rol", Naam("F-31"), new DateOnly(2030, 9, 14), NullLogger.Instance,
             sleutel: r => new EigenSleutel(null, r.Nummer, r.Veld, r.Tijd),
             overschrijf: (r, b) => r,

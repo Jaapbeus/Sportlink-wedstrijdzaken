@@ -22,6 +22,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 - De CI-guard voor themavariabelen meldt aanwezige CSS-variabelen niet meer sporadisch als ontbrekend (#2039).
 
 ### Changed
+- Op **Planning** blijft bij Sportlink-uitval de laatst opgehaalde stand voor dezelfde club en dag zichtbaar zolang de pagina openstaat. Wedstrijdwijzigingen en delen pauzeren totdat opnieuw ophalen lukt (#1964).
 - De fasecomment van een overdracht heeft nu letterlijke sjablonen in `CONTRIBUTING.md` (reviewaanvraag aan Codex of Claude Code, reviewteruggave, eindtoestand vóór de merge), met de regel dat een kop of samenvattende zin de velden niet vervangt. Een reviewaanvraag als kop plus zin werd door de beurtbewaking niet herkend (#2040).
 - De bewaartermijn van het mutatie-auditlog (365 dagen, per club instelbaar) is door de eigenaar bevestigd als definitief beleid; de DPO-besluiten over de relatiecode-prefill in `docs/SPORTLINK-WEB-EXTENSION.md` §8 zijn daarmee vastgelegd. Alleen documentatie en een commentaarwijziging, geen gedragswijziging (#2033).
 - `HANDOFF.md` bevat alleen nog de open punten na release v3.20.1.0; oudere overdrachten staan in de git-geschiedenis en in de gesloten issues (#2035).

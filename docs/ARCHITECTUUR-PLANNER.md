@@ -1036,20 +1036,13 @@ Niet alle verzoeken gaan over veldbeschikbaarheid. De volgende typen verzoeken v
 
 ## Planning leest veld, tijd en blokduur uit Sportlink (#1563, #1582)
 
-> **Sinds #1582 is Sportlink leidend, geen overlay meer (WZ-ADR-013, ARCHITECTUUR.md §8.8).** `GET /api/planner/veldbezetting`
-> voegt onze regels samen met de Sportlink-veldplanner via `SportlinkVeldbezettingSamenvoeging` (`Planner.Shared/Planning/`):
-> een gekoppelde regel neemt veld, tijd, afmeting en duur over (`bron` = `Sportlink`); een Sportlink-blok zonder eigen regel
-> wordt zelf een regel (`wedstrijdCode` leeg, `bron` = `Sportlink`; bijvoorbeeld een wedstrijd van een andere club op hetzelfde
-> park); een eigen regel die Sportlink niet kent blijft staan met `nietInSportlink` = `true`. Sportlink onbereikbaar of
-> democlub: de eigen regels ongewijzigd, **maar sinds #1774 nooit stil**: het antwoord is op aanvraag (`?status=true`; zonder die parameter blijft de route de kale array leveren voor oudere clients) een envelop
-> `{ "sportlink": { "geraadpleegd", "reden", "toelichting", "geraadpleegdOpUtc" }, "wedstrijden": [...] }`
-> (`SportlinkVeldplannerStatus`, `Planner.Shared/Planning/`), de pagina toont bij een terugval een rode waarschuwing met de
-> reden (bij een verlopen koppeling met een verwijzing naar de beheerpagina), de HTML/PDF-deelweergave dezelfde
-> bronmelding, en het log dezelfde redencode. Een mislukte locatielijst (bijvoorbeeld `HerkoppelingVereist`) is daarbij
-> géén "accommodatie onbekend" meer. Per aanroep logt de Planning de aantallen gekoppeld / niet in Sportlink / alleen in
-> Sportlink, zodat koppelingsproblemen op sleutel meetbaar zijn. Elke dag wordt ook gevraagd als onze database geen enkele wedstrijd heeft. De kolom
-> Tegenstander is de andere kant van het label (`tegenstander`), niet meer de uitploeg. De tekst hieronder beschrijft de koppeling
-> zelf, die ongewijzigd is.
+> **Sportlink is leidend voor Planning (WZ-ADR-013 en WZ-ADR-014).** De gedeelde samenvoeging koppelt
+> veld, tijd, afmeting en duur uit Sportlink aan de eigen regel. Sportlink-blokken zonder eigen regel
+> worden toegevoegd. Een eigen regel zonder Sportlink-blok krijgt het label *Niet in Sportlink*.
+> Bij uitval geeft de server een lege lijst met een bronstatus bij `?status=true`. De geopende pagina
+> bewaart de laatst geslaagde stand per club en datum in geheugen. Delen en schrijfacties met
+> Planning-context vereisen een nieuwe geslaagde raadpleging. Een bewust uitgeschakelde koppeling en
+> de democlub behouden de bestaande weergave.
 
 
 De weergave `GET /api/planner/veldbezetting` is sinds #1563 een **overlay**: de eigen regels (uit `his.matches`) worden
@@ -1093,7 +1086,7 @@ precies die som is `DuurMinuten`, en de starttijd schuift met het inloopdeel mee
   eigen regels of bij de blokken) én zij geen geverifieerd `PublicMatchId` heeft; een geverifieerd ID werkt via de cache zoals altijd.
   De Planning verbergt dan *Toon* en de zoekende knop. Is de regel aan een Sportlink-blok gekoppeld, dan staat het ID van dat blok in
   `SportlinkDeeplinkId` en houdt de regel alleen *Open in Sportlink* (alleen lezen, nieuw tabblad, `SportlinkKnoppenWeergave`); een
-  regel zonder blok toont geen knoppen. Het schrijfpad ziet dat ID nooit. Is Sportlink onbereikbaar (terugval), dan zijn er geen
+  regel zonder blok toont geen knoppen. Het schrijfpad ziet dat ID nooit. Bij de databaseweergave met uitgeschakelde koppeling zijn er geen
   blokken: de dubbele nummers uit de eigen regels worden dan toch beperkt (alleen bepaalbaar uit onze eigen regels, zonder
   deeplink), en geen regel wordt als *Niet in Sportlink* gemarkeerd. Veld optimalisatie gebruikt een ander model en is niet aangepast.
 - **De tabel `sportlinkveldplannerblok` (#1915)** is een afgeleide kopie van de veldplanner, met `PublicMatchId` als sleutel per
@@ -1112,14 +1105,11 @@ precies die som is `DuurMinuten`, en de starttijd schuift met het inloopdeel mee
   veldplanner-aanroep per datum. Toegang als de andere timers (`ClientVoorTimer`: extensie-toggle en EgressGuard); de democlub doet niets; een fout bij één datum stopt de
   rest niet en na drie opeenvolgende mislukte datums stopt de run (verlopen koppeling of storing). Alleen aantallen in het log. Bewust niet vaker:
   de nummers zijn onveranderlijk, de aanvraag ververst de tabel toch live, en elke run kost GB-seconden van het gratis tegoed.
-- **Altijd een terugval, nooit een fout, nooit stil (#1774).** Extensie uit, EgressGuard dicht, koppeling verlopen, Sportlink
-  onbereikbaar, onbekende accommodatie of onbekende wedstrijd: de regel behoudt `VeldbezettingDuur.Bepaal` (Sportlinks
-  speelduur + 15, dan Speeltijden) en het antwoord draagt de reden. De democlub `ALLSTARS` vraagt nooit naar Sportlink.
+- **Uitval (#1964).** De status onderscheidt een geslaagde lege dag van een mislukte raadpleging. De
+  Planning houdt de laatst geslaagde stand vast en pauzeert wedstrijdwijzigingen en delen. De server
+  slaat voor exports en Planning-mutaties de korte blokkencache over. De democlub vraagt nooit naar Sportlink.
 - **Facility-ID** komt uit de Sportlink-locatielijst op naam van de instelling `accommodatie` (6 uur onthouden); de blokken van
   een dag worden 60 seconden onthouden. Het FacilityId staat nergens in code of configuratie.
 - **Bekende grens:** Sportlinks veldplanner toont ook wedstrijden tussen andere clubs op uw accommodatie. Die staan niet in onze
   database en worden niet toegevoegd; dat is een afzonderlijk productbesluit.
 - **Veld optimalisatie** gebruikt deze regels niet: die rekent alleen met app-instellingen (WZ-ADR-014); zie "Bronnen van de optimalisatie".
-- **Besloten, nog niet uitgevoerd (WZ-ADR-014):** is Sportlink onbereikbaar, dan blijft de Planning staan zoals hij is, kan er niets
-  aangepast worden en toont de pagina "Synchronisatie mislukt - planning mogelijk niet actueel"; geen terugval op app-tabellen. Vraagt
-  een eigen issue; de reeks #1960/#1962 raakt de Planning niet.

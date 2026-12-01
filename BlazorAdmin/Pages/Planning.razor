@@ -6,10 +6,29 @@
 
 <PageTitle>Planning — Admin</PageTitle>
 
+@{
+    var dagSleutel = ExportSleutel;
+}
+
 <h1>Planning</h1>
 
+@if (_bevroren)
+{
+    <div class="alert alert-warning" role="alert">
+        <strong>@Uitvalmelding</strong>
+        @if ((_sportlinkStatus?.Toelichting ?? _veldbezettingError) is { } reden)
+        {
+            <div>@reden</div>
+        }
+        @if (_sportlinkStatus?.KoppelingHerstelNodig == true && Auth.IsAdmin)
+        {
+            <a href="/sportlink-extension-settings" class="alert-link">Koppeling herstellen</a>
+        }
+    </div>
+}
+
 @* #1773: vooraf waarschuwen als de Sportlink-koppeling verbroken is (alleen zinvol met de extensie aan). *@
-@if (_sportlinkExtensionEnabled)
+@if (_sportlinkExtensionEnabled && !_bevroren)
 {
     <SportlinkKoppelingMelding />
 }
@@ -22,10 +41,14 @@
                 <label class="form-label">Datum</label>
                 <input type="date" class="form-control" @bind="_datumDt" @bind:after="OnDatumChanged" />
             </div>
+            <div class="col-md-auto">
+                <button type="button" class="btn btn-outline-secondary" disabled="@(_veldbezettingBezig || _veldbezettingVernieuwen)"
+                        @onclick="LoadVeldbezettingAsync">@(_bevroren ? "Opnieuw proberen" : "Verversen")</button>
+            </div>
             @if (_sportlinkExtensionEnabled)
             {
                 <div class="col-md-auto ms-auto">
-                    <button type="button" class="btn btn-success" @onclick="ToggleAanmaken">
+                    <button type="button" class="btn btn-success" @onclick="ToggleAanmaken" disabled="@BlokkeerActies">
                         <i class="bi bi-plus-circle me-1" aria-hidden="true"></i> Wedstr. toevoegen
                     </button>
                 </div>
@@ -35,7 +58,7 @@
 </div>
 
 @* #1468: het aanmaakformulier inline, met de gekozen datum; @key zet de datum opnieuw bij een andere dag. *@
-@if (_sportlinkExtensionEnabled && _toonAanmaken)
+@if (_sportlinkExtensionEnabled && _toonAanmaken && !BlokkeerActies)
 {
     <div class="card mb-3">
         <div class="card-header d-flex align-items-center justify-content-between">
@@ -44,7 +67,7 @@
         </div>
         <div class="card-body">
             <WedstrijdAanmakenFormulier BeginDatum="_datumDt" ToonIntro="false" ToonKoppelingStatus="false"
-                                        OnAangemaakt="LoadVeldbezettingAsync" @key="DatumStr" />
+                                        OnAangemaakt="LoadVeldbezettingAsync" PlanningDatum="@DatumStr" OnPlanningVerouderd="@(() => VerversNaPlanningFoutAsync(dagSleutel))" @key="ExportSleutel" />
         </div>
     </div>
 }
@@ -63,28 +86,22 @@
         {
             <div class="text-muted small mb-2" role="status">Actuele stand controleren…</div>
         }
-        @if (!string.IsNullOrEmpty(_veldbezettingError))
+        @* #1774: ook bij een lege dag zichtbaar — een kapotte koppeling mag niet als vrije dag lezen *@
+        @if (!_bevroren && ToonSportlinkWaarschuwing)
         {
-            <div class="alert alert-danger mb-0">@_veldbezettingError</div>
+            <div class="alert alert-danger py-2 small" role="alert">
+                <strong>Sportlink niet geraadpleegd.</strong> @_sportlinkStatus!.Toelichting
+                @if (_sportlinkStatus.KoppelingHerstelNodig && Auth.IsAdmin)
+                {
+                    <a href="/sportlink-extension-settings" class="alert-link ms-1">Koppeling herstellen</a>
+                }
+            </div>
         }
-        else
+        else if (SportlinkBronTekst is { } bron)
         {
-            @* #1774: ook bij een lege dag zichtbaar — een kapotte koppeling mag niet als vrije dag lezen *@
-            @if (ToonSportlinkWaarschuwing)
-            {
-                <div class="alert alert-danger py-2 small" role="alert">
-                    <strong>Sportlink niet geraadpleegd.</strong> @_sportlinkStatus!.Toelichting
-                    @if (_sportlinkStatus.KoppelingHerstelNodig && Auth.IsAdmin)
-                    {
-                        <a href="/sportlink-extension-settings" class="alert-link ms-1">Koppeling herstellen</a>
-                    }
-                </div>
-            }
-            else if (SportlinkBronTekst is { } bron)
-            {
-                <div class="text-muted small mb-2">@bron</div>
-            }
-        @if (!_veldbezettingBezig && _veldbezetting.Count == 0)
+            <div class="text-muted small mb-2">@bron</div>
+        }
+        @if (!_veldbezettingBezig && _veldbezetting.Count == 0 && (!_bevroren || _laatstGeslaagdOpUtc.HasValue))
         {
             <p class="text-muted mb-0">Geen wedstrijden gepland op deze datum.</p>
         }
@@ -102,7 +119,7 @@
                 <p class="text-muted small">Nog geen wedstrijden met veld, tijd én bekende duur voor deze datum — zie de lijst hieronder.</p>
             }
 
-            @if (AantalNietInSportlink > 0)
+            @if (!_bevroren && AantalNietInSportlink > 0)
             {
                 <div class="alert alert-warning py-2 small" role="status">
                     @AantalNietInSportlink @(AantalNietInSportlink == 1 ? "wedstrijd staat" : "wedstrijden staan") in onze gegevens maar niet in de veldplanner van Sportlink.
@@ -153,7 +170,17 @@
                                 @if (_sportlinkExtensionEnabled)
                                 {
                                     <td class="tabel-compact">
-                                        @if (item.WedstrijdCode == null)
+                                        @if (BlokkeerActies)
+                                        {
+                                            @if (!string.IsNullOrWhiteSpace(item.SportlinkDeeplinkId))
+                                            {
+                                                <button type="button" class="btn btn-sm btn-outline-primary"
+                                                        @onclick="() => _sportlinkKolom.OpenInSportlinkMetIdAsync(item.SportlinkDeeplinkId, JS)">
+                                                    Open in Sportlink
+                                                </button>
+                                            }
+                                        }
+                                        else if (item.WedstrijdCode == null)
                                         {
                                             <span class="text-muted" title="Geen wedstrijdcode bekend voor deze regel">—</span>
                                         }
@@ -192,14 +219,14 @@
                                     </td>
                                 }
                             </tr>
-                            @if (_sportlinkExtensionEnabled && item.WedstrijdCode != null && SportlinkKnoppenWeergave.Bepaal(item) == SportlinkKnoppenModus.Alle
+                            @if (_sportlinkExtensionEnabled && !BlokkeerActies && item.WedstrijdCode != null && SportlinkKnoppenWeergave.Bepaal(item) == SportlinkKnoppenModus.Alle
                                  && _sportlinkKolom.IsUitgeklapt(item.WedstrijdCode.Value))
                             {
                                 <tr @key="item.WedstrijdCode.Value">
                                     @* #1388: bg-light schakelt niet mee met het donkere thema; kaart-thema-bg
                                        (Planning.razor.css) volgt var(--theme-card-bg). *@
                                     <td colspan="6" class="kaart-thema-bg tabel-compact">
-                                        <SportlinkMatchPanel WedstrijdCode="item.WedstrijdCode.Value" OnVeldGewijzigd="VerversNaVeldwijzigingAsync" />
+                                        <SportlinkMatchPanel WedstrijdCode="item.WedstrijdCode.Value" OnVeldGewijzigd="VerversNaVeldwijzigingAsync" PlanningDatum="@DatumStr" OnPlanningVerouderd="@(() => VerversNaPlanningFoutAsync(dagSleutel))" />
                                     </td>
                                 </tr>
                             }
@@ -208,14 +235,16 @@
                 </table>
             </div>
         }
-        }
     </div>
 </div>
 
 @* ── Veldbezetting delen (#1364): HTML + PDF, datum zoals in de invoerbalk ── *@
-<DeelPaneel Titel="Veldbezetting delen"
-            Toelichting="De veldbezetting van de gekozen datum, om als e-mail te versturen of als bestand te bewaren."
-            BestandsNaam="@ExportBestandsNaam"
-            VerversSleutel="@ExportSleutel"
-            HtmlOphalen="@(() => PlanningApi.GetVeldbezettingHtmlAsync(DatumStr))"
-            PdfOphalen="@(_pdfExportIngeschakeld ? () => PlanningApi.GetVeldbezettingPdfAsync(DatumStr) : null)" />
+@if (!BlokkeerActies)
+{
+    <DeelPaneel Titel="Veldbezetting delen"
+                Toelichting="De veldbezetting van de gekozen datum, om als e-mail te versturen of als bestand te bewaren."
+                BestandsNaam="@ExportBestandsNaam"
+                VerversSleutel="@ExportSleutel"
+                HtmlOphalen="@(() => PlanningApi.GetVeldbezettingHtmlAsync(DatumStr))"
+                PdfOphalen="@(_pdfExportIngeschakeld ? () => PlanningApi.GetVeldbezettingPdfAsync(DatumStr) : null)" />
+}

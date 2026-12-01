@@ -17,10 +17,10 @@ namespace Planner.Shared.Planning;
 public sealed record SportlinkVeldplannerStatus(bool Geraadpleegd, string Reden, string Toelichting, DateTime? GeraadpleegdOpUtc)
 {
     public const string RedenOk = "Ok";
-    public const string RedenDemoclub = "Democlub";
+    public const string RedenDemoclub = PlanningUitval.Democlub;
     public const string RedenGeenAccommodatie = "GeenAccommodatie";
-    public const string RedenExtensieUit = "ExtensieUit";
-    public const string RedenEgressGeblokkeerd = "EgressGeblokkeerd";
+    public const string RedenExtensieUit = PlanningUitval.ExtensieUit;
+    public const string RedenEgressGeblokkeerd = PlanningUitval.EgressGeblokkeerd;
     public const string RedenClientNietGeconfigureerd = "ClientNietGeconfigureerd";
     public const string RedenKoppelingVerlopen = "KoppelingVerlopen";
     public const string RedenRolNietGekoppeld = "RolNietGekoppeld";
@@ -54,13 +54,13 @@ public sealed record SportlinkVeldplannerStatus(bool Geraadpleegd, string Reden,
         RedenGeenAccommodatie => "Er is geen accommodatie ingesteld; zonder accommodatie kan de veldplanner niet worden opgevraagd.",
         RedenExtensieUit => "De Sportlink Web Extension staat uit; de Planning toont de databasekopie van de laatste synchronisatie.",
         RedenEgressGeblokkeerd => "Uitgaand verkeer naar Sportlink is in deze omgeving geblokkeerd; de Planning toont de databasekopie.",
-        RedenClientNietGeconfigureerd => "De Sportlink-koppeling is in deze omgeving niet geconfigureerd; de Planning toont de databasekopie.",
-        RedenKoppelingVerlopen => "De Sportlink-koppeling is verlopen; herstel die via de beheerpagina van de Sportlink Web Extension. Tot die tijd toont de Planning de databasekopie, die kan afwijken van Sportlink.",
-        RedenRolNietGekoppeld => "De Sportlink-rol is niet gekoppeld; koppel die via de beheerpagina van de Sportlink Web Extension. Tot die tijd toont de Planning de databasekopie.",
-        RedenAccommodatieOnbekend => "De ingestelde accommodatie komt niet voor in de Sportlink-locatielijst; controleer de instelling. De Planning toont de databasekopie.",
-        RedenNetwerkFout => "Sportlink reageerde niet op tijd; de Planning toont de databasekopie, die kan afwijken van Sportlink. Probeer het later opnieuw.",
-        RedenSportlinkFout => "Sportlink gaf een fout; de Planning toont de databasekopie, die kan afwijken van Sportlink.",
-        _ => "De Sportlink-veldplanner kon onverwacht niet worden opgehaald; de Planning toont de databasekopie, die kan afwijken van Sportlink."
+        RedenClientNietGeconfigureerd => "De Sportlink-koppeling is in deze omgeving niet geconfigureerd.",
+        RedenKoppelingVerlopen => "De Sportlink-koppeling is verlopen; herstel die via de beheerpagina van de Sportlink Web Extension.",
+        RedenRolNietGekoppeld => "De Sportlink-rol is niet gekoppeld; koppel die via de beheerpagina van de Sportlink Web Extension.",
+        RedenAccommodatieOnbekend => "De ingestelde accommodatie komt niet voor in de Sportlink-locatielijst; controleer de instelling.",
+        RedenNetwerkFout => "Sportlink reageerde niet op tijd. Probeer het later opnieuw.",
+        RedenSportlinkFout => "Sportlink gaf een fout.",
+        _ => "De Sportlink-veldplanner kon onverwacht niet worden opgehaald."
     };
 }
 

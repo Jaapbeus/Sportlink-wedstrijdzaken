@@ -20,9 +20,9 @@ namespace SportlinkFunction.Planner
     internal static class VeldbezettingSportlinkOverlay
     {
         internal static Task<VeldbezettingAntwoord<VeldbezettingItem>> PasToeAsync(
-            List<VeldbezettingItem> items, FunctionContext context, DateOnly datum, string clubCode, ILogger log)
+            List<VeldbezettingItem> items, FunctionContext context, DateOnly datum, string clubCode, ILogger log, bool actueel)
             => VeldplannerOverlayCore.SamenvoegAsync<VeldbezettingItem>(
-                    items, clubCode, context, SystemUtilities.AppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, datum, log,
+                    items, clubCode, context, SystemUtilities.AppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, datum, log, actueel,
                     sleutel: w => new EigenSleutel(w.PublicMatchId, w.Wedstrijdnummer, w.Veld, w.AanvangsTijd),
                     overschrijf: (w, b) =>
                     {
@@ -37,7 +37,7 @@ namespace SportlinkFunction.Planner
                     nietInSportlink: w => { w.NietInSportlink = true; return w; },
                     sorteerTijd: w => w.AanvangsTijd,
                     store: new SqlServerVeldplannerBlokStore(SystemUtilities.DatabaseConfig.ConnectionString),
-                    metKnoppen: (w, k) =>
+                metKnoppen: (w, k) =>
                     {
                         if (!k.NummerDubbel) return w;
                         w.NummerDubbel = true;
