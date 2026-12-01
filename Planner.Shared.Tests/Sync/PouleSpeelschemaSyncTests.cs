@@ -155,8 +155,9 @@ public class PouleSpeelschemaSyncTests
     [Fact]
     public async Task HaalOp_HangendePouleBijBijnaOpBudget_StoptBinnenDeGrens_EnOverslaatDeRest()
     {
-        // Looptijd 400 ms, reserve 150 ms: de eerste aanroep mag hoogstens ~250 ms duren.
-        var budget = new HerhaalBudget(looptijd: TimeSpan.FromMilliseconds(400));
+        // Looptijd 2,5 s, reserve 1 s: de eerste aanroep mag hoogstens ~1,5 s duren; daarna is er minder dan
+        // MinimaleAanroepduur over, dus worden de andere twee overgeslagen.
+        var budget = new HerhaalBudget(looptijd: TimeSpan.FromMilliseconds(2500));
         var log = new TellendeLogger();
         var aanroepen = 0;
         var klok = System.Diagnostics.Stopwatch.StartNew();
@@ -165,9 +166,9 @@ public class PouleSpeelschemaSyncTests
             [111111, 222222, 333333],
             // negeert het token met opzet: de harde wachtgrens moet het afhandelen
             (_, _) => { aanroepen++; return new TaskCompletionSource<string>().Task; },
-            (_, _) => Task.CompletedTask, log, budget, TimeSpan.FromMilliseconds(150));
+            (_, _) => Task.CompletedTask, log, budget, TimeSpan.FromSeconds(1));
 
-        klok.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3));
+        klok.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5));
         aanroepen.Should().Be(1);
         uitkomst.Should().Be(new PouleSyncUitkomst(0, 1, 2));
         var waarschuwingen = log.Meldingen.Where(m => m.Niveau == LogLevel.Warning).Select(m => m.Tekst).ToList();
@@ -178,16 +179,43 @@ public class PouleSpeelschemaSyncTests
     [Fact]
     public async Task HaalOp_TokenWordtGeannuleerdBijDeGrens()
     {
-        var budget = new HerhaalBudget(looptijd: TimeSpan.FromMilliseconds(400));
+        var budget = new HerhaalBudget(looptijd: TimeSpan.FromMilliseconds(2500));
         CancellationToken gezien = default;
 
         var uitkomst = await PouleSpeelschemaSync.HaalOpAsync(
             [1],
             async (_, ct) => { gezien = ct; await Task.Delay(Ruim, ct); return "[]"; },
-            (_, _) => Task.CompletedTask, new TellendeLogger(), budget, TimeSpan.FromMilliseconds(150));
+            (_, _) => Task.CompletedTask, new TellendeLogger(), budget, TimeSpan.FromSeconds(1));
 
         gezien.IsCancellationRequested.Should().BeTrue();
         uitkomst.Should().Be(new PouleSyncUitkomst(0, 1, 0));
+    }
+
+    [Fact]
+    public async Task HaalOp_GewoneOperationCanceledExceptionBijDeEigenGrens_TeltAlsMislukteEnDeRestGaatDoor()
+    {
+        // Een aanroep die bij de eigen grens een gewone OperationCanceledException gooit (geen TaskCanceledException),
+        // mag niet ontsnappen: de poule telt als mislukt en de stap eindigt zonder fout.
+        var budget = new HerhaalBudget(looptijd: TimeSpan.FromMilliseconds(2500));
+        var aanroepen = 0;
+
+        var uitkomst = await PouleSpeelschemaSync.HaalOpAsync(
+            [1, 2],
+            async (poule, ct) =>
+            {
+                aanroepen++;
+                if (poule == 1)
+                {
+                    using var wacht = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                    while (!ct.IsCancellationRequested) await Task.Delay(20, CancellationToken.None);
+                    throw new OperationCanceledException(ct);
+                }
+                return "[]";
+            },
+            (_, _) => Task.CompletedTask, new TellendeLogger(), budget, TimeSpan.FromSeconds(1));
+
+        aanroepen.Should().Be(1, "na de begrensde eerste aanroep is er te weinig looptijd voor de tweede");
+        uitkomst.Should().Be(new PouleSyncUitkomst(0, 1, 1));
     }
 
     [Fact]

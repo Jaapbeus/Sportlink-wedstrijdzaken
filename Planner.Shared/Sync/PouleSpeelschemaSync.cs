@@ -39,6 +39,12 @@ public static class PouleSpeelschemaSync
     /// </summary>
     public static readonly TimeSpan StandaardReserve = TimeSpan.FromSeconds(60);
 
+    /// <summary>
+    /// Kortste zinvolle aanroep: met minder looptijd start de stap geen aanroep meer. Dit voorkomt ook dat een timer die
+    /// een fractie te vroeg afgaat nog een aanroep van enkele microseconden toelaat.
+    /// </summary>
+    public static readonly TimeSpan MinimaleAanroepduur = TimeSpan.FromSeconds(1);
+
     /// <summary>De poules waarvan de reguliere competitie een seniorencompetitie is, elk één keer, op volgorde.</summary>
     public static IReadOnlyList<long> SeniorenPoulecodes(IEnumerable<PouleTeamRij> teams)
         => teams
@@ -77,7 +83,7 @@ public static class PouleSpeelschemaSync
         {
             var poulecode = poulecodes[i];
             var limiet = budget is null ? (TimeSpan?)null : Min(budget.ResterendeLooptijd - marge, budget.PogingLimiet);
-            if (limiet <= TimeSpan.Zero)
+            if (limiet < MinimaleAanroepduur)
             {
                 overgeslagen = poulecodes.Count - i;
                 break;
@@ -119,6 +125,14 @@ public static class PouleSpeelschemaSync
             return await haalIndeling(poulecode, CancellationToken.None);
 
         using var cts = new CancellationTokenSource(limiet.Value, budget.Klok);
-        return await haalIndeling(poulecode, cts.Token).WaitAsync(limiet.Value, budget.Klok);
+        try
+        {
+            return await haalIndeling(poulecode, cts.Token).WaitAsync(limiet.Value, budget.Klok);
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested)
+        {
+            // De eigen tijdsgrens, ook als de aanroep een gewone OperationCanceledException gooit: een mislukte poule.
+            throw new TimeoutException("De tijdsgrens van de poulestap is verstreken.");
+        }
     }
 }
