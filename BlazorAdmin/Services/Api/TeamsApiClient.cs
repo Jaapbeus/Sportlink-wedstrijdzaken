@@ -31,8 +31,10 @@ public sealed class TeamsApiClient
     public async Task<ApiResult<object>> ZetTeamCategorieAsync(int teamId, string? categorie)
         => await _t.PutAsync<object>($"api/beheer/teams/{teamId}/categorie", new { categorie });
 
-    public async Task<ApiResult<object>> ZetTeamSnipperdagAsync(int teamId, bool gebruikt)
-        => await _t.PutAsync<object>($"api/beheer/teams/{teamId}/snipperdag", new { gebruikt });
+    /// <param name="seizoen">Seizoen "yyyy/yyyy" waarop de vlag slaat (het seizoen uit het rooster); <c>null</c> = server bepaalt.</param>
+    public async Task<ApiResult<object>> ZetTeamSnipperdagAsync(int teamId, bool gebruikt, string? seizoen = null)
+        => await _t.PutAsync<object>($"api/beheer/teams/{teamId}/snipperdag",
+            string.IsNullOrWhiteSpace(seizoen) ? new { gebruikt } : (object)new { gebruikt, seizoen });
 
     // ── Voorkeurstijden ──
 

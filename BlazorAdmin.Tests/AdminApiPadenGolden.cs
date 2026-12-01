@@ -129,6 +129,6 @@ internal static class AdminApiPadenGolden
         """GetTeamRoosterAsync | GET api/planner/team-schedule?teamId=7&weergave=speeldagen&wedstrijdcode=123456&veldVanaf=2026-10-03&veldAantal=8 | """,
         """GetTeamKenmerkenAsync | GET api/beheer/teams/kenmerken | """,
         """ZetTeamCategorieAsync | PUT api/beheer/teams/7/categorie | {"categorie":"A"}""",
-        """ZetTeamSnipperdagAsync | PUT api/beheer/teams/7/snipperdag | {"gebruikt":true}""",
+        """ZetTeamSnipperdagAsync | PUT api/beheer/teams/7/snipperdag | {"gebruikt":true,"seizoen":"2026/2027"}""",
     ];
 }

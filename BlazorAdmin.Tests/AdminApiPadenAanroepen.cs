@@ -154,7 +154,7 @@ internal static class AdminApiPadenAanroepen
             ("GetTeamRoosterAsync", () => c.Planning.GetTeamRoosterAsync(7, 123456, "2026-10-03", 8)),
             ("GetTeamKenmerkenAsync", () => c.Teams.GetTeamKenmerkenAsync()),
             ("ZetTeamCategorieAsync", () => c.Teams.ZetTeamCategorieAsync(7, "A")),
-            ("ZetTeamSnipperdagAsync", () => c.Teams.ZetTeamSnipperdagAsync(7, true)),
+            ("ZetTeamSnipperdagAsync", () => c.Teams.ZetTeamSnipperdagAsync(7, true, "2026/2027")),
         };
     }
 }

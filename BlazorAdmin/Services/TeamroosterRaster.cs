@@ -68,22 +68,42 @@ public static class TeamroosterRaster
     public static string? VolgendeVeldVanaf(IReadOnlyList<string>? veldNogTeControleren) =>
         veldNogTeControleren is { Count: > 0 } ? veldNogTeControleren[0] : null;
 
+    /// <summary>
+    /// Datums die de server nog als ongecontroleerd meldt min de datums waarvan de client al een veldoordeel heeft.
+    /// De server onthoudt eerdere porties niet; de client houdt dus zelf bij wat al klaar is. Oplopend gesorteerd.
+    /// </summary>
+    public static List<string> RestVeldDatums(IEnumerable<string>? serverLijst, IEnumerable<TeamRoosterDagDto> dagen)
+    {
+        var klaar = dagen.Where(d => d.Datum is not null && HeeftVeldUitkomst(d)).Select(d => d.Datum!).ToHashSet();
+        return (serverLijst ?? []).Where(d => !klaar.Contains(d)).Distinct().Order(StringComparer.Ordinal).ToList();
+    }
+
+    /// <summary>
+    /// Verwerkt een vervolgportie: voegt de uitkomsten samen en berekent opnieuw wat er nog rest.
+    /// Het antwoord van de server is de lijst "nog te controleren" uit zijn eigen gezichtspunt.
+    /// </summary>
+    public static (List<TeamRoosterDagDto> Dagen, List<string> Restant) VerwerkVeldPortie(
+        IReadOnlyList<TeamRoosterDagDto> bestaand, TeamRoosterResponse portie)
+    {
+        var dagen = VoegVeldUitkomstenSamen(bestaand, portie.Speeldagen);
+        return (dagen, RestVeldDatums(portie.VeldNogTeControleren, dagen));
+    }
+
     /// <summary>Een keuze in de wedstrijdlijst van het team.</summary>
     public sealed record WedstrijdKeuze(long Wedstrijdcode, string Label, string? Datum);
 
     /// <summary>
-    /// Wedstrijden die als uitgangspunt kunnen dienen: de wedstrijden van de rastersrijen en de lijsten
-    /// afgelast/gestaakt, met een wedstrijdcode, zonder oefenwedstrijden en zonder reeds gespeelde wedstrijden.
+    /// Wedstrijden die als uitgangspunt kunnen dienen: de lijst <c>KiesbareWedstrijden</c> van de server (ook
+    /// doordeweekse wedstrijden naast zaterdagwedstrijden) plus de gekozen wedstrijd als die ontbreekt. Alleen
+    /// wedstrijden met een wedstrijdcode.
     /// </summary>
     public static IReadOnlyList<WedstrijdKeuze> WedstrijdKeuzes(TeamRoosterResponse antwoord)
     {
-        var kandidaten = antwoord.Speeldagen.SelectMany(d => d.Wedstrijden)
-            .Concat(antwoord.AfgelastZonderNieuweDatum)
-            .Concat(antwoord.Gestaakt);
+        IEnumerable<TeamRoosterWedstrijdDto> kandidaten = antwoord.KiesbareWedstrijden;
         if (antwoord.GekozenWedstrijd is not null) kandidaten = kandidaten.Append(antwoord.GekozenWedstrijd);
 
         return kandidaten
-            .Where(w => w.Wedstrijdcode.HasValue && !w.ZelfGepland && w.Type != "oefenwedstrijd" && w.Status != "gespeeld")
+            .Where(w => w.Wedstrijdcode.HasValue)
             .GroupBy(w => w.Wedstrijdcode!.Value)
             .Select(g => g.First())
             .OrderBy(w => w.Datum, StringComparer.Ordinal)

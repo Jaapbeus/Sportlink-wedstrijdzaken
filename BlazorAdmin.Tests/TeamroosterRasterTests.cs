@@ -122,30 +122,85 @@ public class TeamroosterRasterTests
     }
 
     [Fact]
-    public void WedstrijdKeuzes_VerzamelDeEchteWedstrijdenZonderDubbelenOefenEnGespeeld()
+    public void WedstrijdKeuzes_DoordeweekseWedstrijdNaastZaterdagwedstrijdenIsKiesbaarZonderCodeInDeUrl()
     {
         var antwoord = new TeamRoosterResponse
         {
-            Speeldagen =
+            KiesbareWedstrijden =
             {
-                new TeamRoosterDagDto { Datum = "2026-10-10", Wedstrijden =
-                {
-                    new TeamRoosterWedstrijdDto { Wedstrijdcode = 2, Datum = "2026-10-10", Tegenstander = "ALLSTARS JO11-2", ThuisUit = "thuis", Type = "competitie", Status = "gepland" },
-                    new TeamRoosterWedstrijdDto { Wedstrijdcode = 9, Datum = "2026-10-10", Tegenstander = "Oefen", Type = "oefenwedstrijd", Status = "gepland" },
-                    new TeamRoosterWedstrijdDto { Wedstrijdcode = 8, Datum = "2026-10-10", Tegenstander = "Klaar", Type = "competitie", Status = "gespeeld" },
-                } },
+                new TeamRoosterWedstrijdDto { Wedstrijdcode = 3, Datum = "2026-10-17", Tegenstander = "ALLSTARS JO11-4", ThuisUit = "uit", Type = "competitie", Status = "gepland" },
+                new TeamRoosterWedstrijdDto { Wedstrijdcode = 2, Datum = "2026-10-14", Tegenstander = "ALLSTARS JO11-2", ThuisUit = "thuis", Type = "beker", Status = "gepland" },
+                new TeamRoosterWedstrijdDto { Wedstrijdcode = 1, Datum = "2026-10-10", Tegenstander = "ALLSTARS JO11-3", ThuisUit = "uit", Type = "competitie", Status = "afgelast" },
+                new TeamRoosterWedstrijdDto { Wedstrijdcode = 2, Datum = "2026-10-14", Tegenstander = "ALLSTARS JO11-2", Type = "beker", Status = "gepland" },
             },
-            AfgelastZonderNieuweDatum =
-            {
-                new TeamRoosterWedstrijdDto { Wedstrijdcode = 1, Datum = "2026-10-03", Tegenstander = "ALLSTARS JO11-3", ThuisUit = "uit", Type = "competitie", Status = "afgelast" },
-                new TeamRoosterWedstrijdDto { Wedstrijdcode = 2, Datum = "2026-10-10", Tegenstander = "ALLSTARS JO11-2", Type = "competitie", Status = "gepland" },
-            },
+            GekozenWedstrijd = null,
         };
 
         var keuzes = TeamroosterRaster.WedstrijdKeuzes(antwoord);
 
-        keuzes.Select(k => k.Wedstrijdcode).Should().Equal(1, 2);
+        keuzes.Select(k => k.Wedstrijdcode).Should().Equal(1, 2, 3);
+        keuzes[1].Datum.Should().Be("2026-10-14");
         keuzes[0].Label.Should().Contain("ALLSTARS JO11-3").And.Contain("afgelast");
+    }
+
+    [Fact]
+    public void WedstrijdKeuzes_VoegtDeGekozenWedstrijdToeAlsDieOntbreekt()
+    {
+        var antwoord = new TeamRoosterResponse
+        {
+            KiesbareWedstrijden = { new TeamRoosterWedstrijdDto { Wedstrijdcode = 1, Datum = "2026-10-10", Tegenstander = "ALLSTARS JO11-3", Type = "competitie" } },
+            GekozenWedstrijd = new TeamRoosterWedstrijdDto { Wedstrijdcode = 5, Datum = "2026-10-03", Tegenstander = "ALLSTARS JO11-5", Type = "competitie" },
+        };
+
+        TeamroosterRaster.WedstrijdKeuzes(antwoord).Select(k => k.Wedstrijdcode).Should().Equal(5, 1);
+    }
+
+    private static List<string> Datums(int aantal, int begin = 0) =>
+        Enumerable.Range(begin, aantal).Select(i => new DateOnly(2026, 10, 3).AddDays(7 * i).ToString("yyyy-MM-dd")).ToList();
+
+    /// <summary>Antwoord van de server voor een portie: alleen die portie krijgt een oordeel, de rest blijft "nog te controleren".</summary>
+    private static TeamRoosterResponse Portie(List<string> alleDatums, string vanaf, int aantal = 8)
+    {
+        var start = alleDatums.IndexOf(vanaf);
+        var gecontroleerd = alleDatums.Skip(start).Take(aantal).ToHashSet();
+        var antwoord = new TeamRoosterResponse();
+        foreach (var d in alleDatums)
+            antwoord.Speeldagen.Add(Dag(d, veldOordeel: gecontroleerd.Contains(d) ? "slot" : "niet-gecontroleerd"));
+        // De server onthoudt eerdere porties niet: alles buiten deze portie is voor hem nog te controleren.
+        antwoord.VeldNogTeControleren = alleDatums.Where(d => !gecontroleerd.Contains(d)).ToList();
+        return antwoord;
+    }
+
+    [Fact]
+    public void VerwerkVeldPortie_DrieOpeenvolgendePortiesVanAchtBehoudenEerdereUitkomstenZonderHerhaling()
+    {
+        var alle = Datums(24);
+        var eerste = Portie(alle, alle[0]);
+        var dagen = eerste.Speeldagen.ToList();
+        var rest = TeamroosterRaster.RestVeldDatums(eerste.VeldNogTeControleren, dagen);
+        rest.Should().HaveCount(16);
+        var gevraagd = new List<string>();
+
+        while (TeamroosterRaster.VolgendeVeldVanaf(rest) is { } vanaf)
+        {
+            gevraagd.Add(vanaf);
+            (dagen, rest) = TeamroosterRaster.VerwerkVeldPortie(dagen, Portie(alle, vanaf));
+        }
+
+        gevraagd.Should().Equal(alle[8], alle[16]);
+        gevraagd.Should().OnlyHaveUniqueItems();
+        rest.Should().BeEmpty("de knop verdwijnt als er niets meer rest");
+        dagen.Should().HaveCount(24);
+        dagen.Should().OnlyContain(d => d.Veld!.Oordeel == "slot", "eerdere uitkomsten blijven behouden");
+    }
+
+    [Fact]
+    public void RestVeldDatums_TrektAlGecontroleerdeDatumsAfVanDeServerlijst()
+    {
+        var dagen = new[] { Dag("2026-10-03", veldOordeel: "vol"), Dag("2026-10-10", veldOordeel: "niet-gecontroleerd"), Dag("2026-10-17") };
+
+        TeamroosterRaster.RestVeldDatums(["2026-10-17", "2026-10-03", "2026-10-10"], dagen)
+            .Should().Equal("2026-10-10", "2026-10-17");
     }
 
     [Fact]

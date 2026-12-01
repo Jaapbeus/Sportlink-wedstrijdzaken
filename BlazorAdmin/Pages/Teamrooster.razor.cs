@@ -31,6 +31,9 @@ public partial class Teamrooster : ClubSelectorPageBase
     private TeamRoosterResponse? _antwoord;
     private List<TeamRoosterDagDto> _dagen = new();
     private IReadOnlyList<TeamroosterRaster.WedstrijdKeuze> _keuzes = [];
+
+    /// <summary>Datums die nog geen veldoordeel hebben (server-lijst min wat de client al heeft); stuurt "Meer velden controleren".</summary>
+    private List<string> _veldRest = [];
     private TeamRoosterWedstrijdDto? _gekozen;
     private bool _laden;
     private string? _fout;
@@ -197,6 +200,7 @@ public partial class Teamrooster : ClubSelectorPageBase
         {
             _antwoord = result.Data;
             _dagen = _antwoord.Speeldagen;
+            _veldRest = TeamroosterRaster.RestVeldDatums(_antwoord.VeldNogTeControleren, _dagen);
             // De wedstrijdlijst blijft gelijk bij een keuze; alleen bij een nieuw team of een deeplink wordt hij gevuld.
             if (_keuzes.Count == 0) _keuzes = TeamroosterRaster.WedstrijdKeuzes(_antwoord);
         }
@@ -244,7 +248,7 @@ public partial class Teamrooster : ClubSelectorPageBase
     private async Task MeerVeldenAsync()
     {
         if (_antwoord == null || !_teamId.HasValue || _meerLaden) return;
-        var vanaf = TeamroosterRaster.VolgendeVeldVanaf(_antwoord.VeldNogTeControleren);
+        var vanaf = TeamroosterRaster.VolgendeVeldVanaf(_veldRest);
         if (vanaf == null) return;
 
         var teamId = _teamId.Value;
@@ -258,8 +262,7 @@ public partial class Teamrooster : ClubSelectorPageBase
 
         if (result.Success && result.Data != null)
         {
-            _dagen = TeamroosterRaster.VoegVeldUitkomstenSamen(_dagen, result.Data.Speeldagen);
-            _antwoord.VeldNogTeControleren = result.Data.VeldNogTeControleren;
+            (_dagen, _veldRest) = TeamroosterRaster.VerwerkVeldPortie(_dagen, result.Data);
         }
         else
         {
@@ -277,7 +280,7 @@ public partial class Teamrooster : ClubSelectorPageBase
         _snipperdagBezig = true;
         _snipperdagFout = null;
 
-        var result = await TeamsApi.ZetTeamSnipperdagAsync(teamId, gebruikt);
+        var result = await TeamsApi.ZetTeamSnipperdagAsync(teamId, gebruikt, _antwoord.Seizoen);
         _snipperdagBezig = false;
         if (IsClubGewisseld(clubCode) || _antwoord?.TeamId != teamId) return;
 

@@ -14,7 +14,7 @@ public static class TeamroosterWeergave
     private static readonly CultureInfo Nl = new("nl-NL");
 
     /// <summary>
-    /// Categorie met herkomst: "A (uit Sportlink)", "A (handmatig)", "B (handmatig)", "B (standaard)". Een leeg veld
+    /// Categorie met herkomst: "A (handmatig)", "B (handmatig)", "B (standaard)". Een leeg veld
     /// of een onbekende bron zonder categorie telt als "B (standaard)".
     /// </summary>
     public static string CategorieTekst(string? categorie, bool isStandaard, string? bron = null)
@@ -24,12 +24,19 @@ public static class TeamroosterWeergave
         var letter = categorie.Trim().ToUpperInvariant();
         return bron switch
         {
-            "sportlink" => $"{letter} (uit Sportlink)",
             "handmatig" => $"{letter} (handmatig)",
             "standaard" => $"{letter} (standaard)",
             _ => isStandaard ? $"{letter} (standaard)" : letter,
         };
     }
+
+    /// <summary>
+    /// Hint naast "B (standaard)" als Sportlink een A-categorie meldt terwijl de categorie niet handmatig is gezet.
+    /// </summary>
+    public static string? CategorieHint(bool sportlinkMeldtCategorieA, string? bron) =>
+        sportlinkMeldtCategorieA && bron != "handmatig"
+            ? "Sportlink meldt A-cat; stel de categorie in bij Teamkenmerken."
+            : null;
 
     public static string SituatieTekst(string? situatie) => situatie switch
     {

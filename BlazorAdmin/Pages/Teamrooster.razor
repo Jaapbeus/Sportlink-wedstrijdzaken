@@ -67,7 +67,13 @@ else if (_antwoord != null)
             <h2 class="h5 card-title">@_antwoord.Team <span class="text-muted">· seizoen @_antwoord.Seizoen</span></h2>
             <dl class="teamrooster-kop-lijst mb-2">
                 <dt>Categorie</dt>
-                <dd>@TeamroosterWeergave.CategorieTekst(_antwoord.Categorie, _antwoord.CategorieIsStandaard, _antwoord.CategorieBron)</dd>
+                <dd>
+                    @TeamroosterWeergave.CategorieTekst(_antwoord.Categorie, _antwoord.CategorieIsStandaard, _antwoord.CategorieBron)
+                    @if (TeamroosterWeergave.CategorieHint(_antwoord.SportlinkMeldtCategorieA, _antwoord.CategorieBron) is { } hint)
+                    {
+                        <span class="text-muted small ms-2">@hint</span>
+                    }
+                </dd>
                 <dt>Spoor</dt>
                 <dd>@(string.IsNullOrWhiteSpace(_antwoord.Spoor) ? "Onbekend" : _antwoord.Spoor)</dd>
                 <dt>Fase</dt>
@@ -305,12 +311,12 @@ else if (_antwoord != null)
         </div>
     }
 
-    @if (_antwoord.VeldNogTeControleren.Count > 0)
+    @if (_veldRest.Count > 0)
     {
         <button type="button" class="btn btn-outline-primary" disabled="@_meerLaden" @onclick="MeerVeldenAsync">
             @(_meerLaden ? "Velden controleren…" : "Meer velden controleren")
         </button>
-        <span class="text-muted small ms-2">Nog @_antwoord.VeldNogTeControleren.Count dag(en) zonder veldcontrole.</span>
+        <span class="text-muted small ms-2">Nog @_veldRest.Count dag(en) zonder veldcontrole.</span>
         @if (_meerFout != null)
         {
             <div class="text-danger small mt-1" role="alert">@_meerFout</div>

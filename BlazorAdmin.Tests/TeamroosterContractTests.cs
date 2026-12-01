@@ -40,11 +40,13 @@ public class TeamroosterContractTests
           "speeldag": "zondag",
           "categorie": "A",
           "categorieIsStandaard": true,
-          "categorieBron": "sportlink",
+          "categorieBron": "standaard",
+          "sportlinkMeldtCategorieA": true,
           "spoor": "junioren-a",
           "regio": "west",
           "kalenderstatus": "gecontroleerd",
           "gekozenWedstrijd": {{Wedstrijd}},
+          "kiesbareWedstrijden": [ {{Wedstrijd}} ],
           "situatie": "verplaatsen",
           "fase": 2,
           "reeks": "2e fase",
@@ -90,7 +92,7 @@ public class TeamroosterContractTests
         Controleer(antwoord, "antwoord", leeg);
         leeg.Should().BeEmpty("elk veld uit het servervoorbeeld moet in het clientmodel aankomen");
 
-        antwoord.CategorieBron.Should().Be("sportlink");
+        antwoord.CategorieBron.Should().Be("standaard");
         antwoord.DekkingBijgewerktOp.Should().Be(new DateTimeOffset(2026, 12, 1, 10, 15, 30, TimeSpan.Zero));
         antwoord.GekozenWedstrijd!.Wedstrijdcode.Should().Be(123456789012);
         antwoord.Speeldagen.Single().Knvb!.AkkoordNodig.Should().HaveCount(4);
@@ -110,7 +112,6 @@ public class TeamroosterContractTests
     }
 
     [Theory]
-    [InlineData("A", true, "sportlink", "A (uit Sportlink)")]
     [InlineData("B", false, "handmatig", "B (handmatig)")]
     [InlineData("A", false, "handmatig", "A (handmatig)")]
     [InlineData("B", true, "standaard", "B (standaard)")]
@@ -118,6 +119,23 @@ public class TeamroosterContractTests
     public void CategorieTekst_ToontBron(string categorie, bool standaard, string? bron, string verwacht)
     {
         TeamroosterWeergave.CategorieTekst(categorie, standaard, bron).Should().Be(verwacht);
+    }
+
+    [Theory]
+    [InlineData(true, "standaard", "Sportlink meldt A-cat; stel de categorie in bij Teamkenmerken.")]
+    [InlineData(true, null, "Sportlink meldt A-cat; stel de categorie in bij Teamkenmerken.")]
+    [InlineData(true, "handmatig", null)]
+    [InlineData(false, "standaard", null)]
+    public void CategorieHint_AlleenBijSportlinkAcatZonderHandmatigeKeuze(bool meldtA, string? bron, string? verwacht)
+    {
+        TeamroosterWeergave.CategorieHint(meldtA, bron).Should().Be(verwacht);
+    }
+
+    [Fact]
+    public void CategorieTekst_ToontBStandaardEnKentGeenUitSportlinkLabelMeer()
+    {
+        TeamroosterWeergave.CategorieTekst("B", true, "standaard").Should().Be("B (standaard)");
+        TeamroosterWeergave.CategorieTekst("B", true, "standaard").Should().NotContain("uit Sportlink");
     }
 
     /// <summary>Verzamelt paden van waarden die niet zijn gevuld (null, false, 0, lege tekst of lege lijst).</summary>
