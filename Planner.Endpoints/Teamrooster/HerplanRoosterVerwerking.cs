@@ -99,7 +99,7 @@ public static class HerplanRoosterVerwerking
         if (resultaat.WieBeslist == WieBeslist.Knvb)
             return RoosterAntwoordJson.KnvbPlantOpnieuw(wedstrijd);
         return uitkomst.Voorstellen.Count > 0
-            ? RoosterAntwoordJson.Voorstellen(wedstrijd, uitkomst.Voorstellen)
+            ? RoosterAntwoordJson.Voorstellen(wedstrijd, uitkomst.Voorstellen, uitkomst.ConceptKalenderGebruikt)
             : RoosterAntwoordJson.GeenVoorstellen(wedstrijd);
     }
 
@@ -127,25 +127,33 @@ public static class HerplanRoosterVerwerking
         var bevestigd = beoordeling?.IsPositief == true && nietBevestigdReden is null;
         if (!bevestigd || wedstrijd.Uit)
         {
-            var zonderVeld = bevestigd ? [] : await AlternatievenAsync(poort, vraag, opties, gewensteDatum, andereSpeeldag);
+            var zonderVeld = bevestigd ? Alternatieven.Geen : await AlternatievenAsync(poort, vraag, opties, gewensteDatum, andereSpeeldag);
             return RoosterAntwoordJson.GewensteDatumZonderVeld(
-                wedstrijd, gewenst, RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, wedstrijd.Uit, zonderVeld, nietBevestigdReden));
+                wedstrijd, gewenst,
+                RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, wedstrijd.Uit, zonderVeld.Dagen, nietBevestigdReden) with { ConceptKalender = zonderVeld.Concept });
         }
 
         var beschikbaarheid = await tier.ControleerGewensteDatumAsync(gewenst);
-        var alternatieven = beschikbaarheid.Beschikbaar ? [] : await AlternatievenAsync(poort, vraag, opties, gewensteDatum, andereSpeeldag);
-        var aantekening = RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, false, alternatieven);
+        var alternatieven = beschikbaarheid.Beschikbaar ? Alternatieven.Geen : await AlternatievenAsync(poort, vraag, opties, gewensteDatum, andereSpeeldag);
+        var aantekening = RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, false, alternatieven.Dagen) with { ConceptKalender = alternatieven.Concept };
         return RoosterAntwoordJson.MetGewensteDatum(wedstrijd, gewenst, beschikbaarheid, aantekening);
     }
 
     /// <summary>Hoogstens drie voorstelbare data, zonder de gewenste datum zelf; geen enkele voor een team met een andere speeldag (#2045).</summary>
-    private static async Task<IReadOnlyList<RoosterDag>> AlternatievenAsync(
+    private static async Task<Alternatieven> AlternatievenAsync(
         ITeamRoosterPoort poort, TeamRoosterVraag vraag, HerplanRoosterOpties opties, DateOnly gewensteDatum, bool andereSpeeldag)
     {
         if (andereSpeeldag)
-            return [];
+            return Alternatieven.Geen;
         var uitkomst = await TeamRoosterOrkestratie.HaalVoorstellenOpAsync(
             poort, vraag, opties.Vandaag, opties.NuUtc, MaxVoorstellen + 1, MaxVeldChecks, opties.RechtstreeksVerzenden);
-        return uitkomst.Voorstellen.Where(d => d.Datum != gewensteDatum).Take(MaxVoorstellen).ToList();
+        var dagen = uitkomst.Voorstellen.Where(d => d.Datum != gewensteDatum).Take(MaxVoorstellen).ToList();
+        return new Alternatieven(dagen, uitkomst.ConceptKalenderGebruikt && dagen.Count > 0);
+    }
+
+    /// <summary>De alternatieve data bij een gewenste datum; <paramref name="Concept"/>: ze komen uit een niet-gecontroleerde conceptkalender (#2045).</summary>
+    private sealed record Alternatieven(IReadOnlyList<RoosterDag> Dagen, bool Concept)
+    {
+        public static readonly Alternatieven Geen = new([], false);
     }
 }

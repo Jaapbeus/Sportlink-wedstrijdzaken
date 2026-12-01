@@ -11,7 +11,11 @@ public enum TeamRoosterUitkomstSoort { Gevonden, TeamNietGevonden, GeenSeizoen }
 
 /// <summary><paramref name="Voorstellen"/> is alleen gevuld door <c>HaalVoorstellenOpAsync</c>.</summary>
 public sealed record TeamRoosterUitkomst(
-    TeamRoosterUitkomstSoort Soort, TeamRoosterResultaat? Resultaat, IReadOnlyList<RoosterDag> Voorstellen);
+    TeamRoosterUitkomstSoort Soort, TeamRoosterResultaat? Resultaat, IReadOnlyList<RoosterDag> Voorstellen)
+{
+    /// <summary>Er zijn voorstellen gedaan op basis van een conceptkalender (#2045): de beoordelaar moet de KNVB-regels zelf nalopen.</summary>
+    public bool ConceptKalenderGebruikt => Resultaat is { ConceptKalenderGebruikt: true } && Voorstellen.Count > 0;
+}
 
 /// <summary>
 /// Tier-onafhankelijke control flow van het teamrooster (#2032): gegevens ophalen via <see cref="ITeamRoosterPoort"/>,
@@ -60,7 +64,8 @@ public static partial class TeamRoosterOrkestratie
         ITeamRoosterPoort poort, TeamRoosterVraag vraag, DateOnly vandaag, DateTimeOffset nuUtc,
         int maxVoorstellen, int maxVeldChecks, bool rechtstreeksVerzenden)
     {
-        var (fout, voorbereiding) = await BereidVoorAsync(poort, vraag, vandaag, nuUtc);
+        // #2045: in reviewmodus (een beoordelaar ziet elk antwoord) telt een conceptkalender voor de voorstellen; rechtstreeks niet.
+        var (fout, voorbereiding) = await BereidVoorAsync(poort, vraag, vandaag, nuUtc, conceptKalenderToestaan: !rechtstreeksVerzenden);
         if (voorbereiding is null)
             return fout!;
 
@@ -112,7 +117,7 @@ public static partial class TeamRoosterOrkestratie
     }
 
     private static async Task<(TeamRoosterUitkomst? Fout, Voorbereiding? Klaar)> BereidVoorAsync(
-        ITeamRoosterPoort poort, TeamRoosterVraag vraag, DateOnly vandaag, DateTimeOffset nuUtc)
+        ITeamRoosterPoort poort, TeamRoosterVraag vraag, DateOnly vandaag, DateTimeOffset nuUtc, bool conceptKalenderToestaan = false)
     {
         var team = await poort.ZoekTeamAsync(vraag.TeamId, vraag.TeamNaam);
         if (team is null)
@@ -132,6 +137,10 @@ public static partial class TeamRoosterOrkestratie
         var spoor = KnvbSporen.Bepaal(team.LeeftijdsCategorie, categorie, referentie?.Competitie, referentie?.Klasse, speelschema);
         var regio = string.IsNullOrWhiteSpace(instellingen.KnvbRegio) ? null : instellingen.KnvbRegio.Trim();
         var kalender = regio is null || spoor is null ? null : await poort.HaalKalenderOpAsync(seizoen.Naam, regio, spoor);
+        // Alleen status concept; alleen-startdatum en ontbrekend blijven altijd zonder voorstellen.
+        var conceptGebruikt = conceptKalenderToestaan && kalender is { Status: KalenderStatus.Concept };
+        if (conceptGebruikt)
+            kalender = kalender! with { Status = KalenderStatus.Gecontroleerd };
         var jobs = await poort.HaalDekkingJobsOpAsync(nuUtc - JobTerugblik);
 
         var invoer = new TeamRoosterInvoer
@@ -148,6 +157,7 @@ public static partial class TeamRoosterOrkestratie
             Jobs = jobs,
             MaxDekkingsLeeftijd = MaxDekkingsLeeftijd,
             Kalender = kalender,
+            ConceptKalenderGebruikt = conceptGebruikt,
             Perioden = kalender is null ? [] : SpoorPerioden.Bepaal(kalender, seizoen.Van, seizoen.TotEnMet),
             Regelset = KnvbRegelsets.VoorSeizoen(seizoen.Naam),
             Categorie = categorie,

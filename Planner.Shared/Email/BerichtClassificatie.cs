@@ -84,6 +84,10 @@ public class BerichtClassificatie
     [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
     public string? RoosterAanvulling { get; set; }
 
+    /// <summary>Waarschuwing voor de beoordelaar (#2045): de voorstellen komen uit een conceptkalender. Alleen in de reviewmail, nooit in het antwoord aan het team.</summary>
+    [Newtonsoft.Json.JsonIgnore, System.Text.Json.Serialization.JsonIgnore]
+    public string? TeamroosterWaarschuwing { get; set; }
+
     /// <summary>
     /// Retourneert alle unieke datums: Datums als die er zijn, anders alleen Datum.
     /// </summary>

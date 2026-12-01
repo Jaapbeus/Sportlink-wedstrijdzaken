@@ -791,7 +791,11 @@ e-mailantwoord geen voorstellen. Een lege of onbekende speeldag verbergt niets. 
 
 **Voorstelbaar en rang.** Een dag is voorstelbaar als hij vrij is, het veldoordeel `slot` of `uitwedstrijd` is
 (niet `vol`, `voorlopig` of `niet-gecontroleerd`), het KNVB-oordeel `past` is en de clubs onderling beslissen
-(`wieBeslist` = `clubs`). Met een `concept`-kalender is dus geen enkele dag voorstelbaar. `RoosterVoorstellen.Kies` sorteert op `rang`, laat doordeweekse dagen weg en geeft bij
+(`wieBeslist` = `clubs`). Met een `concept`-kalender is dus geen enkele dag voorstelbaar, ook niet op de pagina. Enige
+uitzondering (#2045): het e-mailantwoord in **reviewmodus** (een beoordelaar ziet elk antwoord) behandelt een
+`concept`-kalender voor de voorstellen als bruikbaar (`HaalVoorstellenOpAsync`, `ConceptKalenderGebruikt`) en doet hoogstens
+drie voorstellen; de reviewmail waarschuwt dat de KNVB-kalender niet is gecontroleerd en dat de beoordelaar de KNVB-regels zelf
+naloopt. Rechtstreeks verzenden blijft zonder voorstellen bij `concept`, en `alleen-startdatum` geeft nooit voorstellen. `RoosterVoorstellen.Kies` sorteert op `rang`, laat doordeweekse dagen weg en geeft bij
 rechtstreeks verzenden voor een team met standaardcategorie niets terug. Pagina en e-mail gebruiken dezelfde keuze.
 
 **Besluiten.** WZ-ADR-013 (Sportlink is bron van waarheid): het rooster leest alleen de Sportlink-kopie en

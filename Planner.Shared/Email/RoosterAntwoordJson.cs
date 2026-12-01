@@ -31,7 +31,7 @@ public sealed record RoosterAntwoordKandidaat(string Datum, string? AanvangsTijd
 public sealed record RoosterAantekening(
     string Datum, string? Oordeel, string? Reden, IReadOnlyList<string> Akkoord, string? UitersteDatum,
     IReadOnlyList<RoosterAntwoordVoorstel> Alternatieven,
-    string? Status = null, string? StatusReden = null, string? WieBeslist = null, bool Uit = false)
+    string? Status = null, string? StatusReden = null, string? WieBeslist = null, bool Uit = false, bool ConceptKalender = false)
 {
     /// <summary>Waar als de datum volgens het teamrooster bevestigd kan worden: vrij, de KNVB zegt dat het past en de clubs beslissen.</summary>
     public bool Bevestigd => Status == "vrij" && Oordeel == "past" && WieBeslist == "clubs";
@@ -80,10 +80,11 @@ public static class RoosterAntwoordJson
             knvbPlantOpnieuw = true, wedstrijd, roosterVerwijzing = Verwijzing(wedstrijd.Team, wedstrijd),
         });
 
-    public static string Voorstellen(RoosterAntwoordWedstrijd wedstrijd, IReadOnlyList<RoosterDag> dagen)
+    /// <summary><paramref name="conceptKalender"/>: de voorstellen komen uit een conceptkalender (#2045); alleen de reviewmail waarschuwt daarvoor.</summary>
+    public static string Voorstellen(RoosterAntwoordWedstrijd wedstrijd, IReadOnlyList<RoosterDag> dagen, bool conceptKalender = false)
         => JsonConvert.SerializeObject(new
         {
-            roosterVoorstellen = true, wedstrijd, voorstellen = dagen.Select(Voorstel).ToList(),
+            roosterVoorstellen = true, wedstrijd, voorstellen = dagen.Select(Voorstel).ToList(), roosterConceptKalender = conceptKalender,
             roosterVerwijzing = Verwijzing(wedstrijd.Team, wedstrijd),
         });
 
@@ -96,6 +97,10 @@ public static class RoosterAntwoordJson
         });
 
     /// <summary>De reden bij een team met een andere speeldag dan de club (#2045).</summary>
+    public const string ConceptKalenderWaarschuwing =
+        "De KNVB-kalender van dit spoor is nog niet gecontroleerd: de voorgestelde data komen uit een conceptkalender. "
+        + "Loop de KNVB-regels zelf na voordat je dit antwoord verstuurt.";
+
     public const string RedenAndereSpeeldag =
         "Dit team speelt op een andere dag dan de gewone speeldag van de club, dus we stellen hiervoor geen datums voor.";
 

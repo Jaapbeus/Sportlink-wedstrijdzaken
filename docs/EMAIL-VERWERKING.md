@@ -821,6 +821,12 @@ leveren alleen de poort (`PostgresTeamRoosterPoort` / `SqlServerTeamRoosterPoort
    voorstelbare data in de volgorde van de pagina Teamrooster (`HaalVoorstellenOpAsync`, hoogstens 12 veldchecks; bij
    rechtstreeks verzenden, dus zonder reviewmodus, nooit voor een team met "B (standaard)"). Het venster van 8 weken en het
    zaterdagenfilter van de oude voorzet bestaan niet meer; doordeweekse data worden nooit per e-mail voorgesteld.
+   - **Conceptkalender in reviewmodus** (#2045): heeft het spoor een kalender met status `concept` en staat de reviewmodus aan
+     (`EmailReviewModusActief`), dan worden hoogstens drie data voorgesteld op basis van die conceptkalender (ook de
+     alternatieven bij een gewenste datum). De reviewmail begint met een regel `LET OP: De KNVB-kalender van dit spoor is nog niet
+     gecontroleerd ... Loop de KNVB-regels zelf na`; die regel staat nooit in de tekst aan het team, en die tekst beweert geen
+     gecontroleerd KNVB-oordeel. Rechtstreeks verzenden (geen reviewmodus) stelt bij `concept` niets voor; `alleen-startdatum`
+     nooit. De pagina Teamrooster blijft bij `concept` *onbekend* tonen.
    - **Andere speeldag** (#2045): speelt het team volgens Sportlink (`/teams`, reguliere competitie) op een andere dag dan de
      clubinstelling Speeldag (bijvoorbeeld vrijdag of "Week"), dan volgt `herplan_geen_voorstellen` met de reden in
      `{{reden_zin}}`, ook bij een gewenste datum (dan zonder alternatieven): het rooster zou de verkeerde dag tonen. Een lege of

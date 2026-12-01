@@ -417,8 +417,12 @@ public class TeamRoosterOrkestratieTests
         gecontroleerd.Should().NotBeEmpty();
         gecontroleerd.Should().OnlyContain(d => d.Knvb!.Oordeel == DatumOordeel.Onbekend && !d.Voorstelbaar);
 
-        var voorstellen = await TeamRoosterOrkestratie.HaalVoorstellenOpAsync(poort, Vraag(), Vandaag, Nu, 3, 20, false);
+        // Rechtstreeks verzenden: geen voorstellen. In reviewmodus telt de conceptkalender wel (#2045, zie HerplanRoosterConceptKalenderTests).
+        var voorstellen = await TeamRoosterOrkestratie.HaalVoorstellenOpAsync(poort, Vraag(), Vandaag, Nu, 3, 20, true);
         voorstellen.Voorstellen.Should().BeEmpty();
+        var review = await TeamRoosterOrkestratie.HaalVoorstellenOpAsync(poort, Vraag(), Vandaag, Nu, 3, 20, false);
+        review.Voorstellen.Should().NotBeEmpty().And.HaveCountLessThanOrEqualTo(3);
+        review.ConceptKalenderGebruikt.Should().BeTrue();
     }
 
     [Fact]

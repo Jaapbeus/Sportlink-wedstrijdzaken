@@ -139,6 +139,49 @@ public class RoosterAntwoordTests
             .And.Contain("pagina \"Teamrooster\"").And.NotContain("http");
     }
 
+    private static (string onderwerp, string body) ReviewMail(Bron bron, bool review)
+        => BerichtAntwoordGenerator.BouwAangepasteAntwoord(
+            new TestSjabloon("x", "", "Tekst"), bron.Classificatie, new TestAfzender { Onderwerp = "Verzetten" },
+            new TestInstellingen { EmailVoetnoot = "Testomgeving", EmailReviewModusActief = review });
+
+    [Fact]
+    public async Task Voorstellen_UitConceptkalender_WaarschuwtAlleenInDeReviewmail_EnClaimtGeenKnvbOordeel()
+    {
+        var bron = new Bron();
+        var (_, tekst) = await Bouw(RoosterAntwoordJson.Voorstellen(Wedstrijd, [Dag(Drie[1])], conceptKalender: true), bron);
+
+        bron.Classificatie.TeamroosterWaarschuwing.Should().Be(RoosterAntwoordJson.ConceptKalenderWaarschuwing);
+        tekst.Should().NotContain("Volgens de KNVB-regels").And.NotContain("LET OP").And.NotContain("conceptkalender");
+        var review = ReviewMail(bron, review: true).body;
+        review.Should().Contain("LET OP: De KNVB-kalender van dit spoor is nog niet gecontroleerd")
+            .And.Contain("Loop de KNVB-regels zelf na");
+        ReviewMail(bron, review: false).body.Should().NotContain("LET OP");
+    }
+
+    [Fact]
+    public async Task Voorstellen_UitGecontroleerdeKalender_HeeftGeenWaarschuwing()
+    {
+        var bron = new Bron();
+        await Bouw(RoosterAntwoordJson.Voorstellen(Wedstrijd, [Dag(Drie[1])]), bron);
+
+        bron.Classificatie.TeamroosterWaarschuwing.Should().BeNull();
+        ReviewMail(bron, review: true).body.Should().NotContain("LET OP");
+    }
+
+    [Fact]
+    public async Task GewensteDatum_AlternatievenUitConceptkalender_Waarschuwen()
+    {
+        var bron = new Bron();
+        var aantekening = RoosterAntwoordJson.Aantekening(new DateOnly(2026, 12, 26), null, []) with
+        {
+            Alternatieven = [Drie[0]], ConceptKalender = true,
+        };
+
+        await Bouw(RoosterAntwoordJson.MetGewensteDatum(Wedstrijd, "2026-12-26", new { }, aantekening), bron);
+
+        bron.Classificatie.TeamroosterWaarschuwing.Should().NotBeNull();
+    }
+
     [Fact]
     public async Task GewensteDatum_AantekeningKomtOnderHetAntwoord()
     {

@@ -85,6 +85,12 @@ public sealed record TeamRoosterInvoer
     public TimeSpan MaxDekkingsLeeftijd { get; init; } = TimeSpan.FromHours(48);
 
     public SpoorKalender? Kalender { get; init; }
+
+    /// <summary>
+    /// Waar als <see cref="Kalender"/> een conceptkalender is die voor de voorstellen in reviewmodus als gecontroleerd is
+    /// behandeld (#2045); het resultaat meldt dan nog steeds status <c>concept</c>.
+    /// </summary>
+    public bool ConceptKalenderGebruikt { get; init; }
     public IReadOnlyList<ProgrammaPeriode> Perioden { get; init; } = [];
     public IKnvbRegelset? Regelset { get; init; }
 
@@ -118,6 +124,9 @@ public sealed record TeamRoosterResultaat
     public string? Spoor { get; init; }
     public string? Regio { get; init; }
     public KalenderStatus KalenderStatus { get; init; }
+
+    /// <summary>De voorstellen zijn gebaseerd op een conceptkalender die nog niet is gecontroleerd (#2045, alleen reviewmodus).</summary>
+    public bool ConceptKalenderGebruikt { get; init; }
 
     public RoosterWedstrijd? GekozenWedstrijd { get; init; }
     public Situatie? Situatie { get; init; }

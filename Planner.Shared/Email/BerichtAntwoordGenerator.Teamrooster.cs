@@ -135,6 +135,10 @@ public static partial class BerichtAntwoordGenerator
         return tekst;
     }
 
+    /// <summary>De waarschuwing in het reviewblok (alleen coördinator) dat de voorstellen uit een niet-gecontroleerde conceptkalender komen (#2045).</summary>
+    internal static string TeamroosterWaarschuwingRegel(BerichtClassificatie classificatie)
+        => string.IsNullOrWhiteSpace(classificatie.TeamroosterWaarschuwing) ? "" : $"LET OP: {classificatie.TeamroosterWaarschuwing}\n";
+
     /// <summary>De regel in het reviewblok (alleen coördinator): team, wedstrijd en de pagina Teamrooster.</summary>
     internal static string TeamroosterReviewRegel(BerichtClassificatie classificatie)
         => string.IsNullOrWhiteSpace(classificatie.TeamroosterVerwijzing) ? "" : $"Teamrooster: {classificatie.TeamroosterVerwijzing}\n";
