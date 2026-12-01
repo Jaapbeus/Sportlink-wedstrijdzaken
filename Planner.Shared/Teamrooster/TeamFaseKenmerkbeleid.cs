@@ -7,9 +7,8 @@ public static class TeamFaseKenmerkbeleid
         new(f.DeelnameSleutel, f.Fase, f.Reeks, f.PouleCode, f.Competitie, f.Klasse, f.Poule,
             f.Definitief, f.EersteDuel, f.LaatsteDuel, !f.Definitief && f.CategorieBron == "conflict");
 
-    public static void BepaalActueel(TeamKenmerkDto team, string? clubRegio, bool clubHeeftFasehistorie = true)
+    public static void BepaalActueel(TeamKenmerkDto team, string? clubRegio)
     {
-        team.ClubZonderFasehistorie = !clubHeeftFasehistorie;
         var fase = TeamFaseSelectie.Laatste(team.Historie.Where(f => !f.Vervangen), Kandidaat);
         PasIndelingToe(team, fase, clubRegio);
     }
@@ -18,18 +17,19 @@ public static class TeamFaseKenmerkbeleid
     {
         team.ActieveIndeling = fase;
         var categorieKeuze = team.CategorieKeuze ?? (team.Categorie is null ? "sportlink" : "handmatig");
-        // Vóór de eerste fase-import blijft de ingestelde clubkalender gelden voor bestaande teams.
-        var regioKeuze = team.RegioKeuze ?? (team.KalenderRegio is not null ? "handmatig"
-            : team.ClubZonderFasehistorie && clubRegio is not null ? "clubstandaard" : "sportlink");
+        var regioKeuze = team.RegioKeuze ?? (team.KalenderRegio is null ? null : "handmatig");
+        var regioBewezen = fase is { Definitief: true, KalenderRegio: not null, RegioBron: "sportlink" or "knvb" };
         (team.EffectieveCategorie, team.CategorieBron) = categorieKeuze == "handmatig"
             ? (team.Categorie, "handmatig") : (fase?.Categorie, fase?.CategorieBron ?? "onbekend");
         (team.EffectieveRegio, team.RegioBron) = regioKeuze switch
         {
             "handmatig" => (team.KalenderRegio, "handmatig"),
             "clubstandaard" => (clubRegio, "clubstandaard"),
-            _ => (fase?.KalenderRegio, fase?.RegioBron ?? "onbekend"),
+            _ when regioBewezen => (fase!.KalenderRegio, fase.RegioBron),
+            null when !string.IsNullOrWhiteSpace(clubRegio) => (clubRegio, "clubstandaard"),
+            _ => (null, "onbekend"),
         };
-        team.TeControleren = fase?.Categorie is null || fase.KalenderRegio is null
+        team.TeControleren = fase?.Categorie is null || !regioBewezen
             || team.EffectieveCategorie != fase.Categorie || team.EffectieveRegio != fase.KalenderRegio;
     }
 

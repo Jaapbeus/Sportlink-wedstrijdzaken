@@ -9,6 +9,7 @@ namespace BlazorAdmin.Services;
 public sealed class TeamkenmerkRij
 {
     public const string LeegLabel = "Volg Sportlink";
+    public const string AutomatischeRegio = "automatisch";
 
     public TeamkenmerkRij(TeamKenmerkDto opgeslagen)
     {
@@ -28,15 +29,15 @@ public sealed class TeamkenmerkRij
     private string OpgeslagenRegiokeuze => Opgeslagen.RegioKeuze switch
     {
         "sportlink" => "", "clubstandaard" => "clubstandaard",
-        null when Opgeslagen.RegioBron == "clubstandaard" => "clubstandaard",
-        _ => Opgeslagen.KalenderRegio ?? ""
+        _ => Opgeslagen.KalenderRegio ?? AutomatischeRegio
     };
     public bool CategorieVastzetten { get; set; }
     public bool RegioVastzetten { get; set; }
     public bool KanCategorieVastzetten => Opgeslagen.CategorieKeuze is null && Categorie.Length > 0 && !CategorieGewijzigd;
-    public bool KanRegioVastzetten => Opgeslagen.RegioKeuze is null && KalenderRegio.Length > 0 && !RegioGewijzigd;
+    public bool HeeftAutomatischeRegio => OpgeslagenRegiokeuze == AutomatischeRegio;
+    public bool KanRegioVastzetten => Opgeslagen.RegioKeuze is null && Opgeslagen.KalenderRegio is not null && !RegioGewijzigd;
     public bool RegioGewijzigd => RegioVastzetten || KalenderRegio != OpgeslagenRegiokeuze;
-    public string? RegioVoorOpslaan => KalenderRegio is "" or "clubstandaard" ? null : KalenderRegio;
+    public string? RegioVoorOpslaan => KalenderRegio is "" or "clubstandaard" or AutomatischeRegio ? null : KalenderRegio;
 
     public bool SnipperdagGebruikt { get; set; }
 

@@ -1066,6 +1066,7 @@
             "nullable": true
           },
           "regioKeuze": {
+            "description": "Bij null geldt een bestaande handmatige regio. Ontbreekt die, dan geldt de bevestigde regio van de fase of, zolang die ontbreekt, de ingestelde clubkalender. Bij sportlink blijft een onbewezen regio leeg.",
             "type": "string",
             "nullable": true
           },

@@ -27,6 +27,65 @@ public class TeamFaseSynchronisatieTests
         Assert.Equal(2, resultaat.Indelingen.Count);
     }
 
+    [Theory]
+    [InlineData("voorjaar", "najaar", true)]
+    [InlineData("voorjaar", "1e fase", false)]
+    [InlineData("voorjaar", "1e fase najaar", false)]
+    [InlineData("voorjaar", "voorjaar", false)]
+    [InlineData("2e fase", "najaar", false)]
+    [InlineData("najaar", "voorjaar", false)]
+    [InlineData("1e fase", "najaar", false)]
+    [InlineData("", "najaar", false)]
+    public async Task ReeksNeemtAlleenHetSeizoenVanDeEigenVoorgangerOver(string publicatie, string vorige, bool verwacht)
+    {
+        var anker = Reeks(vorige, 100, Seizoen);
+        var nieuw = Reeks(publicatie, 200, "");
+        var resultaat = await TeamFaseSynchronisatie.VerwerkAsync([anker, nieuw], [], [], null, DateTimeOffset.UtcNow);
+        var eigenPoule = resultaat.Indelingen.Where(i => i.PouleCode == 200).ToList();
+        if (!verwacht)
+        {
+            Assert.Empty(eigenPoule);
+            Assert.Equal(1, resultaat.ZonderSeizoensanker);
+            return;
+        }
+
+        var voorjaar = Assert.Single(eigenPoule);
+        Assert.Equal((Seizoen, "voorjaar", "1e klasse"), (voorjaar.Seizoen, voorjaar.Reeks, voorjaar.Klasse));
+        Assert.Null(voorjaar.Fase);
+        Assert.Null(voorjaar.Wedstrijdcode);
+        Assert.Null(voorjaar.EersteDuel);
+        Assert.Null(voorjaar.OrganiserendDistrict);
+        Assert.NotEqual("sportlink", voorjaar.CategorieBron);
+    }
+
+    [Fact]
+    public async Task AfwijkendOnvolledigOfDubbelNajaarBewijstGeenVoorjaarsseizoen()
+    {
+        var anker = Reeks("najaar", 100, Seizoen);
+        var voorjaar = Reeks("voorjaar", 200, "");
+        TeamFaseWedstrijd[][] onbruikbaar =
+        [
+            [anker with { Bron = anker.Bron with { TeamId = 4 } }],
+            [anker with { Bron = anker.Bron with { Leeftijd = "Onder 17" } }],
+            [anker with { Bron = anker.Bron with { Seizoen = "2025/2026" } }],
+            [anker with { Bron = anker.Bron with { Klasse = "Voorlopig" } }],
+            [anker with { Bron = anker.Bron with { EersteDuel = null, LaatsteDuel = null } }],
+            [anker, anker with { Bron = anker.Bron with { PouleCode = 101 } }],
+        ];
+        foreach (var kandidaten in onbruikbaar)
+        {
+            var resultaat = await TeamFaseSynchronisatie.VerwerkAsync([.. kandidaten, voorjaar], [], [], null, DateTimeOffset.UtcNow);
+            Assert.DoesNotContain(resultaat.Indelingen, i => i.PouleCode == 200);
+            Assert.Equal(1, resultaat.ZonderSeizoensanker);
+        }
+    }
+
+    private static TeamFaseWedstrijd Reeks(string periode, long poule, string seizoen)
+    {
+        var rij = Rij(1, poule, seizoen);
+        return rij with { Bron = rij.Bron with { Competitie = $"0310 Onder 23 {periode}", Leeftijd = "Onder 23" } };
+    }
+
     [Fact]
     public async Task TweeGelijktijdigePoulesWordenEenControleversie_DieEenvolgendeRunHerbruikt()
     {

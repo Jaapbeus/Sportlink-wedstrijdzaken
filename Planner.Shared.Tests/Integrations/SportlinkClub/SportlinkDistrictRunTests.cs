@@ -41,6 +41,31 @@ public partial class SportlinkClubClientTests
     }
 
     [Theory]
+    [InlineData("259200", 3)]
+    [InlineData("Sun, 04 Jan 2026 12:00:00 GMT", 3)]
+    [InlineData("2592000", 30)]
+    [InlineData("Sat, 31 Jan 2026 12:00:00 GMT", 30)]
+    [InlineData("2147483647", 30)]
+    [InlineData("Fri, 31 Dec 9999 23:59:59 GMT", 30)]
+    [InlineData(null, 1)]
+    [InlineData("geen tijdstip", 1)]
+    [InlineData("Wed, 31 Dec 2025 12:00:00 GMT", 1)]
+    public void DistrictRetryAfter_BepaaltDeDeadlineVanafOntvangst(string? header, int dagen)
+    {
+        var ontvangen = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        using var antwoord = new HttpResponseMessage(HttpStatusCode.TooManyRequests);
+        if (header is not null) antwoord.Headers.TryAddWithoutValidation("Retry-After", header);
+        Assert.Equal(ontvangen.AddDays(dagen), SportlinkClubHttp.LeesRetryAfterUtc(antwoord, ontvangen));
+    }
+
+    [Fact]
+    public void DistrictRetryAfter_BegrenstDeDuurVoorDeDatumoptelling()
+    {
+        var ontvangen = new DateTimeOffset(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        Assert.Equal(ontvangen.AddDays(30), SportlinkClubHttp.BegrensRetryAfterUtc(ontvangen, TimeSpan.MaxValue));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task DistrictRun_Respecteert429ZowelBijOntdekkingAlsDetail(bool uitCache)

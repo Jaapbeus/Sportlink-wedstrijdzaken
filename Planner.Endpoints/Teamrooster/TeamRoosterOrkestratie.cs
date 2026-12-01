@@ -183,7 +183,7 @@ public static partial class TeamRoosterOrkestratie
         string seizoen, long? wedstrijdcode, RoosterWedstrijd? referentie, string? clubRegio)
     {
         var kenmerk = await poort.HaalTeamKenmerkOpAsync(team.TeamId, seizoen)
-            ?? new TeamKenmerkDto { Categorie = team.HandmatigeCategorie };
+            ?? new TeamKenmerkDto { Categorie = team.HandmatigeCategorie, RegioKeuze = "sportlink" };
         var fase = TeamFaseKenmerkbeleid.VoorRooster(kenmerk, wedstrijdcode, referentie);
         TeamFaseKenmerkbeleid.PasIndelingToe(kenmerk, fase, clubRegio);
         var categorie = kenmerk.EffectieveCategorie == "A" ? TeamCategorie.A : TeamCategorie.B;

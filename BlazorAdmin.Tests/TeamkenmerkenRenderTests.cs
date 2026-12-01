@@ -44,6 +44,7 @@ public class TeamkenmerkenRenderTests
 
         html.Should().Contain("ALLSTARS JO13-1").And.Contain("Hoofdklasse").And.Contain("1e klasse")
             .And.Contain("Fase 1").And.Contain("Fase 2").And.Contain("District Oost")
+            .And.Contain("Sportlink indien bekend, anders clubstandaard")
             .And.Contain("Dekking van de teamindelingen (1)").And.Contain("Handmatig afwijkend")
             .And.Contain("Te controleren").And.Contain("Gevonden B (Sportlink)").And.Contain("Volg clubstandaard");
     }

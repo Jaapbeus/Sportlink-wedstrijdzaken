@@ -38,21 +38,24 @@ public class TeamFaseKenmerkenTests
     }
 
     [Theory]
-    [InlineData(false, null, "West", "clubstandaard")]
-    [InlineData(false, "sportlink", null, "onbekend")]
-    [InlineData(true, null, null, "onbekend")]
-    [InlineData(true, "sportlink", null, "onbekend")]
-    [InlineData(true, "clubstandaard", "West", "clubstandaard")]
-    public void OnbewezenRegio_VolgtBestaandeClubkalenderAlleenVoorEersteImport(bool clubHeeftFasehistorie,
-        string? keuze, string? verwacht, string bron)
+    [InlineData(null, null, null, "West", "clubstandaard")]
+    [InlineData(null, null, "onbekend", "West", "clubstandaard")]
+    [InlineData(null, null, "sportlink", "Oost", "sportlink")]
+    [InlineData(null, null, "knvb", "Oost", "knvb")]
+    [InlineData(null, "Noord", "sportlink", "Noord", "handmatig")]
+    [InlineData("clubstandaard", null, "sportlink", "West", "clubstandaard")]
+    [InlineData("sportlink", null, "onbekend", null, "onbekend")]
+    public void Kalender_VolgtEigenIndelingOfExplicieteKeuze(string? keuze, string? handmatig,
+        string? bron, string? verwacht, string verwachteBron)
     {
-        var team = new TeamKenmerkDto { RegioKeuze = keuze };
-        TeamFaseKenmerkbeleid.BepaalActueel(team, "West", clubHeeftFasehistorie);
+        var fase = Fase(2, "B", "Oost");
+        fase.RegioBron = bron;
+        var team = new TeamKenmerkDto { RegioKeuze = keuze, KalenderRegio = handmatig,
+            Historie = bron is null ? [] : [fase] };
+        TeamFaseKenmerkbeleid.BepaalActueel(team, "West");
         team.EffectieveRegio.Should().Be(verwacht);
-        team.RegioBron.Should().Be(bron);
-        team.TeControleren.Should().BeTrue();
-        TeamFaseKenmerkbeleid.PasIndelingToe(team, null, "West");
-        team.EffectieveRegio.Should().Be(verwacht);
+        team.RegioBron.Should().Be(verwachteBron);
+        team.TeControleren.Should().Be(bron is null or "onbekend" || verwacht != "Oost");
         team.RegioKeuze.Should().Be(keuze);
     }
 
@@ -81,6 +84,7 @@ public class TeamFaseKenmerkenTests
         correctie.Versie = 2;
         correctie.GeldigVanafUtc = Nu.AddMonths(1);
         var derde = Fase(3, "A", "West");
+        derde.Klasse = "1e klasse";
         var team = new TeamKenmerkDto { Historie = [derde, correctie, oorspronkelijk] };
         var poort = new FakeTeamRoosterPoort
         {
@@ -89,11 +93,13 @@ public class TeamFaseKenmerkenTests
         };
         var actueel = await TeamRoosterOrkestratie.HaalOpAsync(poort, Vraag(code: null), Vandaag, Nu);
         actueel.Resultaat!.Regio.Should().Be("West");
+        team.ActieveIndeling!.Klasse.Should().Be("1e klasse");
         var bijWedstrijd = await TeamRoosterOrkestratie.HaalOpAsync(poort, Vraag(), Vandaag, Nu);
         bijWedstrijd.Resultaat!.Categorie.Should().Be(TeamCategorie.B);
         bijWedstrijd.Resultaat.CategorieBron.Should().Be(CategorieBron.Sportlink);
         bijWedstrijd.Resultaat.Fase?.Fase.Should().Be(2);
         bijWedstrijd.Resultaat.Regio.Should().Be("Oost");
+        team.ActieveIndeling!.Klasse.Should().Be("Hoofdklasse");
     }
 
     [Fact]
@@ -124,7 +130,7 @@ public class TeamFaseKenmerkenTests
         var poort = new FakeTeamRoosterPoort
         {
             Wedstrijden = [Wedstrijd(Gekozen, GekozenCode, competitie: null, klasse: null) with { PouleCode = 2 }],
-            TeamKenmerk = (_, _) => new TeamKenmerkDto { Historie = [Fase(2, "B", null)] }
+            TeamKenmerk = (_, _) => new TeamKenmerkDto { RegioKeuze = "sportlink", Historie = [Fase(2, "B", null)] }
         };
         var antwoord = await TeamRoosterOrkestratie.HaalVoorstellenOpAsync(poort, Vraag(), Vandaag, Nu, 3, 10, true);
         antwoord.Resultaat!.CategorieIsStandaard.Should().BeFalse();

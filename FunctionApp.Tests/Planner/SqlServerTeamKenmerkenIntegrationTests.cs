@@ -60,9 +60,14 @@ public class SqlServerTeamKenmerkenIntegrationTests
             """, ("@id", teamId), ("@seizoen", Seizoen), ("@fase", new string('A', 64)));
 
         var ander = (await AdminTeamKenmerkenRepository.GetKenmerkenAsync(club, cs, Seizoen, db.TeamId1)).Single();
-        ander.EffectieveRegio.Should().BeNull();
+        ander.EffectieveRegio.Should().Be("West");
+        ander.RegioBron.Should().Be("clubstandaard");
+        ander.TeControleren.Should().BeTrue();
+        (await Lees("2100/2101"))!.EffectieveRegio.Should().Be("West");
         var oud = (await Lees(Seizoen))!;
         oud.EffectieveCategorie.Should().Be("A");
+        oud.EffectieveRegio.Should().Be("Oost");
+        oud.ActieveIndeling!.Klasse.Should().Be("1e klasse");
         oud.Historie.Should().ContainSingle().Which.Categorie.Should().Be("B");
         oud.ActieveIndeling!.GeldigVanafUtc.Offset.Should().Be(TimeSpan.Zero);
         // Een oude, reeds passende waarde mag pas na bevestiging de volgende fase volgen.

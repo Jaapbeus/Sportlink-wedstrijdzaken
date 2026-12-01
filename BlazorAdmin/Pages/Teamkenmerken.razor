@@ -137,6 +137,10 @@ else
                         <td>
                             <select class="form-select form-select-sm" aria-label="Kalender van @rij.Opgeslagen.Teamnaam"
                                     disabled="@(_bulkBezig || rij.Bezig || _seizoen is null)" @bind="rij.KalenderRegio">
+                                @if (rij.HeeftAutomatischeRegio)
+                                {
+                                    <option value="@TeamkenmerkRij.AutomatischeRegio">Sportlink indien bekend, anders clubstandaard</option>
+                                }
                                 <option value="">Volg Sportlink</option>
                                 <option value="clubstandaard">Volg clubstandaard (@(_clubRegio ?? "niet ingesteld"))</option>
                                 @foreach (var regio in KnvbKalenderRegios.Alle)

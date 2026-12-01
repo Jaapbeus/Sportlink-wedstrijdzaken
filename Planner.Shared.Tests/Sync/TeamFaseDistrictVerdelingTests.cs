@@ -64,6 +64,43 @@ public partial class SportlinkClubClientTests
         Assert.Equal(13, aanvragen);
     }
 
+    [Fact]
+    public async Task TeamfaseDistrict_Oude429WachtMaximaalDertigDagenVoorEigenEnAnderePoule()
+    {
+        var ontvangen = DateTimeOffset.UtcNow;
+        var bronnen = TwaalfPoules(DateOnly.FromDateTime(ontvangen.UtcDateTime)).Take(2).ToArray();
+        var store = new FakeSportlinkClubTokenStore(FictieveRefreshToken, SportlinkEndpointCore.RolWedstrijdzaken);
+        var entiteitGets = 0;
+        using var http = MakeClient(request =>
+        {
+            if (request.RequestUri!.Host == "idm.sportlink.com") return JsonResponse(TokenResponse(FictieveAccessToken));
+            if (++entiteitGets > 1) return JsonResponse("""{"CompetitionData":{"OrganizingDistrictName":"KNVB district Oost"}}""");
+            return new HttpResponseMessage(HttpStatusCode.TooManyRequests)
+            {
+                Headers = { RetryAfter = new System.Net.Http.Headers.RetryConditionHeaderValue(TimeSpan.FromDays(30)) }
+            };
+        });
+        var client = new SportlinkClubClient(http, store, NullLogger<SportlinkClubClient>.Instance, () => true);
+        var startSync = ontvangen.AddHours(-1);
+        var eerste = await TeamFaseSynchronisatie.VerwerkAsync([bronnen[0]], [], [], client, startSync);
+        var begrensd = Assert.Single(eerste.Districtscontroles);
+        Assert.Equal("begrensd", begrensd.Status);
+        Assert.InRange(begrensd.GecontroleerdOpUtc, ontvangen, DateTimeOffset.UtcNow);
+        Assert.True(begrensd.OpnieuwVanafUtc > startSync.AddDays(30));
+        var voorAfloop = await TeamFaseSynchronisatie.VerwerkAsync(bronnen, [], [begrensd], client, startSync.AddDays(30).AddMinutes(1));
+        Assert.Equal(0, voorAfloop.ClubGetAanvragen);
+        var oud = begrensd with { GecontroleerdOpUtc = ontvangen, OpnieuwVanafUtc = DateTimeOffset.MaxValue };
+        var deadline = ontvangen.AddDays(30);
+        var wachten = await TeamFaseSynchronisatie.VerwerkAsync(bronnen, [], [oud], client, deadline.AddSeconds(-1));
+        Assert.Equal(0, wachten.ClubGetAanvragen);
+        Assert.Empty(wachten.Districtscontroles);
+
+        var hervat = await TeamFaseSynchronisatie.VerwerkAsync(bronnen, [], [oud], client, deadline);
+        Assert.Equal(2, hervat.ClubGetAanvragen);
+        Assert.Equal(new long[] { 1, 2 }, hervat.Districtscontroles.Select(c => c.PouleCode).Order());
+        Assert.All(hervat.Districtscontroles, c => Assert.Equal("bevestigd", c.Status));
+    }
+
     private static List<TeamFaseWedstrijd> TwaalfPoules(DateOnly datum)
     {
         return Enumerable.Range(1, 12).Select(i =>

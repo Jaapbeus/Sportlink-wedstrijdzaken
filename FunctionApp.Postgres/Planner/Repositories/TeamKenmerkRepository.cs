@@ -59,8 +59,7 @@ internal static partial class TeamKenmerkRepository
                                    f.regiobron, f.definitief, f.eersteduel, f.laatsteduel, f.wedstrijdcode,
                                    f.geldigvanafutc, f.geldigtotutc, f.geldigtotutc IS NOT NULL AS vervangen
                               FROM public.teamfaseindeling f
-                             WHERE f.clubcode=t.clubcode AND f.teamid=t.teamid AND f.seizoen=@seizoen) h),
-                   EXISTS (SELECT 1 FROM public.teamfaseindeling WHERE clubcode=@clubcode)
+                             WHERE f.clubcode=t.clubcode AND f.teamid=t.teamid AND f.seizoen=@seizoen) h)
               FROM public.teams t
               LEFT JOIN public.teamfasekeuze v ON v.clubcode=t.clubcode AND v.teamid=t.teamid AND v.seizoen=@seizoen
               LEFT JOIN public.teamkalenderregio k ON k.clubcode=t.clubcode AND k.teamid=t.teamid AND k.seizoen=@seizoen
@@ -83,7 +82,7 @@ internal static partial class TeamKenmerkRepository
                     Categorie = Tekst(3)?.Trim(), SnipperdagGebruikt = r.GetBoolean(4), KalenderRegio = Tekst(5),
                     CategorieKeuze = Tekst(6), RegioKeuze = Tekst(7), Historie = TeamFaseKenmerken.LeesHistorie(Tekst(9))
                 };
-                TeamFaseKenmerkbeleid.BepaalActueel(team, Tekst(8), r.GetBoolean(10));
+                TeamFaseKenmerkbeleid.BepaalActueel(team, Tekst(8));
                 return team;
             }, tx);
     }

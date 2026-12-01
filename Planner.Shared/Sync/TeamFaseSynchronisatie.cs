@@ -102,19 +102,26 @@ public static class TeamFaseSynchronisatie
 
     private static IEnumerable<TeamFaseWedstrijd> MetSeizoen(IReadOnlyList<TeamFaseWedstrijd> bronnen)
     {
-        // Alleen een gedateerde, direct voorgaande fase uit dezelfde huidige teamsnapshot kan de fase zonder duels dateren.
+        // Een gedateerde voorganger bewijst alleen het seizoen. Genummerde fasen en halfjaarreeksen zijn aparte competitiesporen.
         var ankers = bronnen.Where(r => r.Bron.Seizoen == r.HuidigSeizoen && r.Bron.EersteDuel.HasValue)
             .Select(r => (r.Bron, Duiding: TeamFaseBepaling.Bepaal(r.Bron, null)))
-            .Where(a => a.Duiding.Definitief && a.Duiding.Fase.HasValue)
-            .GroupBy(a => (a.Bron.TeamId, a.Bron.Leeftijd, a.Bron.Seizoen, a.Duiding.Fase))
+            .Where(a => a.Duiding.Definitief && (a.Duiding.Fase.HasValue || a.Duiding.Reeks == "najaar"))
+            .GroupBy(a => (a.Bron.TeamId, a.Bron.Leeftijd, a.Bron.Seizoen,
+                Periode: new CompetitieFase(a.Duiding.Fase, a.Duiding.Fase.HasValue ? null : a.Duiding.Reeks)))
             .Where(g => g.Select(a => (a.Duiding.DeelnameSleutel, a.Bron.PouleCode)).Distinct().Count() == 1)
             .Select(g => g.Key).ToHashSet();
         foreach (var rij in bronnen)
         {
             if (rij.Bron.Seizoen.Length > 0) { yield return rij; continue; }
-            var fase = TeamFaseBepaling.Bepaal(rij.Bron, null).Fase;
-            if (rij.HuidigSeizoen is { } seizoen && fase > 1 && !string.IsNullOrWhiteSpace(rij.Bron.Leeftijd)
-                && ankers.Contains((rij.Bron.TeamId, rij.Bron.Leeftijd, seizoen, fase - 1)))
+            var periode = FaseHerkenning.Herken(rij.Bron.Competitie, rij.Bron.Klasse, rij.Bron.Poule);
+            var voorganger = periode switch
+            {
+                { Fase: > 1 } => new CompetitieFase(periode.Fase - 1, null),
+                { Fase: null, Reeks: "voorjaar" } => new CompetitieFase(null, "najaar"),
+                _ => null
+            };
+            if (voorganger is not null && rij.HuidigSeizoen is { } seizoen && !string.IsNullOrWhiteSpace(rij.Bron.Leeftijd)
+                && ankers.Contains((rij.Bron.TeamId, rij.Bron.Leeftijd, seizoen, voorganger)))
                 yield return rij with { Bron = rij.Bron with { Seizoen = seizoen } };
         }
     }
@@ -146,7 +153,7 @@ public static class TeamFaseSynchronisatie
         private readonly SportlinkDistrictRun _run = new(client);
         private readonly Dictionary<(string, long, string), TeamFaseDistrict> _bewijs =
             cache.ToDictionary(r => (r.Seizoen, r.PouleCode, r.BronSleutel));
-        private bool _afgeremd = cache.Any(c => c.Status == "begrensd" && c.OpnieuwVanafUtc > nu);
+        private bool _afgeremd = cache.Any(c => c.Status == "begrensd" && WachtOpNieuwePoging(c, nu));
         private bool _budgetOp;
         private readonly HashSet<(string Seizoen, long Poule)> _cachePoules = [];
         private readonly HashSet<(string Seizoen, long Poule)> _budgetPoules = [];
@@ -199,7 +206,7 @@ public static class TeamFaseSynchronisatie
         var nieuw = controle.District is { } d && GeldigDistrict(bron, d) ? d : null;
         var onbekend = nieuw is null && controle.Status == "bevestigd";
         return new(bron.Seizoen, bron.PouleCode!.Value, sleutel, nieuw ?? bestaand?.District,
-            onbekend ? "onbekend" : controle.Status, nu, onbekend ? nu.AddDays(1) : controle.OpnieuwVanafUtc,
+            onbekend ? "onbekend" : controle.Status, controle.BegrensdOpUtc ?? nu, onbekend ? nu.AddDays(1) : controle.OpnieuwVanafUtc,
             nieuw is null ? bestaand?.BewijsWedstrijdcode : bron.Wedstrijdcode,
             nieuw is null ? bestaand?.BewijsWedstrijdnummer : bron.Wedstrijdnummer,
             nieuw is null ? bestaand?.BewijsDatum : rij.BewijsDatum);
@@ -209,8 +216,17 @@ public static class TeamFaseSynchronisatie
         => vorige is { CategorieBron: "sportlink" } && duiding.CategorieBron is "knvb" or "onbekend"
         && vorige.PouleCode == bron.PouleCode && vorige.Competitie == bron.Competitie && vorige.Klasse == bron.Klasse;
 
+    private static bool WachtOpNieuwePoging(TeamFaseDistrict controle, DateTimeOffset nu)
+    {
+        // Ook een oude 429 met een extreme datum verloopt vanaf de eerste controle, zonder de grens per sync op te schuiven.
+        var vanaf = controle.Status == "begrensd"
+            ? SportlinkClubHttp.BegrensRetryAfterUtc(controle.GecontroleerdOpUtc, controle.OpnieuwVanafUtc - controle.GecontroleerdOpUtc)
+            : controle.OpnieuwVanafUtc;
+        return vanaf > nu;
+    }
+
     private static bool MagOphalen(TeamFaseDistrict? c, DateTimeOffset nu) => c is null
-        || (c.OpnieuwVanafUtc is null || c.OpnieuwVanafUtc <= nu)
+        || !WachtOpNieuwePoging(c, nu)
         && (c.Status != "bevestigd" || c.GecontroleerdOpUtc + SportlinkDistrictRun.Geldigheid <= nu);
 
     private static bool GeldigDistrict(TeamFaseBron bron, string district) => district.Length is > 0 and <= 100

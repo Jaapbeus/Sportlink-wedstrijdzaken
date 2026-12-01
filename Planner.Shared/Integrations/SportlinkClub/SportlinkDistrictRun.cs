@@ -1,7 +1,10 @@
 namespace Planner.Shared.Integrations.SportlinkClub;
 
 public sealed record SportlinkDistrictResultaat(
-    string? District, string? PublicMatchId, string Status, DateTimeOffset? OpnieuwVanafUtc);
+    string? District, string? PublicMatchId, string Status, DateTimeOffset? OpnieuwVanafUtc)
+{
+    internal DateTimeOffset? BegrensdOpUtc { get; init; }
+}
 
 /// <summary>Eén sequentiële verrijkingsronde. De aanroeper selecteert eigen reguliere
 /// wedstrijden op club, seizoen, geverifieerde teamkant en poule. Hij bewaart de uitkomst per
@@ -56,12 +59,10 @@ public sealed class SportlinkDistrictRun(ISportlinkClubClient? client)
         if (response.Status == SportlinkClubCallStatus.AanvraagbudgetOp)
             return new(null, null, "budget", null);
 
-        var morgen = DateTimeOffset.UtcNow.AddDays(1);
+        var ontvangen = DateTimeOffset.UtcNow;
+        var morgen = ontvangen.AddDays(1);
         if (response.HttpStatusCode == 429)
-        {
-            var vanaf = response.OpnieuwVanafUtc;
-            return _stop = new(null, null, "begrensd", vanaf > DateTimeOffset.UtcNow ? vanaf : morgen);
-        }
+            return _stop = new(null, null, "begrensd", response.OpnieuwVanafUtc ?? morgen) { BegrensdOpUtc = ontvangen };
 
         // Een ontbrekende/afgeschermde wedstrijd raakt alleen het betreffende bewijs.
         if (response.HttpStatusCode is 403 or 404) return Onbekend();

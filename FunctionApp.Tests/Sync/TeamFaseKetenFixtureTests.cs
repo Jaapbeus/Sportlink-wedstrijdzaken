@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using Planner.Shared;
 using Planner.Shared.Integrations.SportlinkClub;
 using Planner.Shared.Sync;
 using Planner.Shared.Teamrooster;
@@ -15,7 +16,7 @@ using Xunit;
 
 namespace FunctionApp.Tests.Sync;
 
-/// <summary>Dezelfde drie synthetische publicaties en leescontroles voor de beide databasetiers.</summary>
+/// <summary>Gedeelde ketenproef: teamindeling verschijnt eerder dan programma en wedstrijdbewijs.</summary>
 internal sealed class TeamFaseKetenFixtureTests : IDisposable
 {
     private const int Teamcode = 820630, Basis = 92063000;
@@ -28,10 +29,15 @@ internal sealed class TeamFaseKetenFixtureTests : IDisposable
     private readonly SportlinkClubClient _club;
     private int _clubGets;
 
-    internal TeamFaseKetenFixtureTests(string team, string accommodatie, int startjaar)
+    internal SeizoenRij Seizoen { get; }
+
+    internal TeamFaseKetenFixtureTests(string team, string accommodatie)
     {
         _team = team;
         _accommodatie = accommodatie;
+        var vandaag = NederlandseBedrijfsKlok.Vandaag();
+        Seizoen = SeizoenKalender.Basis(7, vandaag).Single(s => s.Van <= vandaag && vandaag <= s.Tot);
+        var startjaar = Seizoen.Van.Year;
         _seizoen = $"{startjaar}/{startjaar + 1}";
         _fasen = [
             new(1, new(startjaar, 9, 12), "Hoofdklasse", "A", "KNVB district West I", "West"),
@@ -60,20 +66,31 @@ internal sealed class TeamFaseKetenFixtureTests : IDisposable
         var context = new Mock<FunctionContext>();
         using var services = new ServiceCollection().AddLogging().BuildServiceProvider();
         context.Setup(c => c.InstanceServices).Returns(services);
-        foreach (var aantal in new[] { 2, 3, 3 })
+        foreach (var (indelingen, duels) in new[] { (2, 2), (3, 2), (3, 3), (3, 3) })
         {
-            Publiceer(aantal);
+            Publiceer(indelingen, duels);
             var uitkomst = await sync(_server.BaseUrl, _club, log);
             Assert.Empty(uitkomst.MislukteFases);
             var aanvraag = Verzoek($"?seizoen={Uri.EscapeDataString(_seizoen)}");
             var overzicht = Antwoord<TeamKenmerkenOverzicht>(await kenmerken(aanvraag, context.Object));
             var team = Assert.Single(overzicht.Teams, t => t.Teamnaam == _team);
-            Assert.Equal(aantal, team.Historie.Count);
-            var actueel = _fasen[aantal - 1];
-            Assert.Equal((actueel.Nummer, actueel.Categorie, actueel.Regio),
-                (team.ActieveIndeling!.Fase, team.EffectieveCategorie, team.EffectieveRegio));
-            foreach (var fase in _fasen.Take(aantal)) ControleerHistorie(team, fase);
-            Assert.Equal(2 * aantal, _clubGets);
+            var actueel = Assert.IsType<TeamFaseIndelingDto>(team.ActieveIndeling);
+            Assert.Equal(indelingen, actueel.Fase);
+            Assert.Equal(indelingen, team.Historie.Count(f => !f.Vervangen));
+            foreach (var fase in _fasen.Take(duels)) ControleerHistorie(team, fase);
+            if (indelingen > duels)
+            {
+                ControleerVoorProgramma(actueel);
+                Assert.DoesNotContain(_server.Requests, r => r.Contains($"wedstrijdcode={_fasen[2].Wedstrijdcode}"));
+            }
+            else
+            {
+                Assert.Equal((_fasen[duels - 1].Categorie, _fasen[duels - 1].Regio), (team.EffectieveCategorie, team.EffectieveRegio));
+            }
+            if (duels == 3)
+                ControleerVoorProgramma(Assert.Single(team.Historie, f => f.Vervangen && f.Fase == 3));
+            Assert.Equal(duels == 3 ? 4 : indelingen, team.Historie.Count);
+            Assert.Equal(2 * duels, _clubGets);
             Assert.Contains(_server.Requests, r => r.StartsWith("/wedstrijd-informatie?", StringComparison.Ordinal));
             var gekozen = Verzoek($"?weergave=speeldagen&teamId={team.TeamId}&wedstrijdcode={_fasen[1].Wedstrijdcode}");
             var historisch = Antwoord<TeamRoosterResponse>(await rooster(gekozen, context.Object));
@@ -83,14 +100,26 @@ internal sealed class TeamFaseKetenFixtureTests : IDisposable
 
     private static void ControleerHistorie(TeamKenmerkDto team, Fase fase)
     {
-        var opgeslagen = Assert.Single(team.Historie, f => f.Fase == fase.Nummer);
+        var opgeslagen = Assert.Single(team.Historie, f => f.Fase == fase.Nummer && !f.Vervangen);
         Assert.True(opgeslagen.Definitief);
-        Assert.False(opgeslagen.Vervangen);
-        Assert.Equal(1, opgeslagen.Versie);
+        Assert.Equal(fase.Nummer == 3 ? 2 : 1, opgeslagen.Versie);
         Assert.Equal((fase.Klasse, fase.Poule, fase.Categorie, fase.District, fase.Regio),
             (opgeslagen.Klasse, opgeslagen.Poule, opgeslagen.Categorie, opgeslagen.OrganiserendDistrict, opgeslagen.KalenderRegio));
         Assert.Equal(("sportlink", "sportlink"), (opgeslagen.CategorieBron, opgeslagen.RegioBron));
         Assert.Equal(fase.Wedstrijdcode, opgeslagen.Wedstrijdcode);
+    }
+
+    private void ControleerVoorProgramma(TeamFaseIndelingDto fase)
+    {
+        Assert.Equal((_fasen[2].Poulecode, _fasen[2].Klasse, _fasen[2].Poule), (fase.PouleCode, fase.Klasse, fase.Poule));
+        Assert.True(fase.Definitief);
+        Assert.Equal(1, fase.Versie);
+        Assert.Null(fase.Wedstrijdcode);
+        Assert.Null(fase.EersteDuel);
+        Assert.Null(fase.OrganiserendDistrict);
+        Assert.Equal("onbekend", fase.RegioBron);
+        Assert.Contains(fase.CategorieBron, new[] { "knvb", "onbekend" });
+        Assert.Equal(fase.CategorieBron == "knvb" ? "A" : null, fase.Categorie);
     }
 
     private static T Antwoord<T>(IActionResult resultaat) =>
@@ -105,15 +134,15 @@ internal sealed class TeamFaseKetenFixtureTests : IDisposable
         return aanvraag;
     }
 
-    private void Publiceer(int aantal)
+    private void Publiceer(int indelingen, int duels)
     {
-        var gepubliceerd = _fasen.Take(aantal).ToList();
-        _server.RespondWithJson("/teams", JsonSerializer.Serialize(gepubliceerd.Select(f => new {
+        var programma = _fasen.Take(duels).ToList();
+        _server.RespondWithJson("/teams", JsonSerializer.Serialize(_fasen.Take(indelingen).Select(f => new {
             teamcode = Teamcode, lokaleteamcode = 9603, poulecode = f.Poulecode, teamnaam = _team, competitienaam = f.Competitie,
             klasse = f.Klasse, poule = f.Poule, leeftijdscategorie = "Onder 13", geslacht = "M", kalespelsoort = "VE",
             spelsoort = "Veld", teamsoort = "bond", competitiesoort = "regulier", speeldag = "zaterdag", speeldagteam = _team
         })));
-        _server.RespondWithJson("/programma", JsonSerializer.Serialize(gepubliceerd.Select(f => new {
+        _server.RespondWithJson("/programma", JsonSerializer.Serialize(programma.Select(f => new {
             wedstrijddatum = $"{f.Datum:yyyy-MM-dd}T10:00:00+0200", kaledatum = $"{f.Datum:yyyy-MM-dd} 00:00:00.00",
             wedstrijdcode = f.Wedstrijdcode, wedstrijdnummer = f.Wedstrijdnummer, thuisteam = _team, thuisteamid = Teamcode,
             uitteam = "Tegenstander JO13-1", uitteamid = 830630, teamnaam = _team, wedstrijd = $"{_team} - Tegenstander JO13-1",
@@ -123,7 +152,7 @@ internal sealed class TeamFaseKetenFixtureTests : IDisposable
         _server.RespondWithJson("/uitslagen", "[]");
         _server.RespondWithJson("/wedstrijd-informatie", req =>
         {
-            var f = gepubliceerd.Single(f => f.Wedstrijdcode.ToString() == req.QueryString["wedstrijdcode"]);
+            var f = programma.Single(f => f.Wedstrijdcode.ToString() == req.QueryString["wedstrijdcode"]);
             return JsonSerializer.Serialize(new { wedstrijdinformatie = new {
                 wedstrijdnummer = f.Wedstrijdnummer, wedstijdnummerintern = f.Wedstrijdcode, thuisteamid = Teamcode, thuisteam = _team,
                 uitteamid = 830630, uitteam = "Tegenstander JO13-1", klasse = f.Klasse, poule = f.Poule, poulecode = f.Poulecode.ToString(),

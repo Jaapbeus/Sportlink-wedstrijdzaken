@@ -42,11 +42,14 @@ public class TeamkenmerkRijTests
         rij.SnipperdagUitgeschakeld.Should().BeTrue();
     }
 
-    [Fact]
-    public void BestaandeClubkalenderIsZichtbaarEnKanExplicietSportlinkVolgen()
+    [Theory]
+    [InlineData("clubstandaard", "West")]
+    [InlineData("sportlink", "Oost")]
+    public void AutomatischeRegioKanOokBijBewezenBronExplicietSportlinkVolgen(string bron, string regio)
     {
-        var rij = new TeamkenmerkRij(new TeamKenmerkDto { RegioBron = "clubstandaard", EffectieveRegio = "West" });
-        rij.KalenderRegio.Should().Be("clubstandaard");
+        var rij = new TeamkenmerkRij(new TeamKenmerkDto { RegioBron = bron, EffectieveRegio = regio });
+        rij.KalenderRegio.Should().Be(TeamkenmerkRij.AutomatischeRegio);
+        rij.KanRegioVastzetten.Should().BeFalse();
         rij.IsGewijzigd.Should().BeFalse();
         rij.KalenderRegio = "";
         rij.MaakFaseKeuze("2026/2027").RegioKeuze.Should().Be("sportlink");

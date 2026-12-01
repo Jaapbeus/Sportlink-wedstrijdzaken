@@ -153,7 +153,6 @@ public sealed class TeamKenmerkDto
     public string? CategorieBron { get; set; }
     public string? EffectieveRegio { get; set; }
     public string? RegioBron { get; set; }
-    internal bool ClubZonderFasehistorie { get; set; }
     public bool TeControleren { get; set; }
     public TeamFaseIndelingDto? ActieveIndeling { get; set; }
     public List<TeamFaseIndelingDto> Historie { get; set; } = [];

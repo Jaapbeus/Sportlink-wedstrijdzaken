@@ -32,8 +32,7 @@ internal static partial class AdminTeamKenmerkenRepository
                            CAST(CASE WHEN f.GeldigTotUtc IS NULL THEN 0 ELSE 1 END AS bit) AS Vervangen
                       FROM dbo.TeamFaseIndeling f
                      WHERE f.ClubCode=t.ClubCode AND f.TeamId=t.TeamId AND f.Seizoen=@seizoen
-                     ORDER BY f.Fase DESC, f.DeelnameSleutel, f.Versie DESC FOR JSON PATH),
-                   CAST(CASE WHEN EXISTS (SELECT 1 FROM dbo.TeamFaseIndeling WHERE ClubCode=@clubCode) THEN 1 ELSE 0 END AS bit)
+                     ORDER BY f.Fase DESC, f.DeelnameSleutel, f.Versie DESC FOR JSON PATH)
               FROM dbo.Teams t
               LEFT JOIN dbo.TeamFaseKeuze v ON v.ClubCode=t.ClubCode AND v.TeamId=t.TeamId AND v.Seizoen=@seizoen
               LEFT JOIN dbo.TeamKalenderRegio k ON k.ClubCode=t.ClubCode AND k.TeamId=t.TeamId AND k.Seizoen=@seizoen
@@ -56,7 +55,7 @@ internal static partial class AdminTeamKenmerkenRepository
                 Categorie = Tekst(3)?.Trim(), SnipperdagGebruikt = reader.GetBoolean(4), KalenderRegio = Tekst(5),
                 CategorieKeuze = Tekst(6), RegioKeuze = Tekst(7), Historie = TeamFaseKenmerken.LeesHistorie(Tekst(9))
             };
-            TeamFaseKenmerkbeleid.BepaalActueel(team, Tekst(8), reader.GetBoolean(10));
+            TeamFaseKenmerkbeleid.BepaalActueel(team, Tekst(8));
             lijst.Add(team);
         }
         return lijst;

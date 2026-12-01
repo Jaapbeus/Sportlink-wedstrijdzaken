@@ -1393,7 +1393,7 @@ Het vakje *Snipperdag gebruikt dit seizoen* in de kop mag alleen een beheerder o
 
 Kies het seizoen bij **WZ Instellingen → Teamkenmerken**. Per bondsteam ziet u de laatste gepubliceerde reguliere indeling, met fase of reeks, klasse, categorie en KNVB-kalender. Open de historie om een vorige fase of een gecorrigeerde versie te bekijken. **Te controleren** toont onder meer ontbrekend bewijs, conflicterende categorieën en een verschil tussen uw keuze en Sportlink.
 
-Met **Sportlink volgen** verandert een kenmerk mee bij een nieuwe indeling. U kiest dit apart voor categorie en kalender. Een bestaande handmatige A/B of regiokeuze blijft geldig. Tot de eerste fase-import van de club gebruiken teams zonder regiokeuze nog de ingestelde clubkalender. Bij expliciet volgen toont het overzicht de regio zodra daar bewijs voor is. Met **Volg clubstandaard** gebruikt het team voor dat seizoen de kalender uit de clubinstellingen. Sla de gewijzigde rij op. Het vakje **Snipperdag gebruikt** geldt afzonderlijk per team en seizoen.
+U kiest per seizoen of categorie en kalender met Sportlink meeveranderen. Eerder handmatig ingevulde waarden blijven gelden. Bij **Sportlink indien bekend, anders clubstandaard** gebruikt het team de kalender van de geselecteerde fase zodra de regio is bevestigd. Tot die tijd gebruikt het team de ingestelde clubkalender en ziet u **Te controleren**. Met **Volg Sportlink** blijft een onbewezen regio leeg. Met **Volg clubstandaard** geldt altijd de kalender uit de clubinstellingen. Sla de gewijzigde rij op. Het vakje **Snipperdag gebruikt** geldt afzonderlijk per team en seizoen.
 
 Open **Dekking van de teamindelingen** voor de aantallen per veld. U ziet hoeveel waarden bekend zijn, welke overeenkomen met een handmatige keuze en waar een verschil of ontbrekende bron zit.
 
@@ -1436,7 +1436,7 @@ automatisch een antwoord naar de tegenstander met:
 | Instelling | Gedrag |
 |---|---|
 | **KNVB-kalender bij verzet-verzoek van tegenstander** (schakelaar, standaard **aan**) | Schakel de kalenderbijlage en de bijbehorende BCC aan de begeleiding in of uit. Het teamrooster bepaalt welke datums kunnen worden voorgesteld. |
-| **KNVB-regio** (dropdown, standaard **niet ingesteld**) | Deze clubstandaard geldt voor teams die voor het wedstrijdseizoen geen eigen regio hebben. Als beide keuzes leeg zijn, ontbreekt de regio en gaat het antwoord zonder kalenderbijlage uit. |
+| **KNVB-regio** (dropdown, standaard **niet ingesteld**) | Deze kalender geldt bij **Volg clubstandaard** en als terugval bij **Sportlink indien bekend, anders clubstandaard**. Bij **Volg Sportlink** heeft de wedstrijd een bevestigde regio nodig voor de kalenderbijlage. |
 
 ### Wanneer instellen?
 
