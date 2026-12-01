@@ -417,7 +417,7 @@ te verhogen) en eist dat de laatste regel van elke `AGENTS.md` met `Laadcontrole
 projectmarge (een globaal `~/.codex/AGENTS.md` wordt volgens de broncode afzonderlijk geladen; onbewaakt: een
 bestand op andermans machine is voor de guard onzichtbaar, en de canary bewijst laden hooguit waargenomen, nooit naleving).
 
-*Guards: `scripts/ci/check-agent-instructies.py` (stubs, bron, laadpaden, omvang, leesbaarheid, codeblokken),
+*Guards: `scripts/ci/check-agent-instructies.py` (stubs, bron, laadpaden, omvang, leesbaarheid, codeblokken en lokale skilllinks),
 `scripts/ci/check-agent-instructies.test.py` (fixturetests; de verwachtingen over budget, onderhoudsruimte,
 verplichte skills en verboden sleutels staan daar uitgeschreven en komen niet uit de guard) en
 `scripts/ci/check-agent-instructies.mutaties.py` (geselecteerde mutaties: schakelt per genoemde guardregel
@@ -606,7 +606,7 @@ endpoint laat hem ook falen. Dezelfde knip als de Layer-5-scan in
 | 3b — geen `<style>`-blok of statische inline style in Blazor-pagina's (#1329) | `scripts/ci/check-blazor-inline-styles.sh` | `build.yml` |
 | 3c — gelinkte bronbestanden in BlazorAdmin: alleen `using System*`, geen `RegexOptions.Compiled` (#1461) | `scripts/ci/check-gelinkte-bronbestanden.sh` | `build.yml` |
 | 4 — platformafhankelijke valkuilen | `scripts/ci/check-codekwaliteit-valkuilen.sh` | `build.yml` |
-| 5 — AGENTS.md enige bron, CLAUDE.md-stubs leeg, skills één bron, codeblokken afgesloten (#1579); geen bekend tweede laadpad (toelatingsmatrix), geen symlinks, ook niet in uitgesloten mappen; omvangplafond per bestand en per keten (#1580); maximale regellengte en canary als laatste regel (#1898) | `scripts/ci/check-agent-instructies.py` | `build.yml` |
+| 5 — AGENTS.md enige bron, CLAUDE.md-stubs leeg, skills één bron, codeblokken afgesloten (#1579), lokale procedurelinks en codeblokken in skillreferenties gecontroleerd (#2060); geen bekend tweede laadpad (toelatingsmatrix), geen symlinks, ook niet in uitgesloten mappen; omvangplafond per bestand en per keten (#1580); maximale regellengte en canary als laatste regel (#1898) | `scripts/ci/check-agent-instructies.py` | `build.yml` |
 | 5 — negatieve/positieve fixturetests van de agentinstructiecontrole | `scripts/ci/check-agent-instructies.test.py` | `build.yml` |
 | 5 — mutatietest: geselecteerde guardregels afzonderlijk uitschakelen maakt de tests rood (#1580) | `scripts/ci/check-agent-instructies.mutaties.py` | `build.yml` |
 | 5 — skillkopieën in `.claude/skills/` identiek aan de bron in `.agents/skills/` (#1579) | `scripts/ci/sync-skills.py` | `build.yml` |
@@ -831,8 +831,11 @@ projectconfig kan het budget wél verhogen — daarom weigert de guard die sleut
 het budget moet binnen de standaard passen. Zie regel 5, *Omvang*, voor het onderhoudsdoel en de vaste werkplafonds.
 De toelatingsmatrix hierboven volgt de documentatie van de clientversies waartegen is getoetst (Claude Code 2.1.x,
 Codex 0.158.0); native Windows, junctions en case-insensitieve bronselectie zijn niet beproefd. De
-fencecheck controleert alleen top-level fences (maximaal drie spaties inspringing) in skills en
-`AGENTS.md`, niet alle Markdown in docs of geneste lijst-/blockquote-fences. Het is geen volledige Markdown-parser of inhoudelijke reviewer.
+fencecheck toetst `AGENTS.md` en alle Markdown in de skillmappen, ook de faseprocedures.
+Hij herkent afgebakende codeblokken met maximaal drie inspringspaties. In het proza van een skill
+controleert de guard lokale procedurelinks op een bestaand doelbestand in de repository. Ankers,
+externe URLs, geneste lijst-/blockquote-codeblokken en het daadwerkelijk lezen door de agent vallen
+buiten deze controle.
 De guard leest UTF-8 expliciet voor Windows/macOS; zijn tests en registervermelding draaien in CI.
 
 De gedeelde Claude-allowlist geeft geen algemene automatische toestemming meer voor merge,

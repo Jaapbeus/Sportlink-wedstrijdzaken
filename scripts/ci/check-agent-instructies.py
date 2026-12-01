@@ -21,7 +21,8 @@ De guard dwingt af:
   3. `AGENTS.md` is niet leeg (ook niet uit alleen witruimte) en geen gegenereerd bestand meer;
   4. skills hebben één bron: `.agents/skills/` met een identieke kopie in `.claude/skills/`, of staan
      in `scripts/ci/skills-alleen-claude.txt` (zie `scripts/ci/sync-skills.py`);
-  5. Markdown-codeblokken in skills en `AGENTS.md` zijn afgesloten;
+  5. Markdown-codeblokken in `AGENTS.md` en alle skill-Markdown zijn afgesloten. Relatieve procedurelinks
+     in skill-Markdown verwijzen naar bestaande bestanden in de repository;
   6. er bestaat geen BEKEND tweede laadpad voor instructies (de toelatingsmatrix hieronder);
   7. de omvang past binnen het plafond per bestand en per keten (`agent-instructies-plafonds.txt`);
   8. leesbaarheid (#1898): geen regel boven REGEL_MAX_CHARS tekens en de laatste regel van elke `AGENTS.md`
@@ -78,6 +79,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 from typing import Dict, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -173,12 +175,16 @@ CODEX_REDEN = {
 }
 
 
-def onafgesloten_codeblok(tekst: str) -> Optional[int]:
+def splits_codeblokken(tekst: str) -> Tuple[str, Optional[int]]:
+    """Proza met behoud van regelnummers, en de openingsregel als een fenced block onafgesloten is."""
+    proza = []
     opening = None
     for nummer, regel in enumerate(tekst.splitlines(), 1):
         match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", regel)
         if not match:
+            proza.append(regel if opening is None and not regel.startswith(("    ", "\t")) else "")
             continue
+        proza.append("")
         marker, rest = match.groups()
         if opening is None:
             # Backticks in the info string cannot open a backtick fence.
@@ -187,7 +193,7 @@ def onafgesloten_codeblok(tekst: str) -> Optional[int]:
             opening = (marker[0], len(marker), nummer)
         elif marker[0] == opening[0] and len(marker) >= opening[1] and not rest.strip():
             opening = None
-    return opening[2] if opening else None
+    return "\n".join(proza), opening[2] if opening else None
 
 
 class Inventaris:
@@ -300,7 +306,7 @@ def controleer_instructiebestanden(inv: Inventaris) -> List[str]:
             fouten.append(f"{rel}: bevat de oude generatorkop — AGENTS.md is geen afgeleid bestand meer")
         if not pad.with_name("CLAUDE.md").is_file():
             fouten.append(f"{rel}: geen CLAUDE.md-stub ernaast — Claude Code leest deze AGENTS.md anders niet")
-        regel = onafgesloten_codeblok(tekst)
+        _, regel = splits_codeblokken(tekst)
         if regel:
             fouten.append(f"{rel}:{regel}: onafgesloten codeblok")
     for stub in stubs:
@@ -610,6 +616,33 @@ def controleer_configuratie(inv: Inventaris) -> List[str]:
     return fouten
 
 
+# De repo gebruikt inline Markdown-links. Ook een lokale linkdefinitie op één regel wordt gecontroleerd.
+PROCEDURELINK = re.compile(
+    r"(?:^ {0,3}\[[^]\n]+\]:[ \t]*|(?<![!\\])\[[^]\n]*\]\([ \t]*)"
+    r"(?:<([^>\n]+)>|((?:[^()\s<>]|\([^()\s<>]*\))+))", re.MULTILINE)
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?:[^\n]|\n(?![ \t]*\n))*?(?<!`)\1(?!`)")
+
+
+def controleer_skillmarkdown(root: Path, pad: Path) -> List[str]:
+    proza, opening = splits_codeblokken(lees_tekst(pad))
+    rel = pad.relative_to(root)
+    fouten = [f"{rel}:{opening}: onafgesloten codeblok"] if opening else []
+    # Een codevoorbeeld kan over meerdere regels lopen. Hou de regelnummers bruikbaar voor een foutmelding.
+    proza = CODE_SPAN.sub(lambda m: " " + "\n" * m.group().count("\n"), proza)
+    for link in PROCEDURELINK.finditer(proza):
+        url = link.group(1) or link.group(2)
+        if re.match(r"(?:[a-z][a-z0-9+.-]*:|/)", url, re.IGNORECASE):
+            continue
+        doel = unquote(re.split(r"[#?]", url, maxsplit=1)[0])
+        if not doel:  # Alleen een fragment of query in hetzelfde document.
+            continue
+        bestand = pad.parent / doel
+        if not bestand.is_file() or not bestand.resolve().is_relative_to(root.resolve()):
+            regel = proza.count("\n", 0, link.start()) + 1
+            fouten.append(f"{rel}:{regel}: lokaal linkdoel '{doel}' is geen bestand in de repository")
+    return fouten
+
+
 def controleer_skills(root: Path) -> List[str]:
     fouten = list(SYNC["verschillen"](root))
     bron = root / SYNC["BRON"]
@@ -617,10 +650,9 @@ def controleer_skills(root: Path) -> List[str]:
         if not (bron / naam / "SKILL.md").is_file():
             fouten.append(f"{naam}: verplichte skill ontbreekt in de bron ({SYNC['BRON']})")
     for basis in (SYNC["BRON"], SYNC["KOPIE"]):
-        for pad in sorted((root / basis).glob("*/SKILL.md")):
-            regel = onafgesloten_codeblok(lees_tekst(pad))
-            if regel:
-                fouten.append(f"{pad.relative_to(root)}:{regel}: onafgesloten codeblok")
+        for pad in sorted((root / basis).glob("*/**/*.md")):
+            if pad.is_file() and not pad.is_symlink():
+                fouten.extend(controleer_skillmarkdown(root, pad))
     return fouten
 
 

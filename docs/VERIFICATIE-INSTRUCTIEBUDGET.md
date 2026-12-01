@@ -8,15 +8,15 @@ De werkafspraken zelf staan in de AGENTS.md-bestanden en de skillbronnen.
 
 | Onderdelen | Vóór | Deze wijziging | Vast werkplafond | Bezet na wijziging | Vrij tot blokkade |
 |---|---:|---:|---:|---:|---:|
-| Root, bytes | 27.572 | 22.009 | 27.574 | 79,82% | 5.565 |
+| Root, bytes | 27.572 | 22.054 | 27.574 | 79,98% | 5.520 |
 | FunctionApp, bytes | 2.637 | 2.045 | 2.637 | 77,55% | 592 |
-| Langste keten, bytes | 30.211 | 24.056 | 30.213 | 79,62% | 6.157 |
+| Langste keten, bytes | 30.211 | 24.101 | 30.213 | 79,77% | 6.112 |
 | Root, regels | 193 | 140 | | | |
 | FunctionApp, regels | 16 | 14 | | | |
 
 De keten telt beide bestanden plus twee scheidingsbytes. De werkplafonds zijn strenger dan de structurele
 CI-maxima van 27, 4 en 30 KiB. Van de 32.768 bytes die de Codex-projectlader standaard beschikbaar stelt,
-gebruikt de keten nu 73,41% (was 92,20%). De reserve van één bestand kan alleen worden benut zolang ook de keten past.
+gebruikt de keten nu 73,55% (was 92,20%). De reserve van één bestand kan alleen worden benut zolang ook de keten past.
 
 1. **Meet op de beperking die vandaag werk tegenhoudt.** Een besparing van meer dan 1.024 bytes verplichtte
    tot verlaging van het CI-plafond. De nieuwe guard houdt de werkplafonds vast. Tot en met 80% is regulier
@@ -45,10 +45,10 @@ Codex ontdekt naam en beschrijving vooraf en laadt de volledige skill bij gebrui
 
 | Skill | Bron | Regels vóór → na | Bytes vóór → na |
 |---|---|---:|---:|
-| autonoom | gedeeld | 600 → 350 | 29.869 → 17.834 |
+| autonoom | gedeeld | 600 → 360 | 29.869 → 19.040 |
 | startdebug | gedeeld | 397 → 397 | 24.082 → 24.082 |
 | release | gedeeld | 285 → 285 | 14.229 → 14.229 |
-| sluitsessie | gedeeld | 257 → 257 | 13.088 → 13.088 |
+| sluitsessie | gedeeld | 257 → 257 | 13.088 → 13.123 |
 | review-codex-poller | gedeeld | 128 → 128 | 8.179 → 8.179 |
 | zelftest | alleen Claude | 225 → 225 | 10.810 → 10.810 |
 | supabase-check | alleen Claude | 123 → 123 | 6.291 → 6.291 |
@@ -93,6 +93,19 @@ fasen zijn in de hoofdinstructie terug te vinden. De controles op een productied
 overgeslagen actieve migratie of zonder live browserbewijs mag geen melding ‘productie gezond’ geven.
 Bevoegdheid voor de productiehandeling volgt de bestaande releaseprocedure.
 
+## Verwerking van reviewronde 1
+
+Claude Code heeft de oorspronkelijke afspraken onafhankelijk vergeleken op `1e088d7b`. De nummers
+hieronder verwijzen naar de [eerste review op de PR](https://github.com/Jaapbeus/Sportlink-wedstrijdzaken/pull/2061#issuecomment-7319338563).
+
+| Bevindingen | Wat nu getoetst kan worden |
+|---|---|
+| P2-1, P3-1 en P3-2 | De root noemt de toegestane labelsoorten. Een ontbrekende tool of onuitgevoerde check telt nooit als geslaagd. Gereedmelding vergt alle groene Actions en het toepasselijke bewijs, inclusief controle per deployjob. |
+| P2-2, P3-3 t/m P3-7 | De kern benoemt geaggregeerd lezen en rapporteren van MCP-logs, geen branchwissel in de hoofd-checkout, bijwerken van de eigen branch, de bevoegdheidsgrens van memory, publicatie na raadplegen van SECURITY en zelfstandig lezen van de publieke dataservice. |
+| P2-3, P3-9 | Stap F geldt vóór de merge naar main en blokkeert bij ieder rood of onbewezen punt. Fase 3.5 laat deze stap vooraf lezen. De deploycontrole in fase 3d gebruikt de selectie uit fase 0d op de merge-SHA van de productie-PR. De selectie is ook alleen-lezen bevestigd tegen de bestaande deploy van PR #2055. Voor een zelfstandig gestarte release blijft R6 een eigenaarspunt. Daar ontbreken de selectie op deze SHA en de expliciete controle van gegevens na inloggen. |
+| P2-4 | De guard controleert Markdown-codeblokken en lokale procedurelinks in de skillmappen. In een tijdelijke kopie van beide volledige bomen veroorzaakt een open codeblok in debug.md een fout in zowel bron als spiegel. Hernoem het bestand in beide bomen en de guard meldt twee gebroken links. Beide mutaties bleven met de oude guard groen, ook wanneer de synchronisatie slaagde. |
+| P3-8 | De Entra- en ontwikkelverwijzingen wijzen rechtstreeks naar de actuele gebruikersrollentest of de verificatielus vóór overdracht. Sluit- en debugprocedures verwijzen naar de uitvoerbare stap. |
+
 ## Reproduceren op de aangeboden commit
 
 Voer deze controles vanuit een schone checkout van de aangeboden SHA uit. Python 3.12 draait ook de
@@ -107,7 +120,7 @@ python3 scripts/ci/sync-skills.py
 python3 scripts/dev/controleer-instructielading.py
 ```
 
-- **Guard en negatieve tests.** Op de nulmeting slaagden 113 fixtures en werden alle 172 mutanten gedetecteerd. Op de kandidaat slaagden alle 112 fixtures en werden alle 174 mutanten gedetecteerd. De tests voor de verplichte verlaging zijn vervangen door tests voor waarschuwing en hergroei. De skillsynchronisatie en de registerguard slaagden.
+- **Guard en negatieve tests.** Op de nulmeting slaagden 113 fixtures en werden alle 172 mutanten gedetecteerd. Op de kandidaat slaagden alle 116 fixtures en werden alle 178 mutanten gedetecteerd. De tests voor de verplichte verlaging zijn vervangen door tests voor waarschuwing en hergroei. De skillsynchronisatie en de registerguard slaagden.
 - **Praktische onderhoudsproef.** Voeg in een tijdelijke kopie, direct onder de eerste kop, een regel van
   63 ASCII-letters plus newline toe aan de root en 95 plus newline aan FunctionApp. Draai de guard met
   precies dezelfde plafonds. Op de nulmeting geeft dit drie fouten en exit 1. Op de kandidaat geeft dit

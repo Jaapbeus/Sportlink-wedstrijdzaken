@@ -105,17 +105,27 @@ Lees productie-inhoud via `git show origin/main:<pad>`; wissel de hoofd-checkout
 
 ### 0d. Deploy-workflow op main verifiëren
 
+Bij de start toont `gh run list --branch main --workflow deploy.yml --limit 3` de recente workflowstatus.
+Voor het bewijs na een merge vul je `$prNr` in met het nummer van de gemergde productie-PR. Bepaal de
+merge-SHA uit die PR en zoek de door die push gestarte deployrun. Gebruik dezelfde selectie voor fase 3d en R6:
+
 ```powershell
-gh run list --branch main --workflow deploy.yml --limit 3 --json databaseId,headSha,status,conclusion
+$mergeSha = gh pr view $prNr --json state,baseRefName,mergeCommit --jq 'select(.state == "MERGED" and .baseRefName == "main") | .mergeCommit.oid'
+if ($LASTEXITCODE -ne 0 -or $mergeSha -notmatch '^[0-9a-f]{40}$') { throw 'Merge naar main niet vastgesteld.' }
+$runJson = gh run list --workflow deploy.yml --branch main --event push --commit $mergeSha --limit 2 --json databaseId,headSha,status,conclusion
+if ($LASTEXITCODE -ne 0) { throw 'Deployruns konden niet worden gelezen.' }
+$runs = @($runJson | ConvertFrom-Json)
 ```
 
-Lees bij de inventarisatie de laatste deployrun. Controleer na een merge de run voor de exacte
-merge-SHA. Is de run nog niet zichtbaar of loopt hij nog, controleer binnen drie minuten opnieuw.
-Volg de juiste run op de voorgrond en lees daarna de uitslag per job, ook na exitcode 0:
+Bij nul treffers herhaal je de zoekopdracht binnen drie minuten. Bij meerdere treffers, een andere SHA
+of een toegangsfout blijft de deploy onbevestigd. Volg uitsluitend de unieke bijbehorende run op de
+voorgrond en lees de jobs ook na exitcode 0:
 
 ```powershell
-gh run watch <run-id> --exit-status
-gh run view <run-id> --json jobs --jq '.jobs[] | {name,conclusion}'
+if ($runs.Count -ne 1 -or $runs[0].headSha -ne $mergeSha) { throw 'Geen unieke deployrun voor de merge-SHA.' }
+$runId = $runs[0].databaseId
+gh run watch $runId --exit-status
+gh run view $runId --json jobs --jq '.jobs[] | {name,conclusion}'
 ```
 
 Elke job moet slagen. Alleen de jobs van de inactieve databasetier mogen `skipped` zijn
@@ -276,11 +286,8 @@ nooit direct naar `main` of `develop`. Ontbreekt een upstream, leg die vast bij 
 
 ### 3d. Deploy-workflow opnieuw controleren na merges
 
-```powershell
-gh run list --branch main --workflow deploy.yml --limit 1
-```
-
-Controleer na elke merge naar `main` de deploy voor die SHA per job en verifieer de live GUI volgens fase 0d.
+Herhaal voor elke gemergde productie-PR de exacte selectie uit fase 0d (`deploy.yml`, `main`, `push`, de
+merge-SHA van die PR), de jobcontrole en de live browsercheck. Bewijs voor een andere run telt niet mee.
 
 ---
 
@@ -295,7 +302,10 @@ Controleer na elke merge naar `main` de deploy voor die SHA per job en verifieer
 
 Met `--release` van de eigenaar roep je de skill `release` aan en volg je de hele procedure
 (Claude Code: `Skill({ skill: "release" })`; Codex: lees de `release`-skill uit de repository).
-Geef `--dry-run` door als de eigenaar om een proefrun vroeg.
+Geef `--dry-run` door als de eigenaar om een proefrun vroeg. Lees bij aanvang van fase 3.5
+[Stap F van Implementatie](references/implementatie.md). Toets vóór de merge naar `main` alle punten aan
+de actuele release-head. Eén rood punt of ontbrekend bewijs blokkeert de merge. Gebruik bij R6 fase 0d
+voor de juiste deployrun, de uitslag per job en de live pagina met gegevens na login, vóór R7 (tag).
 
 > Tot #1470 stond hier een eigen releaseprocedure. Die was uit de pas gelopen met de werkelijkheid:
 > een rechtstreekse push naar `develop`, een versiebump in twee van de drie csproj's, geen

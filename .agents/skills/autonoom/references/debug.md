@@ -32,4 +32,4 @@ Invoke-RestMethod http://localhost:7094/api/health
 ```
 
 Na elke FunctionApp C#-wijziging in Fase 2 → FunctionApp opnieuw starten (geen hot reload).
-BlazorAdmin hot reload via `dotnet watch` — draait automatisch bij Stap 2B als Start-Debug al liep.
+Als Start-Debug al draait, gebruikt BlazorAdmin hot reload via `dotnet watch`. Volg voor de buildvolgorde `docs/VERIFICATIE-SCRIPTS.md`, *Verificatielus vóór overdracht*.

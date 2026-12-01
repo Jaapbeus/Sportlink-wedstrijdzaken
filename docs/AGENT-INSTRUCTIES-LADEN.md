@@ -33,6 +33,11 @@ In Claude Code 2.1.332 kan de start vanuit `FunctionApp/` de bovenliggende
 rootregels in de context, lees vóór elke actie `../AGENTS.md`. Zie de
 [laadproef op beide startlocaties](VERIFICATIE-INSTRUCTIEBUDGET.md).
 
+Bij review van #2061 gaf `/context` in een worktree onder de tijdelijke sessiemap van Claude
+geen projectbestanden terug. Dezelfde commit in een detached worktree buiten die sessiemap
+slaagde. Herhaal de proef vanaf zo’n worktree als geen Project-rijen zichtbaar zijn. Registreer
+de eerste uitkomst als onbewezen.
+
 ### Codex ([AGENTS.md-handleiding](https://learn.chatgpt.com/docs/agent-configuration/agents-md))
 
 - **Project:** `AGENTS.md` van de projectroot naar de werkmap, achter elkaar geplakt; het meest specifieke bestand

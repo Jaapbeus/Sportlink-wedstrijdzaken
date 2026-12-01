@@ -287,8 +287,8 @@ niet bij de Function App. De taak *"SPA redirect URI toevoegen voor de nieuwe ho
 is daarom niet nodig — tenzij het testpad van §6.4 een tijdelijke localhost-URI nodig heeft.
 `scripts/azure/Configure-EntraApp.ps1` raakt geen redirect-URI's.
 
-Daarna: de verplichte 3-user-test (admin / user / geen rol) per AGENTS.md en
-[ENTRA-AUTH-BEHEER.md](ENTRA-AUTH-BEHEER.md), in een verse incognito-sessie. Die test kan pas ná
+Doorloop daarna in een verse incognito-sessie de verplichte
+[gebruikersrollentest](ENTRA-AUTH-BEHEER.md#verificatie--gebruikersrollentest-verplicht-na-elke-auth-wijziging). Die test kan pas ná
 FLEX-07 (er moet code op de app staan), maar Easy Auth zelf staat dan al aan.
 
 ---

@@ -381,12 +381,57 @@ class AgentInstructiesTests(unittest.TestCase):
             self.schrijf(root, f"{basis}/skills/autonoom/SKILL.md", "Tekst\n```\n### Vervolg\n")
         self.assertEqual(len(guard["controleer"](root)), 2)
 
+    def test_procedure_met_losse_fence_in_identieke_bomen_is_rood(self):
+        root = self.fixture()
+        for basis in (".agents", ".claude"):
+            self.schrijf(root, f"{basis}/skills/autonoom/references/debug.md", "Debug\n~~~bash\nls\n")
+        self.assertEqual(guard["controleer"](root), [
+            ".agents/skills/autonoom/references/debug.md:2: onafgesloten codeblok",
+            ".claude/skills/autonoom/references/debug.md:2: onafgesloten codeblok"])
+
+    def test_hernoemde_procedure_in_beide_skillbomen_is_rood(self):
+        root = self.fixture()
+        for basis in (".agents", ".claude"):
+            map_ = f"{basis}/skills/autonoom"
+            self.schrijf(root, f"{map_}/SKILL.md", "Lees [Debug](references/debug.md).\n")
+            oud = self.schrijf(root, f"{map_}/references/debug.md", "Procedure.\n")
+            oud.rename(oud.with_name("debuggen.md"))
+        fouten = guard["controleer"](root)
+        self.assertEqual(len(fouten), 2)
+        for basis in (".agents", ".claude"):
+            self.assertIn(f"{basis}/skills/autonoom/SKILL.md:1: lokaal linkdoel 'references/debug.md' "
+                          "is geen bestand in de repository", fouten)
+
+    def test_links_in_verdere_procedures_en_claude_only_worden_lokaal_opgelost(self):
+        root = self.fixture()
+        map_ = ".claude/skills/zelftest/references"
+        self.schrijf(root, f"{map_}/stap (1).md", "Procedure.\n")
+        tekst = ('Lees [stap](../stap%20(1).md?raw=1#volgorde).\n'
+                 '[procedure]: <../stap (1).md> "Volgende"\n'
+                 '[buiten](https://voorbeeld.nl/ontbreekt.md) [anker](#stappen)\n'
+                 'Code: `[x](mist.md)` en ``[x](mist.md) `x` ``.\n'
+                 'Meerregelige code `voorbeeld\n[x](mist.md)`.\n'
+                 '`````md\n[x](mist.md)\n`````\n'
+                 '    [voorbeeld](mist.md)\n')
+        self.schrijf(root, f"{map_}/diep/start.md", tekst)
+        self.assertEqual(guard["controleer"](root), [])
+        self.schrijf(root, f"{map_}/diep/start.md", tekst + "[procedure]: <../ander bestand.md>\n")
+        self.assertIn("lokaal linkdoel '../ander bestand.md'", self.fouten(root))
+
+    def test_procedurelink_naar_bestaand_bestand_buiten_de_repo_is_rood(self):
+        root = self.fixture()
+        pad = root / ".claude/skills/zelftest/SKILL.md"
+        with tempfile.TemporaryDirectory() as buiten:
+            doel = self.schrijf(Path(buiten), "procedure.md", "Ander project.\n")
+            pad.write_text(f"[Procedure]({os.path.relpath(doel, pad.parent)})\n", encoding="utf-8")
+            self.assertIn("geen bestand in de repository", self.fouten(root))
+
     def test_fencelengte_en_type(self):
-        check = guard["onafgesloten_codeblok"]
-        self.assertIsNone(check("````text\n```\n~~~~\n````\n"))
-        self.assertEqual(check("````text\n```\n"), 1)
-        self.assertIsNone(check("~~~text\n```\n~~~\n"))
-        self.assertIsNone(check("Een inline ``` is geen codeblok.\n"))
+        check = guard["splits_codeblokken"]
+        self.assertIsNone(check("````text\n```\n~~~~\n````\n")[1])
+        self.assertEqual(check("````text\n```\n")[1], 1)
+        self.assertIsNone(check("~~~text\n```\n~~~\n")[1])
+        self.assertIsNone(check("Een inline ``` is geen codeblok.\n")[1])
 
     # ── leeg / witruimte (#1580: uitschakelen van de leegtecontrole liet alle tests slagen) ───────
     def test_lege_root_agents_md_wordt_geweigerd(self):

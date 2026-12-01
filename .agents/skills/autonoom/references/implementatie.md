@@ -86,27 +86,30 @@ remote-delete of terugdraaien van andermans werk. Een rode Security Gate blokkee
 **Stap F — Controle vóór een release of hotfix naar `main`**
 
 Elke merge naar `main` activeert de productiedeploy. Een feature volgt de zelfmergeregel naar `develop`.
-Gebruik deze checklist als voorbereiding op de door de eigenaar gestarte `/release` (fase 3.5).
+Deze checklist is verplicht vóór iedere merge naar `main` binnen de door de eigenaar gestarte `/release` (fase 3.5).
 Laat de andere agent een hotfix op de actuele head-SHA reviewen en verwerk de bevindingen. De release zelf volgt de one-shotprocedure.
 
 ```
-□ Alle vereiste CI-checks op de actuele head geslaagd, inclusief Security Gate en CodeQL
+□ CI volledig groen op de actuele head: alle Actions-checks gecontroleerd, inclusief geslaagde Security Gate en CodeQL.
+  Alleen een aantoonbaar niet-toepasselijke job mag `skipped` zijn.
 □ Geen hardcoded club-identifiers: scan op resourcenamen, tenant/client IDs,
   Azure URLs, SWA-URLs, domeinnamen
     → gh pr diff <nr> | grep -iE "(func-|swa-|\.azurewebsites\.|\.database\.windows\.|[0-9a-f]{8}-[0-9a-f]{4})"
     → Resultaat leeg? ✅ | Iets gevonden? ❌ fix eerst
 □ Geen persoonsgegevens in gewijzigde code/docs/comments (namen, e-mailadressen)
-□ CHANGELOG [Unreleased] bevat een entry voor dit issue
+□ CHANGELOG bevat de entry voor dit issue onder [Unreleased], na de versieafsluiting in R4 onder het juiste releaseversienummer.
 □ Geen nieuwe betaalde Azure-resources toegevoegd (kosten check)
 □ API-responses bevatten geen velden die e-mail/telefoon/naam lekken naar de client
   (controleer gewijzigde Function-bestanden — zoek op: EmailAdres, Telefoonnummer,
    naam-velden in SQL-queries die als JSON teruggaan)
 ```
 
+Eén rood, openstaand of onbewezen punt blokkeert de merge naar `main`. Een overgeslagen Security Gate blokkeert ook.
 Bij een rode Security Gate of AVG-schending stop je en meld je het. Herstel een gewone buildfout op de
 eigen branch en controleer de nieuwe push, of behoud de draft-PR voor het eigenaarsbesluit.
 Na een groene checklist voert alleen de geautoriseerde `/release` de procedure voor de merge naar
-`main` uit. Volg na de merge fase 0d van `/autonoom` en R6 van `/release` voor het deploybewijs.
+`main` uit. Gebruik bij R6 de exacte runselectie en jobcontrole uit fase 0d van `/autonoom`. Verifieer in de
+live Admin GUI ook de pagina met gegevens na login. Ontbrekend bewijs blokkeert de tag en de succesmelding.
 
 > **Nooit hier zelf `gh issue close` aanroepen (#1295).** Dat sluiten hoort bij een version-tag op
 > `main` en gebeurt automatisch via `close-released-issues.yml` — die workflow verwijdert ook de
