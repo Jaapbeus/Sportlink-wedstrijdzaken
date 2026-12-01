@@ -1472,11 +1472,21 @@ jobs:
           ./scripts/ci/check-rls-enabled.sh
 
           psql -v ON_ERROR_STOP=1 -c "ALTER TABLE his.matches DISABLE ROW LEVEL SECURITY;"
-          if ./scripts/ci/check-rls-enabled.sh; then
+          rls_status=0
+          rls_uitvoer=$(./scripts/ci/check-rls-enabled.sh 2>&1) || rls_status=$?
+          if [ "$rls_status" -eq 0 ]; then
             echo "::error::check-rls-enabled.sh bleef groen terwijl his.matches geen RLS had (#1698): de guard bewaakt his niet."
             exit 1
           fi
-          echo "Negatieve controle geslaagd: de guard wordt rood op een his-tabel zonder RLS."
+
+          verwachte_fout='::error::Tabellen zonder Row-Level Security (AGENTS.md, Supabase #1198): his.matches'
+          guard_fouten=$(printf '%s\n' "$rls_uitvoer" | grep '^::error::' || true)
+          if [ "$rls_status" -ne 1 ] || [ "$guard_fouten" != "$verwachte_fout" ]; then
+            printf '%s\n' "$rls_uitvoer" | sed 's/^/RLS-guard | /'
+            echo "::error::Onverwachte uitkomst van de negatieve RLS-controle (#1698), exitcode $rls_status."
+            exit 1
+          fi
+          echo "Negatieve controle geslaagd: de RLS-guard wees precies his.matches af."
 
           POSTGRES_CONNECTION_STRING="$CONN" dotnet run --project Database.Postgres.Cli/Database.Postgres.Cli.csproj --configuration Release -- --ensure-his-tables
           ./scripts/ci/check-rls-enabled.sh

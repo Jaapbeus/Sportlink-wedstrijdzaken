@@ -962,6 +962,10 @@ hebben gekregen, dus een grep over de migratiemap kan dit niet beantwoorden.
 | `check-rls-enabled.sh` | Elke tabel in `public`/`avg`/`planner`/`his`/`stg` heeft `relrowsecurity` (AGENTS.md, Supabase #1198; `his`/`stg` sinds #1698, CI na `--ensure-his-tables`) | Eén of meer tabellen zonder RLS, met de exacte `ALTER TABLE`-regel als oplossing in de uitvoer |
 | `check-splinter-lints.sh` | Supabase's eigen linter (splinter), vastgepind op commit-SHA + SHA-256 | `rls_disabled_in_public`, `policy_exists_rls_disabled`, `security_definer_view`, `function_search_path_mutable`, `duplicate_index` |
 
+De negatieve CI-proef zet RLS uit op `his.matches` in de wegwerpdatabase en verwacht
+exitcode 1 met precies die tabel als overtreding. De verwachte afwijzing staat in de joblog.
+Een afwijkende guard-uitkomst of een mislukte controle vóór de proef of na herstel maakt de job rood.
+
 Verbinding via de standaard libpq-variabelen — **niet** via `POSTGRES_CONNECTION_STRING`, want dat
 is de Npgsql-keyword-vorm die `psql` niet begrijpt:
 

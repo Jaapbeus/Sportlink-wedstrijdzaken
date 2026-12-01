@@ -22,6 +22,9 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 - De gedeelde werkinstructies van Codex en Claude Code hebben ruimte voor onderhoud. CI waarschuwt boven 80% en blokkeert bij overschrijding van de vaste plafonds. De autonome workflow laadt fase-instructies wanneer ze nodig zijn (#2060).
 
+### Fixed
+- De negatieve RLS-zelftest in CI accepteert alleen de verwachte afwijzing van `his.matches`. Een geslaagde proef geeft geen rode GitHub-annotation meer (#2056).
+
 ## [3.21.0.0] — 2026-12-01
 
 ### Added
