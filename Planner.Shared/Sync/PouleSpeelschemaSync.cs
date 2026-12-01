@@ -129,6 +129,13 @@ public static class PouleSpeelschemaSync
         {
             return await haalIndeling(poulecode, cts.Token).WaitAsync(limiet.Value, budget.Klok);
         }
+        catch (TimeoutException)
+        {
+            // De harde wachtgrens kan eerder aflopen dan de annuleringstimer van het token (Codex-review #2048 ronde 2):
+            // annuleer dan zelf, zodat de uitgaande aanroep niet doorloopt tot zijn eigen client-time-out.
+            cts.Cancel();
+            throw;
+        }
         catch (OperationCanceledException) when (cts.IsCancellationRequested)
         {
             // De eigen tijdsgrens, ook als de aanroep een gewone OperationCanceledException gooit: een mislukte poule.
