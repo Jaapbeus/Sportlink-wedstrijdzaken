@@ -22,8 +22,14 @@ public sealed class TeamRoosterResponse
     public string? Categorie { get; set; }
     public bool CategorieIsStandaard { get; set; }
 
-    /// <summary>standaard | sportlink | handmatig.</summary>
+    /// <summary>standaard | handmatig. Een leeg veld is B (standaard), ook als Sportlink "A-cat" meldt (eigenaarsbesluit).</summary>
     public string? CategorieBron { get; set; }
+
+    /// <summary>
+    /// Alleen een hint: de competitienaam in Sportlink draagt de markering "A-cat" terwijl de categorie niet handmatig
+    /// is ingesteld. Verandert de beoordeling niet; de pagina toont het zodat de beheerder de categorie kan zetten.
+    /// </summary>
+    public bool SportlinkMeldtCategorieA { get; set; }
     public string? Spoor { get; set; }
     public string? Regio { get; set; }
 
@@ -43,6 +49,12 @@ public sealed class TeamRoosterResponse
     public string? AanvangstijdAanwijzing { get; set; }
     public DateTimeOffset? DekkingBijgewerktOp { get; set; }
     public List<TeamRoosterDagDto> Speeldagen { get; set; } = [];
+
+    /// <summary>
+    /// Alle wedstrijden die als te verzetten wedstrijd gekozen kunnen worden: geplande toekomstige wedstrijden op elke
+    /// weekdag (ook buiten de vaste speeldag) en afgelaste wedstrijden zonder nieuwe datum, op datum gesorteerd.
+    /// </summary>
+    public List<TeamRoosterWedstrijdDto> KiesbareWedstrijden { get; set; } = [];
     public List<TeamRoosterWedstrijdDto> AfgelastZonderNieuweDatum { get; set; } = [];
     public List<TeamRoosterWedstrijdDto> Gestaakt { get; set; } = [];
     public List<string> VeldNogTeControleren { get; set; } = [];

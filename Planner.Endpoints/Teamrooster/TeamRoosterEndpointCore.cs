@@ -15,6 +15,9 @@ public sealed class TeamCategorieAanvraag
 public sealed class TeamSnipperdagAanvraag
 {
     public bool? Gebruikt { get; set; }
+
+    /// <summary>Seizoen in de vorm "2026/2027" dat de pagina toont; leeg = het seizoen waarin vandaag valt.</summary>
+    public string? Seizoen { get; set; }
 }
 
 /// <summary>
