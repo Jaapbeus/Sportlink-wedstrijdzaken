@@ -6,6 +6,7 @@ using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
 using FunctionApp.Postgres.Admin;
 using FunctionApp.Postgres.Infrastructure;
+using FunctionApp.Postgres.Sportlink;
 
 namespace FunctionApp.Postgres.Sync;
 
@@ -43,7 +44,7 @@ public static class SyncFunction
             {
                 var toWeekOffset = await PostgresSeasonHelper.GetSeasonEndWeekOffsetAsync(log);
                 return (-1, toWeekOffset);
-            }, log, clubCode, () => PostgresSeasonHelper.EnsureSeasonsAsync(log));
+            }, log, clubCode, () => PostgresSeasonHelper.EnsureSeasonsAsync(log), context: context);
 
             // #1081: een run met mislukte deelstappen mag niet als Success eindigen. Het
             // invocatie-overzicht in de portal toonde acht dagen 'Success 8 · Error 0' terwijl er
@@ -126,7 +127,7 @@ public static class SyncFunction
                             log.LogInformation("Default mode: weekOffset {From} to {To}", fromWeekOffset, toWeekOffset);
                         venster = (fromWeekOffset, toWeekOffset);
                         return venster;
-                    }, log, beforeWindow: () => PostgresSeasonHelper.EnsureSeasonsAsync(log));
+                    }, log, beforeWindow: () => PostgresSeasonHelper.EnsureSeasonsAsync(log), context: context);
                     return SyncMatchesAntwoordCore.Bepaal(uitkomst, venster.From, venster.To,
                         $"Sync voltooid. WeekOffset-bereik: {venster.From} tot {venster.To}.");
                 }
@@ -147,10 +148,10 @@ public static class SyncFunction
 
     /// <summary>Geeft de uitkomst met de mislukte fases terug (#1081, #1779).</summary>
     internal static async Task<SyncUitkomst> RunConfiguredSyncAsync(int fromWeekOffset, int toWeekOffset,
-        ILogger log, SyncLogWriter? syncLog = null, PostgresSyncStagingLease? acquiredLease = null)
+        ILogger log, SyncLogWriter? syncLog = null, PostgresSyncStagingLease? acquiredLease = null, FunctionContext? context = null)
     {
         if (syncLog is null)
-            return await RunTrackedSyncAsync(fromWeekOffset, toWeekOffset, log);
+            return await RunTrackedSyncAsync(() => Task.FromResult((fromWeekOffset, toWeekOffset)), log, context: context);
 
         await PostgresAppSettings.LoadSettingsAsync(log);
         var clubCode = PostgresAppSettings.GetSetting("clubCode")
@@ -171,16 +172,15 @@ public static class SyncFunction
         return await PostgresSyncPipeline.RunSyncAsync(
             fromWeekOffset, toWeekOffset,
             canonicalSportlinkApiUrl, $"clientId={sportlinkClientId}",
-            clubCode, connectionString, log, syncLog: syncLog, acquiredLease: acquiredLease);
+            clubCode, connectionString, log, syncLog: syncLog, acquiredLease: acquiredLease,
+            teamFaseClubClient: context is null || string.Equals(clubCode, "ALLSTARS", StringComparison.OrdinalIgnoreCase)
+                ? null : SportlinkEndpointSupport.ClientVoorTimer(context, log, "teamfasen"));
     }
-
-    private static async Task<SyncUitkomst> RunTrackedSyncAsync(int fromWeekOffset, int toWeekOffset, ILogger log, string? loadedClubCode = null)
-        => await RunTrackedSyncAsync(() => Task.FromResult((fromWeekOffset, toWeekOffset)), log, loadedClubCode);
 
     internal static async Task<SyncUitkomst> RunTrackedSyncAsync(
         Func<Task<(int FromWeekOffset, int ToWeekOffset)>> buildWindow, ILogger log,
         string? loadedClubCode = null, Func<Task>? beforeWindow = null,
-        string? connectionStringOverride = null)
+        string? connectionStringOverride = null, FunctionContext? context = null)
     {
         if (loadedClubCode is null)
             await PostgresAppSettings.LoadSettingsAsync(log);
@@ -199,7 +199,7 @@ public static class SyncFunction
             async () => { await SyncLogRepository.CleanupAllAsync(DateTime.UtcNow); },
             (id, outcome, attempt, incomplete) => SyncJobsRepository.MarkOutcomeAsync(id, outcome, attempt, incomplete),
             (id, succeeded, error, attempt) => SyncJobsRepository.MarkCompletedAsync(id, succeeded, error, attempt),
-            writer => RunConfiguredSyncAsync(fromWeekOffset, toWeekOffset, log, writer, stagingLease),
+            writer => RunConfiguredSyncAsync(fromWeekOffset, toWeekOffset, log, writer, stagingLease, context),
             global::Planner.Endpoints.Sync.SyncQueuedJobCore.SafeFailureMessage));
     }
 

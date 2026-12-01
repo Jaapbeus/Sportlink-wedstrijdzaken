@@ -1,3 +1,4 @@
+using Planner.Shared.Integrations.SportlinkClub;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Planner.Shared.Sync;
@@ -22,9 +23,9 @@ internal static partial class SportlinkSyncPipeline
     internal static async Task<SyncUitkomst> RunSyncAsync(
         int fromWeekOffset, int toWeekOffset,
         string sportlinkApiUrl, string sportlinkClientId,
-        ILogger log, SyncLogWriter? syncLog = null)
+        ILogger log, SyncLogWriter? syncLog = null, ISportlinkClubClient? teamFaseClubClient = null)
         => await RunSyncWithSeasonWindowAsync(
-            () => Task.FromResult((fromWeekOffset, toWeekOffset)), sportlinkApiUrl, sportlinkClientId, log, syncLog: syncLog);
+            () => Task.FromResult((fromWeekOffset, toWeekOffset)), sportlinkApiUrl, sportlinkClientId, log, syncLog: syncLog, teamFaseClubClient: teamFaseClubClient);
 
     /// <summary>
     /// Builds a default or manual window only after the shared-staging lease and per-club season
@@ -36,7 +37,7 @@ internal static partial class SportlinkSyncPipeline
         ILogger log,
         Func<DateOnly>? bepaalVandaag = null,
         SyncLogWriter? syncLog = null,
-        SqlServerSyncStagingLease? acquiredLease = null)
+        SqlServerSyncStagingLease? acquiredLease = null, ISportlinkClubClient? teamFaseClubClient = null)
     {
         var uitkomst = new SyncUitkomst();
         // #1779: één herhaalbudget voor alle dataservice-GET's van deze run (begrenst een brede storing).
@@ -75,7 +76,7 @@ internal static partial class SportlinkSyncPipeline
             reasonCode: SyncLogReporting.ReconciliationReason(reconciliationSkipped, reconciliationFailed));
 
         await SyncLogReporting.BeginPhaseAsync(syncLog, "canonicalisatie");
-        var canonicalisatieFailed = !await RefreshTeamCanonicalisatieAsync(clubCode, log);
+        var (primaireTeamsGelukt, canonicalisatieFailed) = await RefreshTeamCanonicalisatieAsync(clubCode, log);
         await SyncLogReporting.CompletePhaseAsync(syncLog, "canonicalisatie", SyncLogReporting.StatusForPartialFailure(canonicalisatieFailed),
             reasonCode: SyncLogReporting.ReasonForFailure(canonicalisatieFailed, "operation_failed"));
 
@@ -84,6 +85,10 @@ internal static partial class SportlinkSyncPipeline
         // This SQL Server tier has no sync-time planner-view generation step. The regular
         // expired-plan cleanup remains an independent required operation, with its original failure semantics.
         await Planner.PlannerDataAccess.MarkeerVervallenGeplandeWedstrijdenAsync(log);
+
+        if (!uitkomst.GedeeltelijkMislukt && primaireTeamsGelukt && !reconciliationFailed)
+            uitkomst.Registreer("teamfasen", !await TeamFaseSyncRepository.VerwerkAsync(
+                SystemUtilities.DatabaseConfig.ConnectionString, clubCode, teamFaseClubClient, log));
 
         if (!uitkomst.GedeeltelijkMislukt)
             await AppSettings.SaveLastSyncTimestampAsync(log);
@@ -153,7 +158,7 @@ internal static partial class SportlinkSyncPipeline
         await CreateStagingTable.ExecuteAsync("teams");
         try
         {
-            var volledig = await FetchAndStoreTeamsAsync($"{sportlinkApiUrl}/teams?{sportlinkClientId}", clubCode, log, budget: budget,
+            var volledig = await FetchAndStoreTeamsAsync($"{sportlinkApiUrl}/teams?{sportlinkClientId}&competitieperiode=ALLES", clubCode, log, budget: budget,
                 fetched: async count => { setFetched(count); await SyncLogReporting.ReportProgressAsync(syncLog, "teams", fetched: count); });
             log.LogInformation("TEAMS - GET endpoint=/teams");
             // #1558 R1-F1: een lege of ontbrekende respons is geen geldige snapshot; dat telt als
@@ -269,12 +274,12 @@ internal static partial class SportlinkSyncPipeline
         return (teams, matches, details);
     }
 
-    private static async Task<bool> RefreshTeamCanonicalisatieAsync(string clubCode, ILogger log)
+    private static async Task<(bool PrimaireTeamsGelukt, bool FaseMislukt)> RefreshTeamCanonicalisatieAsync(string clubCode, ILogger log)
     {
         var failed = false;
         try
         {
-            await TeamResolution.TeamCanonicalisatieService.RefreshAsync(clubCode, log);
+            failed = (await TeamResolution.TeamCanonicalisatieService.RefreshAsync(clubCode, log)).Fouten > 0;
         }
         catch (Exception ex)
         {
@@ -284,6 +289,7 @@ internal static partial class SportlinkSyncPipeline
             log.LogError(ex, "TEAMS CANONICALISATIE - mislukt voor club {ClubCode}", clubCode);
         }
 
+        var primaireTeamsGelukt = !failed;
         // AllStars FC (#756) heeft geen eigen Sportlink-sync — zijn his.teams-rijen komen uit de
         // PostDeployment-demodata-seed, niet uit deze pipeline. Zonder deze aanroep blijft dbo.Teams
         // voor de democlub voor altijd leeg, terwijl her/matches wel gevuld zijn: de teamdropdown in de
@@ -293,7 +299,7 @@ internal static partial class SportlinkSyncPipeline
         {
             try
             {
-                await TeamResolution.TeamCanonicalisatieService.RefreshAsync(AllstarsClubCode, log);
+                failed |= (await TeamResolution.TeamCanonicalisatieService.RefreshAsync(AllstarsClubCode, log)).Fouten > 0;
             }
             catch (Exception ex)
             {
@@ -301,7 +307,7 @@ internal static partial class SportlinkSyncPipeline
                 log.LogError(ex, "TEAMS CANONICALISATIE - mislukt voor democlub ALLSTARS");
             }
         }
-        return !failed;
+        return (primaireTeamsGelukt, failed);
     }
 
     /// <summary>#2045: <c>/poule-indeling</c> van één poule; zelfde HTTP-pad (herhaalbudget, nooit de URL loggen) als de andere aanroepen.</summary>

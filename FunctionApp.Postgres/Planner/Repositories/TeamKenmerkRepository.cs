@@ -11,7 +11,7 @@ namespace FunctionApp.Postgres.Planner.Repositories;
 /// doordeweekse dagen, KNVB-regio, categorie A/B per team en de snipperdagvlag per team en seizoen. Er wordt niet
 /// bewaard wie een vlag zette (AVG). Elke schrijfactie is gescoped op <c>clubcode</c>.
 /// </summary>
-internal static class TeamKenmerkRepository
+internal static partial class TeamKenmerkRepository
 {
     /// <summary>Speeldag, doordeweekse dagen en KNVB-regio van de club; zonder rij de kolomdefaults (zaterdag, uit, geen regio).</summary>
     internal static async Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync(string connectionString, string clubCode)
@@ -39,28 +39,53 @@ internal static class TeamKenmerkRepository
     }
 
     /// <summary>Alle actieve teams met hun categorie en de snipperdagvlag van het gegeven seizoen ("" = geen seizoen: nooit gebruikt).</summary>
-    internal static async Task<List<TeamKenmerkDto>> HaalKenmerkenOpAsync(string connectionString, string clubCode, string seizoen)
+    internal static async Task<List<TeamKenmerkDto>> HaalKenmerkenOpAsync(
+        string connectionString, string clubCode, string seizoen, int? teamId = null)
     {
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
-        return await TeamRoosterRepository.LeesAsync(conn, @"
-            SELECT t.teamid, t.teamnaam, t.leeftijdscategorie, t.categorie, COALESCE(s.gebruikt, FALSE), k.regio
+        return await HaalKenmerkenOpAsync(conn, null, clubCode, seizoen, teamId);
+    }
+
+    internal static async Task<List<TeamKenmerkDto>> HaalKenmerkenOpAsync(NpgsqlConnection conn,
+        NpgsqlTransaction? tx, string clubCode, string seizoen, int? teamId = null)
+    {
+        return await TeamRoosterRepository.LeesAsync(conn, """
+            SELECT t.teamid, t.teamnaam, t.leeftijdscategorie, COALESCE(v.handmatigecategorie, t.categorie),
+                   COALESCE(s.gebruikt, false), k.regio, v.categoriekeuze, v.regiokeuze, a.knvbstandaardregio,
+                   (SELECT json_agg(h ORDER BY h.fase DESC NULLS LAST, h.deelnamesleutel, h.versie DESC)::text
+                      FROM (SELECT f.deelnamesleutel, f.versie, f.poulecode, f.competitie, f.klasse, f.poule,
+                                   f.fase, f.reeks, f.categorie, f.categoriebron, f.organiserenddistrict, f.kalenderregio,
+                                   f.regiobron, f.definitief, f.eersteduel, f.laatsteduel, f.wedstrijdcode,
+                                   f.geldigvanafutc, f.geldigtotutc, f.geldigtotutc IS NOT NULL AS vervangen
+                              FROM public.teamfaseindeling f
+                             WHERE f.clubcode=t.clubcode AND f.teamid=t.teamid AND f.seizoen=@seizoen) h),
+                   EXISTS (SELECT 1 FROM public.teamfaseindeling WHERE clubcode=@clubcode)
               FROM public.teams t
+              LEFT JOIN public.teamfasekeuze v ON v.clubcode=t.clubcode AND v.teamid=t.teamid AND v.seizoen=@seizoen
               LEFT JOIN public.teamkalenderregio k ON k.clubcode=t.clubcode AND k.teamid=t.teamid AND k.seizoen=@seizoen
-              LEFT JOIN public.teamsnipperdag s
-                     ON s.clubcode = t.clubcode AND s.teamid = t.teamid AND s.seizoen = @seizoen
-             WHERE t.clubcode = @clubcode AND t.isactief = TRUE
-             ORDER BY t.teamnaam",
-            p => { p.AddWithValue("clubcode", clubCode); p.AddWithValue("seizoen", seizoen); },
-            r => new TeamKenmerkDto
+              LEFT JOIN public.teamsnipperdag s ON s.clubcode=t.clubcode AND s.teamid=t.teamid AND s.seizoen=@seizoen
+              LEFT JOIN public.appsettings a ON a.clubcode=t.clubcode
+             WHERE t.clubcode=@clubcode AND (@teamid IS NULL AND t.isactief OR t.teamid=@teamid)
+             ORDER BY t.teamnaam
+            """,
+            p =>
             {
-                TeamId = r.GetInt32(0),
-                Teamnaam = r.GetString(1),
-                LeeftijdsCategorie = r.IsDBNull(2) ? null : r.GetString(2),
-                Categorie = r.IsDBNull(3) ? null : r.GetString(3).Trim(),
-                KalenderRegio = r.IsDBNull(5) ? null : r.GetString(5),
-                SnipperdagGebruikt = r.GetBoolean(4),
-            });
+                p.AddWithValue("clubcode", clubCode);
+                p.AddWithValue("seizoen", seizoen);
+                p.AddWithValue("teamid", NpgsqlDbType.Integer, (object?)teamId ?? DBNull.Value);
+            }, r =>
+            {
+                string? Tekst(int i) => r.IsDBNull(i) ? null : r.GetString(i);
+                var team = new TeamKenmerkDto
+                {
+                    TeamId = r.GetInt32(0), Teamnaam = r.GetString(1), LeeftijdsCategorie = Tekst(2),
+                    Categorie = Tekst(3)?.Trim(), SnipperdagGebruikt = r.GetBoolean(4), KalenderRegio = Tekst(5),
+                    CategorieKeuze = Tekst(6), RegioKeuze = Tekst(7), Historie = TeamFaseKenmerken.LeesHistorie(Tekst(9))
+                };
+                TeamFaseKenmerkbeleid.BepaalActueel(team, Tekst(8), r.GetBoolean(10));
+                return team;
+            }, tx);
     }
 
     /// <summary>Zet de categorie ("A", "B" of null = niet ingesteld); false als het team niet bij deze club hoort.</summary>
@@ -103,23 +128,12 @@ internal static class TeamKenmerkRepository
         return await cmd.ExecuteScalarAsync() as string;
     }
 
-    internal static async Task<bool> ZetRegioAsync(string connectionString, string clubCode, int teamId, string seizoen, string? regio)
-    {
-        await using var conn = new NpgsqlConnection(connectionString);
-        await conn.OpenAsync();
-        const string wis = @"WITH team AS (SELECT teamid FROM public.teams WHERE teamid=@teamid AND clubcode=@clubcode),
-            gewist AS (DELETE FROM public.teamkalenderregio WHERE clubcode=@clubcode AND teamid IN (SELECT teamid FROM team)
-            AND seizoen=@seizoen) SELECT EXISTS(SELECT 1 FROM team)";
-        const string bewaar = @"WITH gewijzigd AS (
-            INSERT INTO public.teamkalenderregio (clubcode,teamid,seizoen,regio)
-            SELECT clubcode,teamid,@seizoen,@regio FROM public.teams WHERE teamid=@teamid AND clubcode=@clubcode
-            ON CONFLICT (clubcode,teamid,seizoen) DO UPDATE SET regio=EXCLUDED.regio RETURNING teamid)
-            SELECT EXISTS(SELECT 1 FROM gewijzigd)";
-        await using var cmd = new NpgsqlCommand(regio is null ? wis : bewaar, conn);
-        BindTeamSeizoen(cmd.Parameters, clubCode, teamId, seizoen);
-        if (regio is not null) cmd.Parameters.AddWithValue("regio", regio);
-        return await cmd.ExecuteScalarAsync() is true;
-    }
+    internal static Task<bool> ZetRegioAsync(string connectionString, string clubCode, int teamId, string seizoen, string? regio)
+        => ZetFaseKeuzeAsync(connectionString, clubCode, teamId, seizoen, new TeamFaseKeuzeAanvraag
+        {
+            RegioKeuze = regio is null ? "clubstandaard" : "handmatig",
+            KalenderRegio = regio
+        });
 
     private static void BindTeamSeizoen(NpgsqlParameterCollection p, string clubCode, int teamId, string seizoen)
     {

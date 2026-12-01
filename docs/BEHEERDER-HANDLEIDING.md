@@ -1391,17 +1391,15 @@ Het vakje *Snipperdag gebruikt dit seizoen* in de kop mag alleen een beheerder o
 
 ### Teamkenmerken (`/instellingen/teamkenmerken`)
 
-In de groep WZ Instellingen (`menu.instellingen.teamkenmerken`). Per team stelt u de **categorie** (A of B) in; leeg
-telt als B en staat als *B (standaard)*. Een handmatige keuze wint van de categorie die uit de Sportlink-
-competitietekst volgt. Daarnaast het vakje *Snipperdag gebruikt* (per team en seizoen). Kies **Opslaan** per rij.
-Wijzigen kan alleen een beheerder of wedstrijdzaken; anderen krijgen een melding.
+Kies het seizoen bij **WZ Instellingen → Teamkenmerken**. Per bondsteam ziet u de laatste gepubliceerde reguliere indeling, met fase of reeks, klasse, categorie en KNVB-kalender. Open de historie om een vorige fase of een gecorrigeerde versie te bekijken. **Te controleren** toont onder meer ontbrekend bewijs, conflicterende categorieën en een verschil tussen uw keuze en Sportlink.
 
-Kies boven het teamgrid het seizoen. Onder **KNVB-kalender** volgt elk team standaard de regio uit de clubinstellingen.
-Kies bijvoorbeeld **Oost** voor team 6 in 2026/2027 en sla de rij op. Bij een clubstandaard West gebruiken de overige
-teams West. In het volgende seizoen volgt ook team 6 weer de clubstandaard, tenzij u daar opnieuw een regio kiest.
-Met **Volg clubstandaard** wist u een eerdere keuze. Het teamrooster toont de gebruikte regio naast het kalenderspoor.
-**Alleen afwijkingen** toont teams met een opgeslagen regio die afwijkt van de clubstandaard. Sla gewijzigde rijen op
-of kies **Wijzigingen verwerpen** voordat u van seizoen wisselt. Voor Oost 2026/2027 is senioren categorie B, schema 12, beschikbaar.
+Met **Sportlink volgen** verandert een kenmerk mee bij een nieuwe indeling. U kiest dit apart voor categorie en kalender. Een bestaande handmatige A/B of regiokeuze blijft geldig. Tot de eerste fase-import van de club gebruiken teams zonder regiokeuze nog de ingestelde clubkalender. Bij expliciet volgen toont het overzicht de regio zodra daar bewijs voor is. Met **Volg clubstandaard** gebruikt het team voor dat seizoen de kalender uit de clubinstellingen. Sla de gewijzigde rij op. Het vakje **Snipperdag gebruikt** geldt afzonderlijk per team en seizoen.
+
+Open **Dekking van de teamindelingen** voor de aantallen per veld. U ziet hoeveel waarden bekend zijn, welke overeenkomen met een handmatige keuze en waar een verschil of ontbrekende bron zit.
+
+Als eerder al waarden zijn ingevoerd, open dan **Bestaande waarden uit Sportlink laten volgen**. Controleer de teamnamen en de overeenkomende waarden, selecteer de gewenste velden en bevestig de selectie. Een afwijkende of later vastgezette keuze blijft buiten deze overname. Bij een inmiddels gewijzigde fase vraagt het scherm u de selectie opnieuw te bekijken.
+
+Het teamrooster gebruikt de indeling die bij de gekozen wedstrijd hoort. Als een veld nog geen bewijs heeft, kunt u de historie raadplegen of voor dat seizoen zelf een waarde vastleggen. De nachtelijke synchronisatie controleert een nieuwe fase ook wanneer er nog geen eerste duel is gespeeld. Het organiserende district kan later beschikbaar komen.
 
 ### Clubspeeldag en doordeweekse data (`/instellingen`, App instellingen)
 

@@ -96,6 +96,15 @@ internal static class SportlinkClubHttp
         }
     }
 
+    internal static DateTimeOffset? LeesRetryAfterUtc(HttpResponseMessage response)
+    {
+        if (response.StatusCode != System.Net.HttpStatusCode.TooManyRequests) return null;
+        var retry = response.Headers.RetryAfter;
+        if (retry?.Delta is not { } duur) return retry?.Date?.ToUniversalTime();
+        var nu = DateTimeOffset.UtcNow;
+        return duur <= DateTimeOffset.MaxValue - nu ? nu + duur : DateTimeOffset.MaxValue;
+    }
+
     /// <summary>De drie Navajo-headers + Bearer-token die élke Sportlink Club-aanroep draagt
     /// (docs/SPORTLINK-WEB-EXTENSION.md §6.2) — één plek in plaats van acht kopieën (#1122).</summary>
     internal static void ZetSportlinkHeaders(HttpRequestMessage request, string entityName, string token)

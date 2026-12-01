@@ -108,10 +108,10 @@ internal sealed class SportlinkWedstrijdLezer
     public async Task<SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>> GetMatchProgramOverviewAsync(
         string functioneleRol,
         DateOnly datum,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, SportlinkVerzoekbudget? budget = null)
     {
         return await _transport.ExecuteWithTokenRetryAsync(functioneleRol, RetryBeleid.Lezen,
-            (token, ct) => FetchMatchProgramOverviewRawAsync(datum, token, ct), cancellationToken);
+            (token, ct) => FetchMatchProgramOverviewRawAsync(datum, token, ct), cancellationToken, budget);
     }
 
     private async Task<SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>> FetchMatchProgramOverviewRawAsync(
@@ -121,12 +121,12 @@ internal sealed class SportlinkWedstrijdLezer
         {
             var datumStr = datum.ToString("yyyy-MM-dd");
             var url = $"{MatchProgramOverviewEndpoint}?DateFrom={datumStr}&DateTo={datumStr}";
-            var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
             ZetSportlinkHeaders(request, "competition/match/MatchProgramOverview", token);
 
             // #1387: dit endpoint is gedocumenteerd traag (12+s) — eigen, ruimere timeout in plaats
             // van DefaultCallTimeout, zie ReverseLookupCallTimeout.
-            var response = await VerstuurMetTimeoutAsync(ct => _httpClient.SendAsync(request, ct), ReverseLookupCallTimeout, cancellationToken);
+            using var response = await VerstuurMetTimeoutAsync(ct => _httpClient.SendAsync(request, ct), ReverseLookupCallTimeout, cancellationToken);
 
             if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
                 return new SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>(
@@ -137,7 +137,8 @@ internal sealed class SportlinkWedstrijdLezer
                 // Alleen de status, nooit de body: die kan wedstrijd-/teamgegevens bevatten (CISO-regel, #1122).
                 _logger.LogWarning("MatchProgramOverview endpoint gaf {StatusCode}", response.StatusCode);
                 return new SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>(
-                    SportlinkClubCallStatus.SportlinkFout, null, $"MatchProgramOverview endpoint gaf {response.StatusCode}", (int)response.StatusCode);
+                    SportlinkClubCallStatus.SportlinkFout, null, $"MatchProgramOverview endpoint gaf {response.StatusCode}", (int)response.StatusCode)
+                    { OpnieuwVanafUtc = SportlinkClubHttp.LeesRetryAfterUtc(response) };
             }
 
             var json = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -155,9 +156,9 @@ internal sealed class SportlinkWedstrijdLezer
 
                 entries = JsonSerializer.Deserialize<List<SportlinkMatchProgramEntry>>(arrayItems.GetRawText(), JsonOptions);
             }
-            catch (JsonException ex)
+            catch (JsonException)
             {
-                _logger.LogWarning(ex, "JSON deserialisatie fout voor MatchProgramOverview endpoint");
+                _logger.LogWarning("JSON deserialisatie fout voor MatchProgramOverview endpoint");
                 return new SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>(
                     SportlinkClubCallStatus.SportlinkFout, null, "JSON deserialisatie fout", (int)response.StatusCode);
             }
@@ -165,19 +166,19 @@ internal sealed class SportlinkWedstrijdLezer
             return new SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>(
                 SportlinkClubCallStatus.Ok, entries ?? new List<SportlinkMatchProgramEntry>(), null, (int)response.StatusCode);
         }
-        catch (TaskCanceledException ex)
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            _logger.LogWarning(ex, "MatchProgramOverview endpoint timeout");
+            _logger.LogWarning("MatchProgramOverview endpoint timeout");
             return new SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>(SportlinkClubCallStatus.NetwerkFout, null, "Timeout bij MatchProgramOverview endpoint", null);
         }
-        catch (HttpRequestException ex)
+        catch (HttpRequestException)
         {
-            _logger.LogWarning(ex, "MatchProgramOverview endpoint netwerk fout");
+            _logger.LogWarning("MatchProgramOverview endpoint netwerk fout");
             return new SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>(SportlinkClubCallStatus.NetwerkFout, null, "Netwerk fout bij MatchProgramOverview endpoint", null);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            _logger.LogWarning(ex, "Onverwachte fout bij MatchProgramOverview endpoint");
+            _logger.LogWarning("Onverwachte fout bij MatchProgramOverview endpoint ({Fouttype})", ex.GetType().Name);
             return new SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>(SportlinkClubCallStatus.SportlinkFout, null, "Onverwachte fout bij MatchProgramOverview endpoint", null);
         }
     }

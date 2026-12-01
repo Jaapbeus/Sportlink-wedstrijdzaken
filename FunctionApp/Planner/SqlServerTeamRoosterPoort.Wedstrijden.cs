@@ -34,7 +34,10 @@ public sealed partial class SqlServerTeamRoosterPoort
         cmd.CommandText = $@"
             SELECT CAST(m.[kaledatum] AS DATE), m.[aanvangstijd], m.[thuisteam], m.[uitteam], m.[competitiesoort],
                    m.[status], m.[competitie], m.[klasse], m.[poule], m.[accommodatie], m.[veld], m.[wedstrijd],
-                   CAST(m.[wedstrijdcode] AS BIGINT)
+                   CAST(m.[wedstrijdcode] AS BIGINT),
+                   (SELECT CASE WHEN MIN(d.PouleCode)=MAX(d.PouleCode) THEN CAST(MIN(d.PouleCode) AS BIGINT) END
+                      FROM his.matchdetails d WHERE d.InternCode=m.wedstrijdcode AND d.MatchDate=CAST(m.kaledatum AS DATE)
+                       AND {ClubScope.HisFilter("d")}) AS PouleCode
             FROM [his].[matches] m
             WHERE CAST(m.[kaledatum] AS DATE) BETWEEN @van AND @tot
               AND {teamFilter}
@@ -57,7 +60,7 @@ public sealed partial class SqlServerTeamRoosterPoort
                 isThuis ? ThuisUit.Thuis : ThuisUit.Uit, isThuis ? uitTeam : thuisTeam,
                 SportlinkWedstrijdVertaling.Soort(Tekst(reader, 4)), SportlinkWedstrijdVertaling.Status(Tekst(reader, 5)),
                 Tekst(reader, 6), Tekst(reader, 7), Tekst(reader, 8), Tekst(reader, 10), Tekst(reader, 9),
-                Tekst(reader, 11), false));
+                Tekst(reader, 11), false) { PouleCode = reader.IsDBNull(13) ? null : reader.GetInt64(13) });
         }
 
         return resultaat;

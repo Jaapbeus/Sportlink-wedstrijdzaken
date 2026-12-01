@@ -3,7 +3,7 @@
   "info": {
     "title": "Sportlink Wedstrijdzaken API",
     "description": "API voor het beheer van wedstrijden, veldplanning en club-instellingen.\n\n## Beveiliging\n\nEén beveiligingsschema:\n\n- **easyAuth** — Azure Easy Auth Bearer token (Entra ID) in de `Authorization`-header, vereist\n  voor alle endpoints behalve `/health`; gedetailleerde healthinformatie is admin-only. De rolcontrole gebeurt server-side, met vier niveaus:\n  `admin` (`EasyAuthHelper.RequireAdmin`, via de wrappers `AdminEndpoint.ExecuteAsync` /\n  `ExecuteZonderDatabaseAsync`) voor de meeste `/beheer/`-, `/planner/`- en\n  `/test/`-endpoints (waaronder het feedbackoverzicht `/beheer/feedback`) — sinds #1350 óók voor `/postgres/sync-matches` en `/sync-matches`;\n  `admin` óf `user` (`AdminEndpoint.ExecuteAuthenticatedAsync`, #1330) voor `/planner/veldbezetting`\n  (#1400), de drie `/feedback/`-endpoints (#764: elke ingelogde gebruiker mag feedback geven), de twee Sportlink-viewing-endpoints (`GET /sportlink/match/{wedstrijdcode}` en\n  `.../public-match-id`, #1400) en de drie Teambegeleiding-lookup/doorstuur-endpoints; op\n  **beide** tiers identiek `Wedstrijdzaken` óf `admin` (`EasyAuthHelper.RequireWedstrijdzaken`,\n  beide poorten sinds #1400) voor de Sportlink-mutatie-endpoints (`PUT`/`POST` onder\n  `/sportlink/`), via `SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync`. Netto: een gewone\n  `user` (zonder `Wedstrijdzaken`, zonder `admin`) kan Planning en het Sportlink-paneel bekijken\n  maar geen Sportlink-mutatie triggeren; dat laatste vereist `Wedstrijdzaken` óf `admin`. Lokaal\n  alleen omzeild met de expliciete schakelaar `LOCAL_AUTH_BYPASS=true`; in Azure wordt die\n  geweigerd (#1700).\n\nZonder token volgt `401`. Met een geldig token maar zonder de vereiste rol volgt `403` met\n`{ \"error\": \"Forbidden: vereiste rol ontbreekt\" }`.\n\n## Tiers\n\nAlle endpoints bestaan sinds #1266 op beide databasetiers, met één uitzondering: de handmatige\nsynchronisatie heet `/postgres/sync-matches` op de Postgres-tier (productie) en\n`/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.\n\nAlle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.\n",
-    "version": "3.21.1.0",
+    "version": "3.21.2.0",
     "contact": {
       "name": "Sportlink Wedstrijdzaken",
       "url": "https://github.com/jaapbeus/Sportlink-wedstrijdzaken"
@@ -1041,7 +1041,7 @@
       },
       "TeamKenmerk": {
         "type": "object",
-        "description": "Categorie en snipperdagvlag van één team (#2032).",
+        "description": "Opgeslagen keuzes, effectieve waarden en gepubliceerde indelingen van één clubteam in het gevraagde seizoen.",
         "properties": {
           "teamId": {
             "type": "integer"
@@ -1055,20 +1055,143 @@
           },
           "categorie": {
             "type": "string",
-            "nullable": true,
-            "enum": [
-              "A",
-              "B"
-            ],
-            "description": "Handmatige categorie; null telt als B (standaard)."
+            "nullable": true
+          },
+          "kalenderRegio": {
+            "type": "string",
+            "nullable": true
+          },
+          "categorieKeuze": {
+            "type": "string",
+            "nullable": true
+          },
+          "regioKeuze": {
+            "type": "string",
+            "nullable": true
+          },
+          "effectieveCategorie": {
+            "type": "string",
+            "nullable": true
+          },
+          "categorieBron": {
+            "type": "string",
+            "nullable": true
+          },
+          "effectieveRegio": {
+            "type": "string",
+            "nullable": true
+          },
+          "regioBron": {
+            "type": "string",
+            "nullable": true
+          },
+          "teControleren": {
+            "type": "boolean"
           },
           "snipperdagGebruikt": {
             "type": "boolean"
           },
+          "actieveIndeling": {
+            "type": "object",
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TeamFaseIndeling"
+              }
+            ]
+          },
+          "historie": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamFaseIndeling"
+            }
+          }
+        }
+      },
+      "TeamFaseIndeling": {
+        "type": "object",
+        "description": "Reguliere deelname inclusief de afzonderlijke bronnen van categorie en kalender. Een vervangen versie blijft in de historie.",
+        "properties": {
+          "deelnameSleutel": {
+            "type": "string"
+          },
+          "versie": {
+            "type": "integer"
+          },
+          "pouleCode": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "competitie": {
+            "type": "string",
+            "nullable": true
+          },
+          "klasse": {
+            "type": "string",
+            "nullable": true
+          },
+          "poule": {
+            "type": "string",
+            "nullable": true
+          },
+          "fase": {
+            "type": "integer",
+            "nullable": true
+          },
+          "reeks": {
+            "type": "string",
+            "nullable": true
+          },
+          "categorie": {
+            "type": "string",
+            "nullable": true
+          },
+          "categorieBron": {
+            "type": "string",
+            "nullable": true
+          },
+          "organiserendDistrict": {
+            "type": "string",
+            "nullable": true
+          },
           "kalenderRegio": {
             "type": "string",
-            "nullable": true,
-            "description": "Expliciete regiokeuze voor dit seizoen. Bij ontbreken volgt het team de clubregio."
+            "nullable": true
+          },
+          "regioBron": {
+            "type": "string",
+            "nullable": true
+          },
+          "definitief": {
+            "type": "boolean"
+          },
+          "eersteDuel": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "laatsteDuel": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "wedstrijdcode": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "geldigVanafUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "geldigTotUtc": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "vervangen": {
+            "type": "boolean"
           }
         }
       },
@@ -1113,9 +1236,11 @@
             "type": "string",
             "enum": [
               "standaard",
-              "handmatig"
+              "handmatig",
+              "sportlink",
+              "knvb"
             ],
-            "description": "`handmatig` als een beheerder A of B instelde, anders `standaard` (leeg veld = B). Ook als Sportlink de\nmarkering \"A-cat\" meldt blijft een leeg veld B (standaard); zie `sportlinkMeldtCategorieA`.\n"
+            "description": "Herkomst voor de geselecteerde indeling. Standaard B duidt op ontbrekend categoriebewijs."
           },
           "sportlinkMeldtCategorieA": {
             "type": "boolean",
@@ -6206,6 +6331,9 @@
           "404": {
             "$ref": "#/components/responses/NotFound"
           },
+          "409": {
+            "description": "De gekozen wedstrijdcode heeft tegenstrijdige actieve registraties of meerdere clubseizoenen omvatten de wedstrijddag."
+          },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
           }
@@ -8616,6 +8744,234 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/beheer/teams/{teamId}/fasekeuze": {
+      "put": {
+        "tags": [
+          "beheer"
+        ],
+        "operationId": "zetTeamFaseKeuze",
+        "summary": "Bepaal per kenmerk de bron voor één team en seizoen",
+        "security": [
+          {
+            "easyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "seizoen"
+                ],
+                "description": "Geef minstens één keuze op. Geef bij handmatig ook de bijbehorende waarde op. Een weggelaten keuze behoudt de bestaande instelling.",
+                "properties": {
+                  "seizoen": {
+                    "type": "string",
+                    "example": "2026/2027"
+                  },
+                  "categorieKeuze": {
+                    "type": "string",
+                    "enum": [
+                      "sportlink",
+                      "handmatig"
+                    ]
+                  },
+                  "categorie": {
+                    "type": "string",
+                    "enum": [
+                      "A",
+                      "B"
+                    ]
+                  },
+                  "regioKeuze": {
+                    "type": "string",
+                    "enum": [
+                      "sportlink",
+                      "handmatig",
+                      "clubstandaard"
+                    ]
+                  },
+                  "kalenderRegio": {
+                    "type": "string",
+                    "enum": [
+                      "West",
+                      "Noord",
+                      "Oost",
+                      "Zuid",
+                      "Landelijk",
+                      "LandelijkJeugd"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Keuze opgeslagen",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "teamId": {
+                      "type": "integer"
+                    },
+                    "seizoen": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/beheer/teams/faseovername": {
+      "put": {
+        "tags": [
+          "beheer"
+        ],
+        "operationId": "volgBevestigdeTeamIndelingen",
+        "summary": "Laat geselecteerde overeenkomende oudere waarden voortaan Sportlink volgen",
+        "security": [
+          {
+            "easyAuth": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "seizoen",
+                  "teams"
+                ],
+                "properties": {
+                  "seizoen": {
+                    "type": "string",
+                    "example": "2026/2027"
+                  },
+                  "teams": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 500,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "teamId",
+                        "deelnameSleutel",
+                        "versie"
+                      ],
+                      "description": "Geef de uit de voorvertoning gekozen categorie en/of kalenderregio mee.",
+                      "properties": {
+                        "teamId": {
+                          "type": "integer"
+                        },
+                        "deelnameSleutel": {
+                          "type": "string",
+                          "minLength": 64,
+                          "maxLength": 64
+                        },
+                        "versie": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "categorie": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "A",
+                            "B",
+                            null
+                          ]
+                        },
+                        "kalenderRegio": {
+                          "type": "string",
+                          "nullable": true,
+                          "enum": [
+                            "West",
+                            "Noord",
+                            "Oost",
+                            "Zuid",
+                            "Landelijk",
+                            "LandelijkJeugd",
+                            null
+                          ]
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Aantal gewijzigde teams. Een identieke herhaling levert nul op.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "gewijzigdeTeams": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "409": {
+            "description": "De indeling of beheerkeuze is na het openen van de voorvertoning gewijzigd. Lees de gegevens opnieuw."
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"

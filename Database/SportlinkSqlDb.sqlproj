@@ -113,6 +113,9 @@
     <Build Include="dbo\Tables\KnvbKalenderSpoorDag.sql" />
     <Build Include="dbo\Tables\KnvbKalenderVersie.sql" />
     <Build Include="dbo\Tables\TeamSnipperdag.sql" />
+    <Build Include="dbo\Tables\TeamFaseIndeling.sql" />
+    <Build Include="dbo\Tables\TeamFaseKeuze.sql" />
+    <Build Include="dbo\Tables\TeamFaseDistrictCache.sql" />
     <Build Include="dbo\Tables\TeamKalenderRegio.sql" />
     <Build Include="dbo\Tables\PouleSpeelschema.sql" />
     <Build Include="dbo\Tables\Teams.sql" />

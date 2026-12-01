@@ -1,4 +1,5 @@
 using BlazorAdmin.Models;
+using Planner.Shared.Teamrooster;
 using BlazorAdmin.Services;
 
 namespace BlazorAdmin.Tests;
@@ -154,6 +155,9 @@ internal static class AdminApiPadenAanroepen
             ("ZetOnbekendeTeamTekstStatusAsync", () => c.Leren.ZetOnbekendeTeamTekstStatusAsync(3, "afgehandeld")),
             ("GetTeamRoosterAsync", () => c.Planning.GetTeamRoosterAsync(7, 123456, "2026-10-03", 8)),
             ("GetKalenderInstellingenAsync", () => c.Teams.GetKalenderInstellingenAsync("2026/2027")),
+            ("ZetTeamFaseKeuzeAsync", () => c.Teams.ZetTeamFaseKeuzeAsync(7, new TeamFaseKeuzeAanvraag
+                { Seizoen = "2026/2027", RegioKeuze = "clubstandaard" })),
+            ("VolgBevestigdeIndelingenAsync", () => c.Teams.VolgBevestigdeIndelingenAsync(new("2026/2027", []))),
             ("ZetTeamKalenderRegioAsync", () => c.Teams.ZetTeamKalenderRegioAsync(7, "2026/2027", null)),
             ("GetTeamKenmerkenAsync", () => c.Teams.GetTeamKenmerkenAsync()),
             ("ZetTeamCategorieAsync", () => c.Teams.ZetTeamCategorieAsync(7, "A")),

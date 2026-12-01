@@ -8,7 +8,7 @@ namespace FunctionApp.Postgres.Sync;
 
 internal static partial class PostgresSyncPipeline
 {
-    private static async Task RondAfNaMergeAsync(string connectionString, string clubCode, ILogger log, SyncLogWriter? syncLog)
+    private static async Task<bool> RondAfNaMergeAsync(string connectionString, string clubCode, ILogger log, SyncLogWriter? syncLog)
     {
         await SyncLogReporting.BeginPhaseAsync(syncLog, "planner-view");
         try
@@ -24,11 +24,13 @@ internal static partial class PostgresSyncPipeline
         }
 
         await SyncLogReporting.BeginPhaseAsync(syncLog, "canonicalisatie");
-        var failed = !await CanonicaliseerBestEffortAsync(connectionString, clubCode, clubCode, log);
+        var primairGelukt = await CanonicaliseerBestEffortAsync(connectionString, clubCode, clubCode, log);
+        var failed = !primairGelukt;
         if (!clubCode.Equals("ALLSTARS", StringComparison.OrdinalIgnoreCase))
             failed |= !await CanonicaliseerBestEffortAsync(connectionString, "ALLSTARS", "democlub ALLSTARS", log);
         await SyncLogReporting.CompletePhaseAsync(syncLog, "canonicalisatie", failed ? "partial" : "succeeded",
             reasonCode: failed ? "operation_failed" : null);
+        return primairGelukt;
     }
 
     private static async Task<bool> ReconcileVerdwenenAsync(
@@ -82,8 +84,7 @@ internal static partial class PostgresSyncPipeline
     {
         try
         {
-            await TeamResolution.TeamCanonicalisatieService.RefreshAsync(connectionString, clubCode, log);
-            return true;
+            return (await TeamResolution.TeamCanonicalisatieService.RefreshAsync(connectionString, clubCode, log)).Fouten == 0;
         }
         catch (Exception ex)
         {

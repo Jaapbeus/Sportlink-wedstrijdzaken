@@ -1,4 +1,5 @@
 using BlazorAdmin.Services;
+using Planner.Shared.Teamrooster;
 using Microsoft.AspNetCore.Components;
 
 namespace BlazorAdmin.Pages;
@@ -14,7 +15,10 @@ public partial class Teamkenmerken : ClubSelectorPageBase
     private string? _seizoen;
     private List<string> _seizoenen = [];
     private string? _clubRegio;
+    private TeamKenmerkenOverzicht? _overzicht;
+    private bool _bulkBezig;
     private bool _alleenAfwijkingen;
+    private bool _alleenControleren;
     private string _zoek = "";
     private readonly LookupGeneratieGuard _loadGuard = new();
 
@@ -34,7 +38,8 @@ public partial class Teamkenmerken : ClubSelectorPageBase
     }
 
     private IEnumerable<TeamkenmerkRij> ZichtbareRijen => _rijen.Where(r =>
-        (!_alleenAfwijkingen || r.Opgeslagen.KalenderRegio is { } regio && regio != _clubRegio)
+        (!_alleenAfwijkingen || r.Opgeslagen.EffectieveRegio is { } regio && regio != _clubRegio)
+        && (!_alleenControleren || r.Opgeslagen.TeControleren)
         && r.Opgeslagen.Teamnaam.Contains(_zoek.Trim(), StringComparison.OrdinalIgnoreCase));
 
     protected override Task OnInitializedAsync() => LaadAsync();
@@ -45,6 +50,7 @@ public partial class Teamkenmerken : ClubSelectorPageBase
     {
         var clubCode = ClubSelector.SelectedClubCode;
         var generatie = _loadGuard.Start(clubCode);
+        _bulkBezig = false;
         _laden = true;
         _fout = null;
         var result = await Api.GetKalenderInstellingenAsync(seizoen);
@@ -52,6 +58,7 @@ public partial class Teamkenmerken : ClubSelectorPageBase
 
         if (result.Success && result.Data is { } overzicht)
         {
+            _overzicht = overzicht;
             _seizoen = overzicht.Seizoen;
             _seizoenen = overzicht.Seizoenen;
             _clubRegio = overzicht.ClubRegio;
@@ -71,52 +78,62 @@ public partial class Teamkenmerken : ClubSelectorPageBase
     /// </summary>
     private async Task OpslaanAsync(TeamkenmerkRij rij)
     {
-        if (!rij.IsGewijzigd || rij.Bezig) return;
+        if (!rij.IsGewijzigd || rij.Bezig || _bulkBezig) return;
         var clubCode = ClubSelector.SelectedClubCode;
         rij.Bezig = true;
         rij.Fout = null;
         rij.Melding = null;
         var teamId = rij.Opgeslagen.TeamId;
         var seizoen = _seizoen;
-        var categorieOpgeslagen = false;
-        var snipperOpgeslagen = false;
-
-        if (rij.CategorieGewijzigd)
+        if (seizoen is null)
         {
-            var r = await Api.ZetTeamCategorieAsync(teamId, rij.CategorieVoorOpslaan);
-            if (IsClubGewisseld(clubCode)) return;
-            if (!r.Success)
+            FoutBijRij(rij, 400, "Kies eerst een seizoen.");
+            return;
+        }
+
+        bool Verouderd() => IsClubGewisseld(clubCode) || _seizoen != seizoen || !_rijen.Contains(rij);
+        var faseGewijzigd = rij.CategorieGewijzigd || rij.RegioGewijzigd;
+        if (faseGewijzigd)
+        {
+            var keuze = rij.MaakFaseKeuze(seizoen);
+            var result = await Api.ZetTeamFaseKeuzeAsync(teamId, keuze);
+            if (Verouderd()) return;
+            if (!result.Success)
             {
-                FoutBijRij(rij, r.StatusCode, r.ErrorMessage);
+                FoutBijRij(rij, result.StatusCode, result.ErrorMessage);
                 return;
             }
-            categorieOpgeslagen = true;
+            rij.NeemOpgeslagenKeuzeOver(keuze);
         }
+        string? snipperFout = null;
         if (rij.SnipperdagGewijzigd)
         {
-            var r = await Api.ZetTeamSnipperdagAsync(teamId, rij.SnipperdagGebruikt, seizoen);
-            if (IsClubGewisseld(clubCode)) return;
-            if (!r.Success)
-            {
-                // Een al opgeslagen categorie blijft staan; alleen de rest wordt teruggezet.
-                rij.MarkeerOpgeslagen(categorieOpgeslagen, false);
-                FoutBijRij(rij, r.StatusCode, r.ErrorMessage);
-                return;
-            }
-            snipperOpgeslagen = true;
+            var result = await Api.ZetTeamSnipperdagAsync(teamId, rij.SnipperdagGebruikt, seizoen);
+            if (Verouderd()) return;
+            if (result.Success) rij.MarkeerOpgeslagen(false, true);
+            else snipperFout = TeamkenmerkRij.FoutTekst(result.StatusCode, result.ErrorMessage);
         }
-
-        rij.MarkeerOpgeslagen(categorieOpgeslagen, snipperOpgeslagen);
-        if (rij.RegioGewijzigd && seizoen is not null)
+        if (faseGewijzigd)
         {
-            var r = await Api.ZetTeamKalenderRegioAsync(teamId, seizoen, rij.RegioVoorOpslaan);
-            if (IsClubGewisseld(clubCode)) return;
-            if (!r.Success)
+            var ververs = await Api.GetKalenderInstellingenAsync(seizoen);
+            if (Verouderd()) return;
+            var actueel = ververs.Data?.Teams.SingleOrDefault(t => t.TeamId == teamId);
+            if (actueel is null)
             {
-                FoutBijRij(rij, r.StatusCode, r.ErrorMessage);
+                _fout = "De fasekeuze is opgeslagen. Ververs de pagina om de actuele indeling op te halen."
+                    + (snipperFout is null ? "" : " " + snipperFout);
                 return;
             }
-            rij.Opgeslagen.KalenderRegio = rij.RegioVoorOpslaan;
+            var index = _rijen.IndexOf(rij);
+            rij = new TeamkenmerkRij(actueel);
+            _rijen[index] = rij;
+            if (_overzicht?.Teams.FindIndex(t => t.TeamId == teamId) is >= 0 and var teamIndex)
+                _overzicht.Teams[teamIndex] = actueel;
+        }
+        if (snipperFout is not null)
+        {
+            FoutBijRij(rij, 0, snipperFout);
+            return;
         }
         rij.Bezig = false;
         rij.Melding = "Opgeslagen";

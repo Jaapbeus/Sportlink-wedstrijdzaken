@@ -195,7 +195,7 @@ public class TeamRoosterHulpklassenTests
         dagen.Add(Dag(D1.AddDays(-14), voorstelbaar: false, doordeweeks: false, rang: null));
         return new TeamRoosterResultaat
         {
-            Team = "ALLSTARS JO11-1", Seizoen = S2627, CategorieIsStandaard = standaard, Dagen = dagen,
+            Team = "ALLSTARS JO11-1", Seizoen = S2627, Regio = "West", CategorieIsStandaard = standaard, Dagen = dagen,
         };
     }
 
@@ -225,5 +225,6 @@ public class TeamRoosterHulpklassenTests
         RoosterVoorstellen.Kies(Resultaat(true, 3), 3, true).Should().BeEmpty();
         RoosterVoorstellen.Kies(Resultaat(true, 3), 3, false).Should().HaveCount(3);
         RoosterVoorstellen.Kies(Resultaat(false, 3), 3, true).Should().HaveCount(3);
+        RoosterVoorstellen.Kies(Resultaat(false, 3) with { Regio = null }, 3, true).Should().BeEmpty();
     }
 }

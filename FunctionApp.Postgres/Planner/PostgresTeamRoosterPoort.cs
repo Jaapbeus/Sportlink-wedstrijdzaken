@@ -44,14 +44,17 @@ public sealed class PostgresTeamRoosterPoort : ITeamRoosterPoort
     public Task<SpoorKalender?> HaalKalenderOpAsync(string seizoen, string regio, string spoor)
         => TeamRoosterRepository.HaalKalenderOpAsync(_connectionString, seizoen, regio, spoor);
 
+    public async Task<TeamKenmerkDto?> HaalTeamKenmerkOpAsync(int teamId, string seizoen)
+        => (await TeamKenmerkRepository.HaalKenmerkenOpAsync(_connectionString, _clubCode, seizoen, teamId)).SingleOrDefault();
+
     public Task<string?> HaalTeamRegioOpAsync(int teamId, string seizoen)
         => TeamKenmerkRepository.HaalTeamRegioOpAsync(_connectionString, _clubCode, teamId, seizoen);
 
     public Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync()
         => TeamKenmerkRepository.HaalClubInstellingenOpAsync(_connectionString, _clubCode);
 
-    public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team)
-        => PouleSpeelschemaRepository.HaalSpeelschemaOpAsync(_connectionString, _clubCode, team);
+    public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team, long? pouleCode = null)
+        => PouleSpeelschemaRepository.HaalSpeelschemaOpAsync(_connectionString, _clubCode, team, pouleCode);
 
     public Task<IReadOnlyList<string>> HaalTeamSpeeldagenOpAsync(RoosterTeam team)
         => TeamSpeeldagRepository.HaalSpeeldagenOpAsync(_connectionString, _clubCode, team);

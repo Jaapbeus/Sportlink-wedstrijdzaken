@@ -101,9 +101,19 @@ public class TeamroosterContractTests
     [Fact]
     public void Kenmerk_ElkServerveldKomtAan()
     {
-        const string json = """
-            { "teamId": 7, "teamnaam": "ALLSTARS JO11-1", "leeftijdsCategorie": "Onder 12",
-              "categorie": "A", "snipperdagGebruikt": true, "kalenderRegio": "Oost" }
+        const string fase = """
+            {"deelnameSleutel":"voorbeeld","versie":2,"pouleCode":20,"competitie":"Onder 13","klasse":"1e klasse",
+             "poule":"12","fase":2,"reeks":"najaar","categorie":"B","categorieBron":"sportlink",
+             "organiserendDistrict":"District Oost","kalenderRegio":"Oost","regioBron":"sportlink","definitief":true,
+             "eersteDuel":"2026-09-12","laatsteDuel":"2026-10-10","wedstrijdcode":100,
+             "geldigVanafUtc":"2026-09-01T04:00:00Z","geldigTotUtc":"2026-10-15T04:00:00Z","vervangen":true}
+            """;
+        var json = $$"""
+            { "teamId":7, "teamnaam":"ALLSTARS JO13-1","leeftijdsCategorie":"Onder 13",
+              "categorie":"A","snipperdagGebruikt":true,"kalenderRegio":"West","regioKeuze":"handmatig",
+              "categorieKeuze":"handmatig","effectieveCategorie":"A","categorieBron":"handmatig",
+              "effectieveRegio":"West","regioBron":"handmatig","teControleren":true,
+              "actieveIndeling":{{fase}}, "historie":[{{fase}}] }
             """;
         var rij = JsonSerializer.Deserialize<TeamKenmerkDto>(json, Web)!;
         var leeg = new List<string>();
@@ -116,6 +126,8 @@ public class TeamroosterContractTests
     [InlineData("A", false, "handmatig", "A (handmatig)")]
     [InlineData("B", true, "standaard", "B (standaard)")]
     [InlineData("B", true, null, "B (standaard)")]
+    [InlineData("B", false, "sportlink", "B (Sportlink)")]
+    [InlineData("A", false, "knvb", "A (KNVB-regel)")]
     public void CategorieTekst_ToontBron(string categorie, bool standaard, string? bron, string verwacht)
     {
         TeamroosterWeergave.CategorieTekst(categorie, standaard, bron).Should().Be(verwacht);

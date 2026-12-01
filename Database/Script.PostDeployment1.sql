@@ -5087,3 +5087,82 @@ UPDATE dbo.KnvbKalenderVersie
 SET status='gecontroleerd', gecontroleerdop='2026-12-01'
 WHERE seizoen='2026/2027' AND regio='Oost' AND spoor='senioren-b-schema12' AND status='concept';
 GO
+
+-- #2063: competitie-indeling en bronkeuze per seizoen.
+IF OBJECT_ID('dbo.TeamFaseIndeling', 'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[TeamFaseIndeling] (
+        [ClubCode] NVARCHAR(20) NOT NULL,
+        [TeamId] INT NOT NULL,
+        [Seizoen] VARCHAR(9) NOT NULL,
+        [DeelnameSleutel] VARCHAR(64) NOT NULL,
+        [Versie] INT NOT NULL,
+        [TeamCode] BIGINT NOT NULL,
+        [PouleCode] BIGINT NULL,
+        [Competitie] NVARCHAR(200) NULL,
+        [Klasse] NVARCHAR(200) NULL,
+        [Poule] NVARCHAR(50) NULL,
+        [Fase] INT NULL,
+        [Reeks] VARCHAR(16) NULL,
+        [Categorie] VARCHAR(1) NULL,
+        [CategorieBron] VARCHAR(16) NOT NULL,
+        [OrganiserendDistrict] NVARCHAR(100) NULL,
+        [KalenderRegio] VARCHAR(20) NULL,
+        [RegioBron] VARCHAR(16) NOT NULL,
+        [Definitief] BIT NOT NULL,
+        [EersteDuel] DATE NULL,
+        [LaatsteDuel] DATE NULL,
+        [Wedstrijdcode] BIGINT NULL,
+        [Wedstrijdnummer] BIGINT NULL,
+        [GeldigVanafUtc] DATETIME2 NOT NULL,
+        [GeldigTotUtc] DATETIME2 NULL,
+        [Signatuur] VARCHAR(64) NOT NULL,
+        CONSTRAINT [PK_TeamFaseIndeling] PRIMARY KEY ([ClubCode], [TeamId], [Seizoen], [DeelnameSleutel], [Versie]),
+        CONSTRAINT [FK_TeamFaseIndeling_Teams] FOREIGN KEY ([TeamId]) REFERENCES [dbo].[Teams]([TeamId]) ON DELETE CASCADE,
+        CONSTRAINT [CK_TeamFaseIndeling_Categorie] CHECK ([Categorie] IN ('A','B')),
+        CONSTRAINT [CK_TeamFaseIndeling_CategorieBron] CHECK ([CategorieBron] IN ('sportlink','knvb','onbekend','conflict')),
+        CONSTRAINT [CK_TeamFaseIndeling_RegioBron] CHECK ([RegioBron] IN ('sportlink','knvb','onbekend'))
+    );
+END
+GO
+
+IF OBJECT_ID('dbo.TeamFaseKeuze', 'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[TeamFaseKeuze] (
+        [ClubCode] NVARCHAR(20) NOT NULL,
+        [TeamId] INT NOT NULL,
+        [Seizoen] VARCHAR(9) NOT NULL,
+        [CategorieKeuze] VARCHAR(16) NULL,
+        [RegioKeuze] VARCHAR(16) NULL,
+        [HandmatigeCategorie] VARCHAR(1) NULL,
+        CONSTRAINT [PK_TeamFaseKeuze] PRIMARY KEY ([ClubCode], [TeamId], [Seizoen]),
+        CONSTRAINT [FK_TeamFaseKeuze_Teams] FOREIGN KEY ([TeamId]) REFERENCES [dbo].[Teams]([TeamId]) ON DELETE CASCADE,
+        CONSTRAINT [CK_TeamFaseKeuze_CategorieKeuze] CHECK ([CategorieKeuze] IN ('sportlink','handmatig')),
+        CONSTRAINT [CK_TeamFaseKeuze_RegioKeuze] CHECK ([RegioKeuze] IN ('sportlink','handmatig','clubstandaard')),
+        CONSTRAINT [CK_TeamFaseKeuze_HandmatigeCategorie] CHECK ([HandmatigeCategorie] IN ('A','B'))
+    );
+END
+GO
+
+IF OBJECT_ID('dbo.TeamFaseDistrictCache', 'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[TeamFaseDistrictCache] (
+        [ClubCode] NVARCHAR(20) NOT NULL,
+        [Seizoen] VARCHAR(9) NOT NULL,
+        [PouleCode] BIGINT NOT NULL,
+        [BronSleutel] VARCHAR(64) NOT NULL,
+        [District] NVARCHAR(100) NULL,
+        [Status] VARCHAR(32) NOT NULL,
+        [GecontroleerdOpUtc] DATETIME2 NOT NULL,
+        [OpnieuwVanafUtc] DATETIME2 NULL,
+        [BewijsWedstrijdcode] BIGINT NULL,
+        [BewijsWedstrijdnummer] BIGINT NULL,
+        [BewijsDatum] DATE NULL,
+        CONSTRAINT [PK_TeamFaseDistrictCache] PRIMARY KEY ([ClubCode], [Seizoen], [PouleCode], [BronSleutel])
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.TeamFaseIndeling') AND name='UX_TeamFaseIndeling_Open')
+    CREATE UNIQUE INDEX [UX_TeamFaseIndeling_Open] ON [dbo].[TeamFaseIndeling] ([ClubCode],[TeamId],[Seizoen],[DeelnameSleutel]) WHERE [GeldigTotUtc] IS NULL;
+GO

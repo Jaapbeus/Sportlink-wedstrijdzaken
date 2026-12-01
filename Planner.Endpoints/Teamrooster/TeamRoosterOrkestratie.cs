@@ -7,7 +7,7 @@ namespace Planner.Endpoints.Teamrooster;
 public sealed record TeamRoosterVraag(
     int? TeamId, string? TeamNaam, long? Wedstrijdcode = null, DateOnly? VeldVanaf = null, int VeldAantal = TeamRoosterOrkestratie.StandaardVeldAantal);
 
-public enum TeamRoosterUitkomstSoort { Gevonden, TeamNietGevonden, GeenSeizoen }
+public enum TeamRoosterUitkomstSoort { Gevonden, TeamNietGevonden, GeenSeizoen, WedstrijdNietEenduidig }
 
 /// <summary><paramref name="Voorstellen"/> is alleen gevuld door <c>HaalVoorstellenOpAsync</c>.</summary>
 public sealed record TeamRoosterUitkomst(
@@ -70,7 +70,7 @@ public static partial class TeamRoosterOrkestratie
             return fout!;
 
         var resultaat = TeamRoosterBouwer.Bouw(voorbereiding.Invoer);
-        if (rechtstreeksVerzenden && resultaat.CategorieIsStandaard)
+        if (rechtstreeksVerzenden && !RoosterVoorstellen.MagRechtstreeks(resultaat))
             return new TeamRoosterUitkomst(TeamRoosterUitkomstSoort.Gevonden, resultaat, []);
 
         var uitkomsten = new Dictionary<DateOnly, VeldUitkomst>();
@@ -124,18 +124,17 @@ public static partial class TeamRoosterOrkestratie
             return (Zonder(TeamRoosterUitkomstSoort.TeamNietGevonden), null);
 
         var seizoenen = await poort.HaalSeizoenenOpAsync();
-        var (seizoen, wedstrijden) = await KiesSeizoenEnWedstrijdenAsync(poort, team, seizoenen, vraag.Wedstrijdcode, vandaag);
+        var (seizoen, wedstrijden, onduidelijk) = await KiesSeizoenEnWedstrijdenAsync(poort, team, seizoenen, vraag.Wedstrijdcode, vandaag);
+        if (onduidelijk) return (Zonder(TeamRoosterUitkomstSoort.WedstrijdNietEenduidig), null);
         if (seizoen is null || wedstrijden is null)
             return (Zonder(TeamRoosterUitkomstSoort.GeenSeizoen), null);
 
         var instellingen = await poort.HaalClubInstellingenOpAsync();
         var referentie = KiesReferentieWedstrijd(wedstrijden, vraag.Wedstrijdcode, vandaag);
-        var (categorie, bron) = KnvbCategorieBepaling.Bepaal(team.HandmatigeCategorie, referentie?.Competitie, referentie?.Klasse);
-        // #2045: alleen senioren hebben het speelschema van de poule nodig voor hun spoor.
-        var speelschema = KnvbSporen.IsSenioren(team.LeeftijdsCategorie, referentie?.Competitie, referentie?.Klasse)
-            ? await poort.HaalSpeelschemaOpAsync(team) : null;
-        var spoor = KnvbSporen.Bepaal(team.LeeftijdsCategorie, categorie, referentie?.Competitie, referentie?.Klasse, speelschema);
-        var regio = await poort.HaalTeamRegioOpAsync(team.TeamId, seizoen.Naam) ?? instellingen.IngesteldeKalenderRegio;
+        var indeling = await LeesIndelingAsync(poort, team, seizoen.Naam, vraag.Wedstrijdcode, referentie,
+            instellingen.IngesteldeKalenderRegio);
+        var regio = indeling.Regio;
+        var spoor = indeling.Spoor;
         var kalender = regio is null || spoor is null ? null : await poort.HaalKalenderOpAsync(seizoen.Naam, regio, spoor);
         // Alleen status concept; alleen-startdatum en ontbrekend blijven altijd zonder voorstellen.
         var conceptGebruikt = conceptKalenderToestaan && kalender is { Status: KalenderStatus.Concept };
@@ -150,8 +149,8 @@ public static partial class TeamRoosterOrkestratie
             Wedstrijden = wedstrijden,
             Seizoen = seizoen,
             Speeldag = instellingen.Speeldag,
-            CategorieBron = bron,
-            SportlinkMeldtCategorieA = KnvbCategorieBepaling.MeldtSportlinkCategorieA(team.HandmatigeCategorie, referentie?.Competitie, referentie?.Klasse),
+            CategorieBron = indeling.Bron,
+            SportlinkMeldtCategorieA = indeling.MeldtA,
             Vandaag = vandaag,
             NuUtc = nuUtc,
             Jobs = jobs,
@@ -160,12 +159,15 @@ public static partial class TeamRoosterOrkestratie
             ConceptKalenderGebruikt = conceptGebruikt,
             Perioden = kalender is null ? [] : SpoorPerioden.Bepaal(kalender, seizoen.Van, seizoen.TotEnMet),
             Regelset = KnvbRegelsets.VoorSeizoen(seizoen.Naam),
-            Categorie = categorie,
-            CategorieIsStandaard = bron == CategorieBron.Standaard,
+            Categorie = indeling.Categorie,
+            CategorieIsStandaard = indeling.Bron == CategorieBron.Standaard,
             LeeftijdsCategorie = team.LeeftijdsCategorie,
             Spoor = spoor,
             Regio = regio,
             GekozenWedstrijdcode = vraag.Wedstrijdcode,
+            GekozenIndeling = indeling.Fase,
+            GekozenCompetitie = indeling.Competitie,
+            GekozenKlasse = indeling.Klasse,
             DoordeweeksToegestaan = instellingen.DoordeweeksToegestaan,
             SnipperdagGebruikt = await poort.IsSnipperdagGebruiktAsync(team.TeamId, seizoen.Naam),
         };
@@ -174,30 +176,69 @@ public static partial class TeamRoosterOrkestratie
         return (null, new Voorbereiding(invoer, team, gekozen?.Aanvang, await poort.HaalClubProgrammaHorizonAsync()));
     }
 
+    private sealed record RoosterIndeling(TeamCategorie Categorie, CategorieBron Bron, string? Regio,
+        string? Spoor, CompetitieFase? Fase, bool MeldtA, string? Competitie, string? Klasse);
+
+    private static async Task<RoosterIndeling> LeesIndelingAsync(ITeamRoosterPoort poort, RoosterTeam team,
+        string seizoen, long? wedstrijdcode, RoosterWedstrijd? referentie, string? clubRegio)
+    {
+        var kenmerk = await poort.HaalTeamKenmerkOpAsync(team.TeamId, seizoen)
+            ?? new TeamKenmerkDto { Categorie = team.HandmatigeCategorie };
+        var fase = TeamFaseKenmerkbeleid.VoorRooster(kenmerk, wedstrijdcode, referentie);
+        TeamFaseKenmerkbeleid.PasIndelingToe(kenmerk, fase, clubRegio);
+        var categorie = kenmerk.EffectieveCategorie == "A" ? TeamCategorie.A : TeamCategorie.B;
+        var bron = kenmerk.EffectieveCategorie is null ? CategorieBron.Standaard : kenmerk.CategorieBron switch
+        {
+            "handmatig" => CategorieBron.Handmatig, "sportlink" => CategorieBron.Sportlink,
+            "knvb" => CategorieBron.Knvb, _ => CategorieBron.Standaard
+        };
+        var competitie = fase?.Competitie ?? referentie?.Competitie;
+        var klasse = fase?.Klasse ?? referentie?.Klasse;
+        var pouleCode = fase?.PouleCode ?? referentie?.PouleCode;
+        // De algemene teamlookup kan alleen het huidige schema leveren. Een gekozen duel gebruikt
+        // uitsluitend het schema van zijn eigen bewezen poule.
+        var speelschema = KnvbSporen.IsSenioren(team.LeeftijdsCategorie, competitie, klasse)
+            && (wedstrijdcode is null || pouleCode.HasValue)
+            ? await poort.HaalSpeelschemaOpAsync(team, pouleCode) : null;
+        var spoor = KnvbSporen.Bepaal(team.LeeftijdsCategorie, categorie, competitie, klasse, speelschema);
+        var regio = kenmerk.EffectieveRegio;
+        var meldtA = bron == CategorieBron.Standaard && KnvbCategorieBepaling.MeldtSportlinkCategorieA(null, competitie, klasse);
+        var gekozenFase = wedstrijdcode is null || fase is null ? null : new CompetitieFase(fase.Fase, fase.Reeks);
+        return new(categorie, bron, regio, spoor, gekozenFase, meldtA, fase?.Competitie, fase?.Klasse);
+    }
+
     /// <summary>Met een wedstrijdcode: het seizoen van die wedstrijd; anders (of als ze niet bestaat) het seizoen van vandaag.</summary>
-    private static async Task<(SeizoenPeriode? Seizoen, IReadOnlyList<RoosterWedstrijd>? Wedstrijden)> KiesSeizoenEnWedstrijdenAsync(
+    private static async Task<(SeizoenPeriode? Seizoen, IReadOnlyList<RoosterWedstrijd>? Wedstrijden, bool Onduidelijk)> KiesSeizoenEnWedstrijdenAsync(
         ITeamRoosterPoort poort, RoosterTeam team, IReadOnlyList<SeizoenPeriode> seizoenen, long? wedstrijdcode, DateOnly vandaag)
     {
         if (seizoenen.Count == 0)
-            return (null, null);
+            return (null, null, false);
 
         IReadOnlyList<RoosterWedstrijd>? alle = null;
         SeizoenPeriode? seizoen = null;
         if (wedstrijdcode is { } code)
         {
             alle = await poort.HaalWedstrijdenOpAsync(team, seizoenen.Min(s => s.Van), seizoenen.Max(s => s.TotEnMet));
-            var wedstrijd = alle.FirstOrDefault(w => w.Wedstrijdcode == code);
-            seizoen = wedstrijd is null ? null : seizoenen.FirstOrDefault(s => s.Van <= wedstrijd.Datum && wedstrijd.Datum <= s.TotEnMet);
+            var treffers = alle.Where(w => w.Wedstrijdcode == code)
+                .DistinctBy(w => (w.Datum, w.PouleCode, w.Competitie, w.Klasse, w.Poule, w.Soort, w.Status)).Take(2).ToArray();
+            if (treffers.Length > 1) return (null, null, true);
+            if (treffers.Length == 1)
+            {
+                var datum = treffers[0].Datum;
+                var perioden = seizoenen.Where(s => s.Van <= datum && datum <= s.TotEnMet).Distinct().Take(2).ToArray();
+                if (perioden.Length != 1) return (null, null, true);
+                seizoen = perioden[0];
+            }
         }
 
         seizoen ??= Seizoenskeuze.Kies(seizoenen, vandaag);
         if (seizoen is null)
-            return (null, null);
+            return (null, null, false);
 
         var wedstrijden = alle is null
             ? await poort.HaalWedstrijdenOpAsync(team, seizoen.Van, seizoen.TotEnMet)
             : alle.Where(w => seizoen.Van <= w.Datum && w.Datum <= seizoen.TotEnMet).ToList();
-        return (seizoen, wedstrijden);
+        return (seizoen, wedstrijden, false);
     }
 
     /// <summary>Gekozen wedstrijd, anders de eerstvolgende competitiewedstrijd, anders de meest recente.</summary>
