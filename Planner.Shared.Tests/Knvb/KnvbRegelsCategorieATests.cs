@@ -151,4 +151,41 @@ public class KnvbRegelsCategorieATests
         Beoordeel(ctx, "2026-11-25", "2026-11-01").Akkoord.Should().Be(TegenstanderEnKnvb | AkkoordNodig.ThuisclubVeldEnTijd);
         Beoordeel(ctx, "2026-12-05", "2026-11-01").Akkoord.Should().Be(TegenstanderEnKnvb);
     }
+
+    public static TheoryData<string, string, string, string> HandboekGroepen => new()
+    {
+        { "Senioren", "3e klasse", "Standaard", "senioren-a" },
+        { "Senioren", "Hoofdklasse", "Reserve Hoofdklasse", "senioren-a" },
+        { "JO23", "Divisie", "O23 Divisie", "o23-a" },
+        { "Senioren Vrouwen", "1e klasse", "Standaard", "senioren-a" },
+        { "Senioren Vrouwen", "2e klasse", "Standaard", "senioren-a" }
+    };
+
+    [Theory]
+    [MemberData(nameof(HandboekGroepen))]
+    public void LaatsteSpeeldag_PastNiet_EenNaLaatste_OnbekendMetBeideBronnen(
+        string leeftijd, string klasse, string competitie, string spoor)
+    {
+        var laatste = Beoordeel(Ctx(TeamCategorie.A, leeftijd, klasse, competitie, spoor, "2027-05-29"), "2027-05-22", "2027-05-01");
+        var eenNaLaatste = Beoordeel(Ctx(TeamCategorie.A, leeftijd, klasse, competitie, spoor, "2027-05-22"), "2027-05-15", "2027-05-01");
+
+        laatste.Oordeel.Should().Be(DatumOordeel.PastNiet);
+        eenNaLaatste.Oordeel.Should().Be(DatumOordeel.Onbekend);
+        eenNaLaatste.Reden.Should().Contain("Handboek").And.Contain("Assist").And.Contain("een-na-laatste");
+    }
+
+    [Theory]
+    [InlineData("2027-05-08", "2027-05-12", DatumOordeel.Onbekend)]
+    [InlineData("2027-05-08", "2027-05-05", DatumOordeel.Past)]
+    [InlineData("2027-04-30", "2027-05-01", DatumOordeel.PastNiet)]
+    [InlineData("2027-05-01", "2027-05-05", DatumOordeel.Onbekend)]
+    [InlineData("2027-05-01", "2027-04-28", DatumOordeel.Past)]
+    public void MannenStandaard_NaEersteMeiNietNaarLater_IsTegenspraak(string origineel, string kandidaat, DatumOordeel verwacht)
+    {
+        var uitkomst = Beoordeel(MannenA(origineel), kandidaat, "2027-04-20");
+
+        uitkomst.Oordeel.Should().Be(verwacht);
+        if (verwacht == DatumOordeel.Onbekend)
+            uitkomst.Reden.Should().Contain("Handboek").And.Contain("Assist");
+    }
 }

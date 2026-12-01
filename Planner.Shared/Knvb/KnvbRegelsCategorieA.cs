@@ -14,10 +14,21 @@ internal static class KnvbRegelsCategorieA
             return b.Onbekend(Akkoord, null, "Het niveau van deze competitie is niet herkend, dus de regels zijn niet te toetsen.");
         if (vandaag > c.OorspronkelijkeDatum.AddDays(-3))
             return b.PastNiet(Akkoord, null, "Een wijziging moet uiterlijk 3 dagen voor de wedstrijd zijn doorgegeven.");
-        var laatste = kalender.Dagen.Where(d => d.Dagtype == KalenderDagtype.Competitie)
-            .Select(d => (DateOnly?)d.Datum).Max();
-        if (laatste == KnvbHulp.WeekendSleutel(c.OorspronkelijkeDatum))
+        var speeldagen = kalender.Dagen.Where(d => d.Dagtype == KalenderDagtype.Competitie)
+            .Select(d => d.Datum).OrderDescending().ToList();
+        var sleutel = KnvbHulp.WeekendSleutel(c.OorspronkelijkeDatum);
+        if (speeldagen.Count > 0 && speeldagen[0] == sleutel)
             return b.PastNiet(Akkoord, null, "De laatste speeldag van de competitie kan niet worden verplaatst.");
+        if (niveau != KnvbNiveau.JeugdDivisie && niveau != KnvbNiveau.JeugdHoofdklasse
+            && speeldagen.Count > 1 && speeldagen[1] == sleutel)
+            return b.Onbekend(Akkoord, null,
+                $"De bronnen spreken elkaar tegen: het {KnvbBronnen2026.HandboekNaam} sluit alleen de laatste speeldag van verplaatsen uit, "
+                + $"{KnvbBronnen2026.AssistNaam} sluit de laatste twee speeldagen uit. Dit is de een-na-laatste speeldag.");
+        if (niveau == KnvbNiveau.MannenStandaard && kandidaat > c.OorspronkelijkeDatum
+            && c.OorspronkelijkeDatum >= new DateOnly(jaren.Value.Tweede, 5, 1))
+            return b.Onbekend(Akkoord, null,
+                $"De bronnen spreken elkaar tegen: {KnvbBronnen2026.AssistNaam} laat standaardteams mannen na 1 mei niet naar een latere datum verplaatsen, "
+                + $"het {KnvbBronnen2026.HandboekNaam} noemt die grens niet voor standaardteams.");
 
         return niveau switch
         {

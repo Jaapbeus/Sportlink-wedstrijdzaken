@@ -124,4 +124,23 @@ public class KnvbRegelsCategorieBTests
         Beoordeel(Ctx(spoor: null), "2026-12-05", "2026-11-01").Oordeel.Should().Be(DatumOordeel.Onbekend);
         Beoordeel(Ctx(spoor: "iets-anders"), "2026-12-05", "2026-11-01").Oordeel.Should().Be(DatumOordeel.Onbekend);
     }
+
+    [Theory]
+    [InlineData("2027-05-08", "2027-05-15", DatumOordeel.PastNiet)]
+    [InlineData("2027-05-08", "2027-05-12", DatumOordeel.PastNiet)]
+    [InlineData("2027-05-08", "2027-05-01", DatumOordeel.Past)]
+    [InlineData("2027-05-01", "2027-05-08", DatumOordeel.Onbekend)]
+    [InlineData("2027-05-01", "2027-04-24", DatumOordeel.Past)]
+    [InlineData("2027-04-20", "2027-05-09", DatumOordeel.Past)]
+    [InlineData("2027-04-20", "2027-05-10", DatumOordeel.PastNiet)]
+    public void Vrouwen3eKlasse_RondEersteMei_PuntZevenEnAcht(string origineel, string kandidaat, DatumOordeel verwacht)
+    {
+        var ctx = Ctx(leeftijd: "Senioren Vrouwen", klasse: "3e klasse", origineel: origineel);
+
+        var uitkomst = Beoordeel(ctx, kandidaat, "2027-04-10");
+
+        uitkomst.Oordeel.Should().Be(verwacht);
+        if (verwacht == DatumOordeel.Onbekend)
+            uitkomst.Reden.Should().Contain("punt 7").And.Contain("punt 8").And.Contain("Handboek");
+    }
 }

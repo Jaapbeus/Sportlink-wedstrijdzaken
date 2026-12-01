@@ -57,6 +57,11 @@ internal static class KnvbRegelsCategorieB
         var vrouwenDerde = LeeftijdInfo.Parse(c.LeeftijdsCategorie, c.Klasse, c.Competitie).Groep == LeeftijdGroep.Vrouwen
             && KnvbNiveaus.KlasseNummer($"{c.Klasse} {c.Competitie}".ToLowerInvariant()) == 3;
 
+        if (vrouwenDerde && oorspronkelijk >= new DateOnly(tweede, 1, 1) && kandidaat > oorspronkelijk)
+        {
+            var uitkomst = Vrouwen3eKlasseLater(b, oorspronkelijk, kandidaat, akkoord, tweede);
+            if (uitkomst is not null) return uitkomst;
+        }
         if (vrouwenDerde && oorspronkelijk >= new DateOnly(tweede, 1, 1) && oorspronkelijk <= new DateOnly(tweede, 5, 1))
         {
             var grens = new DateOnly(tweede, 5, 9);
@@ -74,6 +79,20 @@ internal static class KnvbRegelsCategorieB
                 : b.PastNiet(akkoord, grens.AddDays(-1), $"Gespeeld vóór {KnvbHulp.Tekst(grens)} is nodig.");
         }
         return b.Onbekend(akkoord, null, "De oorspronkelijke datum valt buiten de periodes waarvoor een regel bekend is.");
+    }
+
+    /// <summary>Vrouwen 3e klasse, kandidaat later dan de oorspronkelijke datum: punt 7 en 8 van het handboek rond 1 mei.</summary>
+    private static KnvbUitkomst? Vrouwen3eKlasseLater(
+        KnvbBeoordeling b, DateOnly oorspronkelijk, DateOnly kandidaat, AkkoordNodig akkoord, int tweede)
+    {
+        var eersteMei = new DateOnly(tweede, 5, 1);
+        if (oorspronkelijk > eersteMei)
+            return b.PastNiet(akkoord, null, "Vrouwen 3e klasse: een wedstrijd van 1 mei of later kan niet naar een latere datum.");
+        if (oorspronkelijk == eersteMei)
+            return b.Onbekend(akkoord, null,
+                $"De bronnen spreken elkaar tegen: punt 7 van het {KnvbBronnen2026.HandboekNaam} laat een wedstrijd van 1 mei verplaatsen tot en met 9 mei, "
+                + $"punt 8 van hetzelfde handboek laat een wedstrijd van 1 mei of later niet naar later gaan; {KnvbBronnen2026.AssistNaam} volgt punt 8.");
+        return null;
     }
 
     private static KnvbUitkomst Najaarsdatum(KnvbBeoordeling b, DateOnly kandidaat, AkkoordNodig akkoord, DateOnly grens)
