@@ -86,4 +86,40 @@ public class PouleSpeelschemaTijdsgrensTests
         uitkomst.Mislukt.Should().Be(1);
         token.IsCancellationRequested.Should().BeTrue("de uitgaande aanroep mag niet doorlopen tot zijn eigen client-time-out");
     }
+
+    [Fact]
+    public async Task HardeWachtgrensEerst_AnnuleertOokDeHttpAanvraagViaHaalTekst()
+    {
+        // Hetzelfde geval door het echte HTTP-pad: de handler ziet zijn eigen token geannuleerd worden.
+        var klok = new OmgekeerdeKlok();
+        var budget = new HerhaalBudget(looptijd: TimeSpan.FromSeconds(10), klok: klok);
+        var handler = new WachtendeHandler();
+        using var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(100) };
+
+        var stap = PouleSpeelschemaSync.HaalOpAsync(
+            [1],
+            (_, ct) => SportlinkDataserviceHttp.HaalTekstAsync(
+                client, "https://data.invalid/poule-indeling", budget, "POULES", NullLogger.Instance, TimeSpan.Zero, ct),
+            (_, _) => Task.CompletedTask, NullLogger.Instance, budget, TimeSpan.FromSeconds(1));
+
+        var aanvraagToken = await handler.Gestart.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        klok.Verzet(TimeSpan.FromSeconds(10));
+
+        var uitkomst = await stap.WaitAsync(TimeSpan.FromSeconds(5));
+
+        uitkomst.Mislukt.Should().Be(1);
+        aanvraagToken.IsCancellationRequested.Should().BeTrue("de HTTP-aanvraag mag niet doorlopen nadat de poule als mislukt telt");
+    }
+
+    private sealed class WachtendeHandler : HttpMessageHandler
+    {
+        public TaskCompletionSource<CancellationToken> Gestart { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Gestart.TrySetResult(ct);
+            await Task.Delay(Timeout.Infinite, ct);
+            return new HttpResponseMessage();
+        }
+    }
 }
