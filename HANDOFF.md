@@ -7,11 +7,11 @@ v3.20.1.0 staat live. Wat daarna op `develop` is gemerged, wacht op de volgende 
 | Issue | Stand | Wie aan zet |
 |---|---|---|
 | #2032 teamrooster | PR #2042 is open (andere Claude Code-sessie). Vervolgwerk staat in #2045, voortbouwend op die branch. Werkafspraken staan op de issues. | Claude Code (andere sessie), Codex reviewt |
-| #1964 Planning opruimen en bevriezen bij onbereikbaar Sportlink | Stap 1 (opruimen) staat in draft-PR #2043. Stap 2: eerst een uitgeschreven voorstel; bouwen pas na akkoord van de eigenaar. | Codex (implementer). Claude Code reviewt. |
+| #1964 Planning opruimen en bevriezen bij onbereikbaar Sportlink | Stap 1 (opruimen) is gemerged naar `develop` (PR #2043) en wacht op de release. Het uitgeschreven voorstel voor stap 2 wacht op akkoord van de eigenaar; bouwen pas daarna. | Eigenaar (akkoord stap 2). Codex implementeert, Claude Code reviewt. |
 | #2033 bewaartermijn mutatie-auditlog als besluit in commentaar en documentatie | Gemerged naar `develop` (PR #2036), wacht op de release. | Niemand |
 | #2034 SQL Server-importtests teambegeleiding in de CI-filter | Gemerged naar `develop` (PR #2037), wacht op de release. #2032 breidt dezelfde filterregel in `build.yml` uit. | Niemand |
 | #2035 dit bestand opschonen | Gemerged naar `develop` (PR #2038), wacht op de release. | Niemand |
-| #2039 themaguard faalt wisselend (SIGPIPE onder `pipefail`) | Draft-PR #2044 (Codex). Ronde 1 zonder bevindingen; na bijwerken vanaf `develop` volgt een nieuwe ronde. | Codex, daarna Claude Code (review) |
+| #2039 themaguard faalt wisselend (SIGPIPE onder `pipefail`) | Gemerged naar `develop` (PR #2044), wacht op de release. | Niemand |
 | #2040 letterlijk sjabloon voor de fasecomment in de werkinstructies | Gemerged naar `develop` (PR #2041), wacht op de release. | Niemand |
 | #2046 dit bestand bijwerken na de merges | Deze PR. | Claude Code. Codex reviewt. |
 
