@@ -805,7 +805,7 @@ minimaal {deadlineDagen} dagen voor de wedstrijd worden ingediend.
 #### Wedstrijdbepaling, voorstellen uit het teamrooster en Verzet-zonder-datum (#561, #2032)
 
 Het herplanpad bepaalt de wedstrijd en de voorgestelde data op beide databasetiers met het teamrooster
-(`docs/TEAMROOSTER.md`). De volgorde staat in `Planner.Endpoints/Teamrooster/HerplanRoosterVerwerking.cs`; de tiers
+(`docs/ARCHITECTUUR-PLANNER.md`, sectie "Teamrooster: vooranalyse vóór de beschikbaarheidscheck"). De volgorde staat in `Planner.Endpoints/Teamrooster/HerplanRoosterVerwerking.cs`; de tiers
 leveren alleen de poort (`PostgresTeamRoosterPoort` / `SqlServerTeamRoosterPoort`) en hun eigen planneraanroepen.
 
 1. **Wedstrijdbepaling.** Kandidaten zijn alle wedstrijden van het team in het seizoen van de datum uit het bericht
