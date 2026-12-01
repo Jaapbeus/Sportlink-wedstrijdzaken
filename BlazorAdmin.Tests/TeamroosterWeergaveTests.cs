@@ -21,6 +21,14 @@ public class TeamroosterWeergaveTests
         TeamroosterWeergave.CategorieTekst(categorie, standaard).Should().Be(verwacht);
     }
 
+    [Theory]
+    [InlineData("A", true)]
+    [InlineData(" a ", true)]
+    [InlineData("B", false)]
+    [InlineData(null, false)]
+    public void SnipperdagUitgeschakeld_AlleenVoorCategorieA(string? categorie, bool verwacht)
+        => TeamroosterWeergave.SnipperdagUitgeschakeld(categorie).Should().Be(verwacht);
+
     [Fact]
     public void VeldTekst_Slot_ToontNaamEnTijdMetAfwijkingEnOefenwedstrijd()
     {

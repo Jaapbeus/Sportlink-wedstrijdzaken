@@ -34,6 +34,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 - `GET /api/beheer/teams/keuzelijst` is leesbaar voor elke ingelogde gebruiker, zodat het Teamrooster het teamkeuzeveld kan vullen (#2032).
 
 ### Fixed
+- Het vakje *snipperdag gebruikt* op de pagina's Teamrooster en Teamkenmerken staat uit voor een team van categorie A (een snipperdag geldt alleen voor categorie B); een al aangevinkte waarde blijft zichtbaar. De server accepteert de PUT voor categorie A ongewijzigd (#2045).
 - `docs/SPORTLINK-DATASERVICE.md` noemde een dataservice-endpoint `/standen` dat niet bestaat (404); het document beschrijft nu `/poule-indeling` en `/poulestand` (#2045).
 - `seizoenEinde` van `GET /api/planner/team-schedule` is nu het einde van het seizoen dat de datum van vandaag bevat; eerder was het het laatste einde in de seizoenstabel, waardoor het schema te ver doorliep (#2032).
 

@@ -118,7 +118,7 @@ else if (_antwoord != null)
                     {
                         <div class="form-check mt-1" @key="_snipperdagSleutel">
                             <input class="form-check-input" type="checkbox" id="snipperdagGebruikt"
-                                   checked="@_antwoord.Snipperdag.Gebruikt" disabled="@_snipperdagBezig"
+                                   checked="@_antwoord.Snipperdag.Gebruikt" disabled="@(_snipperdagBezig || TeamroosterWeergave.SnipperdagUitgeschakeld(_antwoord.Categorie))"
                                    @onchange="OnSnipperdagGewijzigdAsync" />
                             <label class="form-check-label" for="snipperdagGebruikt">Snipperdag gebruikt dit seizoen</label>
                         </div>
