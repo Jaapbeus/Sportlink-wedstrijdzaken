@@ -449,9 +449,12 @@ release-notes vindt.
    □ Na inloggen: een pagina met gegevens laadt daadwerkelijk gegevens (bewijst dat CORS klopt)
    ```
 
-   Bevestig de remote main-SHA direct vóór en na de browsercheck. Is die gewijzigd of onbekend,
-   rapporteer de run en de openstaande browsercontrole apart. Mislukt de browsercheck bij bevestigde
-   SHA, meld dit direct en volg de hotfixroute vanaf `main` (`ARCHITECTUUR.md` §7.3, incident v2.17.2.0).
+   Bevestig de remote main-SHA direct vóór en na de browsercheck. Meld een waargenomen fout in de live
+   GUI onmiddellijk aan de eigenaar als mogelijke productiestoring. Bij bevestigde SHA volg je direct de
+   hotfixroute vanaf `main` (`ARCHITECTUUR.md` §7.3, incident v2.17.2.0). Is de SHA verschoven of
+   onleesbaar, leg dan de werkelijke browseruitkomst en de uitslag van de geselecteerde deployrun apart
+   vast. Herhaal de deploycontrole voor de actuele `main`-SHA vóór het hotfixbesluit. De tag blijft
+   geblokkeerd zolang de geselecteerde deploy geen volledige geslaagde controle op zijn eigen SHA heeft.
 
 6. **Maak de geannoteerde tag op de geverifieerde merge-SHA (R7).** Controleer eerst dat de
    deploy én de browsercheck inclusief gegevens na login zijn geslaagd en `origin/main` nog op die SHA

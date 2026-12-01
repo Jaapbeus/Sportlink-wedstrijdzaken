@@ -45,9 +45,9 @@ Codex ontdekt naam en beschrijving vooraf en laadt de volledige skill bij gebrui
 
 | Skill | Bron | Regels vóór → na | Bytes vóór → na |
 |---|---|---:|---:|
-| autonoom | gedeeld | 600 → 334 | 29.869 → 17.489 |
+| autonoom | gedeeld | 600 → 335 | 29.869 → 17.659 |
 | startdebug | gedeeld | 397 → 397 | 24.082 → 24.082 |
-| release | gedeeld | 285 → 293 | 14.229 → 14.915 |
+| release | gedeeld | 285 → 294 | 14.229 → 15.073 |
 | sluitsessie | gedeeld | 257 → 257 | 13.088 → 13.123 |
 | review-codex-poller | gedeeld | 128 → 128 | 8.179 → 8.179 |
 | zelftest | alleen Claude | 225 → 225 | 10.810 → 10.810 |
@@ -117,6 +117,15 @@ de guard nu twee fouten op regel 2, één voor de skillbron en één voor de spi
 geneste lijsten, tabs en echte codevoorbeelden. De R6-uitbreiding volgt het besluit van de eigenaar.
 [Review van ronde 2](https://github.com/Jaapbeus/Sportlink-wedstrijdzaken/pull/2061#issuecomment-7320830344)
 
+## Verwerking van reviewronde 3
+
+Claude bevestigde het herstel van P3-10 en vond één resterende afwijking in R6. Bij een waargenomen
+fout in de live GUI krijgt de eigenaar nu direct een storingsmelding, ook als `main` ondertussen
+verschuift. Bij een verschoven of onleesbare SHA worden de deploy en de browser opnieuw gecontroleerd
+op de actuele `main` vóór het hotfixbesluit. Bij een bevestigde SHA volgt direct de hotfixroute.
+De proef toetst ook dat ontbrekend browserbewijs de tag blokkeert.
+[Review van ronde 3](https://github.com/Jaapbeus/Sportlink-wedstrijdzaken/pull/2061#issuecomment-7322389319)
+
 ## Reproduceren op de aangeboden commit
 
 Voer deze controles vanuit een schone checkout van de aangeboden SHA uit. Python 3.12 draait ook de
@@ -144,9 +153,11 @@ pwsh -NoProfile -File scripts/dev/Test-ReleaseDeploycontrole.ps1
   submapbron. Met toestemming voor externe imports verschijnt ook de rootbron. De laadgids bevat tevens
   de test voor laden op aanvraag, canaries en andere clients.
 - **Releasecontrole.** De laatste proef vereist PowerShell 7 en jq. Ze voert de opdrachten uit R6 en R7
-  uit met gesimuleerde Git-, GitHub- en browserresultaten. De 32 gevallen omvatten een ontbrekende job,
+  uit met gesimuleerde Git-, GitHub- en browserresultaten. De 37 gevallen omvatten een ontbrekende job,
   een overgeslagen actieve migratie, een ontbrekende merge-SHA en een gewijzigde main vóór of na de
-  browsercheck of bij de tag. Een productiebrowser en echte tag vallen buiten deze proef.
+  browsercheck of bij de tag. Bij een waargenomen live fout wordt ook de directe storingsmelding getoetst.
+  Bij een verschoven of onleesbare SHA volgt hercontrole op de actuele main vóór het hotfixbesluit.
+  Een productiebrowser en echte tag vallen buiten deze proef.
 - **Inhoudelijke beslissing.** Laat Claude per rij de oude en nieuwe beslisuitkomst vergelijken. Leg prioriteit,
   regel, bewijs en vereiste correctie op de aangeboden SHA vast. Toets in het bijzonder een rode Security Gate,
   een gewijzigde review-SHA, een onverholpen bevinding, een onbevoegde deploy, een overgeslagen actieve migratie,

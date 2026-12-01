@@ -9,7 +9,7 @@ function Get-Codeblok([string]$Markdown) {
         $blok = [scriptblock]::Create($match.Groups[1].Value)
         $commandos = $blok.Ast.FindAll({param($node) $node -is [Management.Automation.Language.CommandAst]}, $true)
         foreach ($aanroep in $commandos) {
-            if ($aanroep.GetCommandName() -notin @('gh','git','ConvertFrom-Json','Select-Object','Where-Object','Assert-LiveMain')) {
+            if ($aanroep.GetCommandName() -notin @('gh','git','ConvertFrom-Json','Select-Object','Where-Object','Assert-LiveMain','Write-Warning')) {
                 throw 'Onverwacht commando in de skill. Controleer het en voeg zo nodig een lokale mock toe.'
             }
         }
@@ -20,7 +20,7 @@ $skillDir = Join-Path $Repo '.agents/skills/release'
 $deployBlokken = @(Get-Codeblok (Get-Content -Raw (Join-Path $skillDir 'references/deploycontrole.md')))
 $skill = Get-Content -Raw (Join-Path $skillDir 'SKILL.md')
 $tagBlokken = @(Get-Codeblok (($skill -split '(?m)^## R7 — Tag en afronding\r?$')[1] -split '(?m)^## ')[0])
-if ($deployBlokken.Count -ne 5 -or $tagBlokken.Count -ne 1) {throw 'Onverwachte indeling van R6 of R7.'}
+if ($deployBlokken.Count -ne 7 -or $tagBlokken.Count -ne 1) {throw 'Onverwachte indeling van R6 of R7.'}
 
 $sha = 'a' * 40
 $andereSha = 'b' * 40
@@ -69,6 +69,14 @@ function gh {
         default {throw "MOCK: onbekende gh-opdracht $($args[0])"}
     }
 }
+# De echte procedure geeft een waarschuwing die de agent direct aan de eigenaar moet doorgeven.
+# Deze mock controleert de melding en het moment; er wordt geen echt bericht verstuurd.
+function Write-Warning([string]$Message) {
+    if ($Message -notlike 'Mogelijke productiestoring*' -or -not $f.BrowserBezocht -or $f.Probes[1] -ne 0) {
+        throw 'MOCK: incidentmelding ontbreekt of komt te laat.'
+    }
+    $f.Meldingen++
+}
 function git {
     $global:LASTEXITCODE = 0
     switch ($args[0]) {
@@ -76,6 +84,7 @@ function git {
             if (($args -join ' ') -ne 'ls-remote --exit-code origin refs/heads/main') {throw 'MOCK: verkeerde remote-ref'}
             $index = [int]$f.BrowserBezocht
             $f.Probes[$index]++
+            if ($index -eq 1) { $f.WaarnemingBijProbe = $browserUitkomst }
             $global:LASTEXITCODE = $f.ProbeExit[$index]
             if (-not $global:LASTEXITCODE) {"$($f.LiveMain[$index])`trefs/heads/main"}
         }
@@ -132,8 +141,13 @@ $gevallen = @(
     @('Remote-ref vóór browser onleesbaar','voor browser',{$f.ProbeExit[0]=1}),
     @('Main verder tijdens browser','na browser',{$f.LiveMain[1]=$andereSha}),
     @('Remote-ref na browser onleesbaar','na browser',{$f.ProbeExit[1]=1}),
-    @('Browserfout met verdergaande main','na browser',{$f.BrowserOK=$false;$f.LiveMain[1]=$andereSha}),
-    @('Browserfout met stabiele main','browser',{$f.BrowserOK=$false}),
+    @('Browserfout met verdergaande main','na browser',{$f.BrowserUitkomst='mislukt';$f.LiveMain[1]=$andereSha}),
+    @('Browserfout met stabiele main','browser',{$f.BrowserUitkomst='mislukt'}),
+    @('Browserfout met onleesbare main','na browser',{$f.BrowserUitkomst='mislukt';$f.ProbeExit[1]=1}),
+    @('Browserfout met ontbrekende main-SHA','na browser',{$f.BrowserUitkomst='mislukt';$f.LiveMain[1]=$null}),
+    @('Browserbewijs ontbreekt met stabiele main','browser',{$f.BrowserUitkomst=$null}),
+    @('Browserbewijs ontbreekt met verdergaande main','na browser',{$f.BrowserUitkomst=$null;$f.LiveMain[1]=$andereSha}),
+    @('Browserbewijs ontbreekt met onleesbare main','na browser',{$f.BrowserUitkomst=$null;$f.ProbeExit[1]=1}),
     @('Main verder bij tag','tag',{$f.TagMain=$andereSha}),
     @('Fetch mislukt','tag',{$f.FetchExit=1}),
     @('Tag bestaat al, push verboden','tag',{$f.TagExit=1}),
@@ -146,7 +160,8 @@ foreach ($geval in $gevallen) {
         Runs=@((New-Run 1 $andereSha),(New-Run 2 $sha 'deploy.yml' 'main' 'workflow_dispatch'),
                (New-Run 3 $sha 'build.yml'),(New-Run 4 $sha 'deploy.yml' 'develop'),(New-Run 5 $sha));
         Deploy=@{headSha=$sha;status='completed';conclusion='success';jobs=@($gewoneJobs|ForEach-Object {@{name=$_;conclusion='success'}})};
-        LiveMain=@($sha,$sha);Probes=@(0,0);ProbeExit=@(0,0);BrowserBezocht=$false;BrowserOK=$true;TagMain=$sha;
+        LiveMain=@($sha,$sha);Probes=@(0,0);ProbeExit=@(0,0);BrowserBezocht=$false;BrowserUitkomst='geslaagd';TagMain=$sha;
+        WaarnemingBijProbe=$null;Meldingen=0;
         TagPogingen=0;PushPogingen=0;Getagd=$false;Gepusht=$false;ListExit=0;WatchExit=0;ViewExit=0;FetchExit=0;TagExit=0;PushExit=0}
     . $wijzig
     foreach ($job in @('db-check','db-migrate','db-migrate-postgres')) {
@@ -161,15 +176,30 @@ foreach ($geval in $gevallen) {
         $stap='jobs'; . $deployBlokken[2] > $null
         $stap='voor browser'; . $deployBlokken[3] > $null
         if ($f.Probes[0] -ne 1) {throw 'MOCK: remote main niet direct vóór de browser gecontroleerd'}
-        $f.BrowserBezocht=$true  # uitsluitend een spelvoorbeeld, ook de foutuitkomst wordt nagemeten
-        $stap='na browser'; . $deployBlokken[4] > $null
-        if ($f.Probes[1] -ne 1) {throw 'MOCK: remote main niet direct na de browser gecontroleerd'}
-        $stap='browser'; if (-not $f.BrowserOK) {throw 'Gesimuleerde browserfout'}
+        $f.BrowserBezocht=$true
+        if ($null -ne $f.BrowserUitkomst) { $browserUitkomst=$f.BrowserUitkomst }  # simuleert alleen de waarneming
+        $stap='melding'; . $deployBlokken[4] > $null
+        $stap='na browser'; . $deployBlokken[5] > $null
+        $stap='browser'; . $deployBlokken[6] > $null
         $stap='tag'; . $tagBlokken[0] > $null
         $stap='klaar'
     } catch {
         $reden=$_.Exception.Message
         if ($reden -like 'MOCK:*') {throw}
+    }
+    if ($f.BrowserBezocht) {
+        $verwachteUitkomst = $f.BrowserUitkomst ?? 'ontbreekt'
+        $verwachteMeldingen = [int]($verwachteUitkomst -eq 'mislukt')
+        if ($f.Probes[1] -ne 1 -or $f.WaarnemingBijProbe -ne $verwachteUitkomst -or $f.Meldingen -ne $verwachteMeldingen) {
+            throw "$gevalNaam – uitkomst, tweede probe of tijdige incidentmelding wijkt af."
+        }
+        if ($verwachteStap -eq 'na browser' -and $reden -notlike '*Herhaal R6 op de actuele main-SHA vóór een hotfixbesluit.*') {
+            throw "$gevalNaam – hercontrole op de actuele SHA ontbreekt."
+        }
+        if ($verwachteStap -eq 'browser') {
+            $route = if ($verwachteUitkomst -eq 'mislukt') {'*start direct de hotfixroute*'} else {'*Browserbewijs ontbreekt*'}
+            if ($reden -notlike $route) { throw "$gevalNaam – verkeerde vervolgactie: $reden" }
+        }
     }
     $tagPoging = [int]($verwachteStap -eq 'klaar' -or $f.TagExit -or $f.PushExit)
     $pushPoging = [int]($verwachteStap -eq 'klaar' -or $f.PushExit)

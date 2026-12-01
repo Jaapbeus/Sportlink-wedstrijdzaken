@@ -244,8 +244,9 @@ Open vóór je een run kiest [Productiedeploy controleren](references/deploycont
 alle jobs en de geslaagde actieve migratie. Alleen de inactieve tier mag overslaan. Test met Playwright
 de live Admin GUI op de bij R0 verkregen URL: een foutvrije console (ook CSP en `/_framework/`),
 `window.Blazor`, Microsoft-loginredirect of UI zonder foutbanner en na login een pagina met echte gegevens.
-Mislukt de rendercheck bij bevestigde SHA, meld dit direct en volg de hotfixroute vanaf `main`. Rapporteer ontbrekend
-bewijs. Een mislukking of ontbrekend bewijs blokkeert R7 en de succesmelding.
+Meld een waargenomen live browserfout direct aan de eigenaar als mogelijke productiestoring. Bij bevestigde
+SHA volgt direct de hotfixroute vanaf `main`. Is de SHA verschoven of onbekend, herhaal de deploycontrole op de
+actuele `main` vóór het hotfixbesluit. Rapporteer ontbrekend bewijs. Ontbrekend of mislukt bewijs blokkeert R7 en de succesmelding.
 
 ---
 

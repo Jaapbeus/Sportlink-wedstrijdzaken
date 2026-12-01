@@ -26,6 +26,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 - In Teamkenmerken kan een beheerder of wedstrijdzaken voor één team en seizoen een KNVB-regio kiezen. Het teamrooster en de kalenderbijlage bij een herplanantwoord gebruiken die keuze. Overige teams volgen de clubregio. Voor Oost 2026/2027 is senioren categorie B, schema 12, gecontroleerd. De kalendervergelijking volgt afzonderlijk (zie issue #2052).
 
 ### Fixed
+- CI bewaakt het gemeten tierduplicatieplafond van 3711 regels. Twee bestaande naamparen voldoen aan de tierpariteitscontrole zonder notice (#2064).
 - De negatieve RLS-zelftest in CI accepteert alleen de verwachte afwijzing van `his.matches`. Een geslaagde proef geeft geen rode GitHub-annotation meer (#2056).
 
 ## [3.21.0.0] — 2026-12-01

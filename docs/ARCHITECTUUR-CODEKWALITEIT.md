@@ -638,7 +638,8 @@ uit een workflow kan verdwijnen zonder dat iemand het merkt.
 | RLS aan op elke tabel (#1198, #1220) | `scripts/ci/check-rls-enabled.sh` | `build.yml` |
 | Supabase-lints (#1220) | `scripts/ci/check-splinter-lints.sh` | `build.yml` |
 | Thema-CSS-variabelen consistent (#1255, #2039). De guard geeft de zoektekst rechtstreeks aan `grep -q`, zodat een vroege treffer onder `pipefail` geen schrijffout veroorzaakt. | `scripts/ci/check-theme-variables.sh` | `build.yml` |
-| Beide tiers bieden dezelfde routes en timers (#1266, #1268) | `scripts/ci/check-tier-pariteit.sh` | `build.yml` |
+| Beide tiers bieden dezelfde routes en timers. Elk bekend naampaar in `tier-pariteit-allowlist.txt` vereist beide namen uitsluitend op hun eigen tier. Eenzijdige, gemotiveerde uitzonderingen blijven zichtbaar als openstaande schuld (#1266, #1268, #2064) | `scripts/ci/check-tier-pariteit.sh` | `build.yml` |
+| De pariteitsguard accepteert geldige naamparen zonder notice, meldt echte schuld en weigert een ontbrekende route of een verouderd naampaar (#2064) | `scripts/ci/check-tier-pariteit.test.sh` | `build.yml` |
 | Bestanden met uitgaand-verkeertypen of HttpClient-methoden in FunctionApp*, Planner.Shared en Planner.Endpoints controleren EgressGuard of staan met reden op de allowlist (bestandsniveau); de geclaimde syncjob-worker controleert EgressGuard vóór de sync-aanroep (#857, #1676) | `scripts/ci/check-egressguard-dekking.sh` | `build.yml` |
 | De EgressGuard-dekkingsguard kan ook rood worden (#1676) | `scripts/ci/check-egressguard-dekking.test.sh` | `build.yml` |
 | Planning en Veld optimalisatie gescheiden: optimalisatiecode gebruikt geen Sportlink-duur, overlay of Planning-duurregel; Planning-code (ook `VeldbezettingAsync`) geen scheduler, bufferregels of planningsdoel (WZ-ADR-014, #1960) | `scripts/ci/check-planning-optimalisatie-scheiding.sh` | `build.yml` |

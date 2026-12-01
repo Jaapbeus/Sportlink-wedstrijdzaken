@@ -57,8 +57,10 @@ function Assert-LiveMain {
     $ref = @(git ls-remote --exit-code origin refs/heads/main)
     if ($LASTEXITCODE -ne 0 -or $ref.Count -ne 1) { throw 'Actuele main kon niet worden vastgesteld.' }
     $velden = $ref[0] -split '\s+'
-    if ($velden.Count -ne 2 -or $velden[1] -ne 'refs/heads/main' -or $velden[0] -ne $mergeSha) { throw 'Main wijkt af van de geselecteerde merge-SHA.' }
+    if ($velden.Count -ne 2 -or $velden[1] -ne 'refs/heads/main' -or $velden[0] -notmatch '^[0-9a-f]{40}$') { throw 'Actuele main kon niet worden vastgesteld.' }
+    if ($velden[0] -ne $mergeSha) { throw 'Main wijkt af van de geselecteerde merge-SHA.' }
 }
+$browserUitkomst = 'ontbreekt'
 Assert-LiveMain
 ```
 
@@ -68,14 +70,37 @@ Open de live Admin GUI met Playwright en controleer `docs/VERSIONING.md` §6b:
 - `window.Blazor` is aanwezig en de Microsoft-loginredirect of ingelogde UI werkt zonder foutbanner.
 - Open na inloggen een pagina met gegevens en controleer dat die gegevens daadwerkelijk laden.
 
-Controleer direct na de laatste browserwaarneming de remote `main` opnieuw, ook bij een browserfout:
+Leg de waarneming direct vast in dezelfde PowerShell-sessie. Zet `$browserUitkomst = 'mislukt'` zodra
+je een fout in de live GUI ziet, ook als je daardoor een volgende controle niet kunt uitvoeren.
+Zet `$browserUitkomst = 'geslaagd'` alleen als alle controles aantoonbaar slagen. Bij ontbrekend
+bewijs blijft de uitkomst `ontbreekt`. Houd de concrete fout of ontbrekende controle bij de hand.
 
 ```powershell
-Assert-LiveMain
+if ($browserUitkomst -eq 'mislukt') {
+    Write-Warning 'Mogelijke productiestoring: er is een fout waargenomen in de live Admin GUI.'
+}
 ```
 
-Is `main` opgeschoven of kon de SHA op een van beide momenten niet worden bevestigd, rapporteer de
-uitslag van de geselecteerde deployrun apart. De browseruitkomst kan dan niet aan die deploy worden
-toegeschreven. Geef geen tag vrij en start op grond van die uitkomst geen hotfix. Bij een bevestigde
-SHA en een mislukte rendercheck meld je dit direct en volg je de hotfixroute vanaf `main`. Meld bij
-ontbrekend bewijs welke controle openstaat. Alleen na alle controles mag `$mergeSha` door naar R7.
+Meld deze waarschuwing met de waargenomen fout meteen in het gesprek met de eigenaar, vóór je de
+remote `main` opnieuw opvraagt. Houd persoonsgegevens buiten de melding. Voer de tweede controle
+ook uit bij een fout of bij ontbrekend bewijs:
+
+```powershell
+try { Assert-LiveMain } catch {
+    throw "$($_.Exception.Message) Herhaal R6 op de actuele main-SHA vóór een hotfixbesluit."
+}
+```
+
+Bij een gewijzigde of onleesbare `main` rapporteer je de geselecteerde deployrun en de feitelijke
+browserwaarneming apart. Stel de actuele SHA vast en herhaal de deploy- én browsercontrole voor die
+SHA. Bij twee bevestigde SHA-probes bepaalt de vastgelegde browseruitkomst de vervolgstap:
+
+```powershell
+switch ($browserUitkomst) {
+    'geslaagd' { }
+    'mislukt'  { throw 'Bevestigde live renderfout: start direct de hotfixroute vanaf main.' }
+    default    { throw 'Browserbewijs ontbreekt: meld welke controle openstaat en voltooi de rendercheck.' }
+}
+```
+
+Alleen een geslaagde rendercheck op de bevestigde `$mergeSha` geeft de tag in R7 vrij.

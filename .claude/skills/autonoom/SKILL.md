@@ -109,8 +109,9 @@ Bij de start toont `gh run list --branch main --workflow deploy.yml --limit 3` d
 Lees voor elke gemergde productie-PR [Productiedeploy controleren](../release/references/deploycontrole.md).
 De `push`-run van `deploy.yml` op `main` moet bij de exacte merge-SHA van die PR horen. Controleer alle
 jobs en de geslaagde actieve migratie. Volg de live Playwright-check tot de foutvrije GUI na login echte
-gegevens toont. Mislukt de rendercheck bij bevestigde SHA, meld dit direct en volg de hotfixroute vanaf `main`.
-Ontbrekend of mislukt bewijs blokkeert de succesmelding en de tag.
+gegevens toont. Meld elke waargenomen live browserfout direct aan de eigenaar als mogelijke productiestoring.
+Bij bevestigde SHA volgt direct de hotfixroute vanaf `main`. Is de SHA verschoven of onbekend, herhaal dan
+de deploycontrole op de actuele `main` vóór het hotfixbesluit. Ontbrekend of mislukt bewijs blokkeert de succesmelding en de tag.
 
 Alleen bij gereserveerde debugruntime: lokale debugversie (geen productie-bewijs): `Invoke-RestMethod http://localhost:7094/api/health`
 
