@@ -143,7 +143,7 @@ Sportlink Club hem toont: hetzelfde veld, dezelfde aanvangstijd en een blok van 
 tijd en blokduur worden sinds #1563 bij elk openen van de dag rechtstreeks bij Sportlink opgehaald
 (één leesaanroep per accommodatie en dag, kort onthouden): speelduur plus pauze, met het in- en
 uitloopdeel van Sportlink erbij. De pauze is dus niet altijd vijftien minuten — bij 35+ is hij tien.
-Bij een bewust uitgeschakelde extensie en in demo gebruikt Planning de bestaande databaseweergave.
+Planning gebruikt de bestaande databaseweergave in demo en wanneer de koppeling uitstaat of nog moet worden ingesteld.
 **Veld optimalisatie** gebruikt de ingestelde speeltijden en de gekozen buffer volgens zijn eigen regels.
 Een lange wedstrijdnaam loopt over twee regels door, met de
 aanvangstijd vóór de naam op dezelfde regel; de volledige naam staat ook in de tooltip. Ziet u toch een

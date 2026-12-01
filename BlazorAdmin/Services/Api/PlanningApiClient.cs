@@ -1,3 +1,4 @@
+using Planner.Shared.Planning;
 using BlazorAdmin.Models;
 using Planner.Shared.Teamrooster;
 
@@ -20,7 +21,7 @@ public sealed class PlanningApiClient
 
     /// <summary>Vraagt met <c>status=true</c> expliciet de statusenvelope aan (#1774); zonder die parameter blijft de route de kale array leveren voor oudere clients.</summary>
     public async Task<ApiResult<VeldbezettingAntwoordDto>> GetVeldbezettingAsync(string datum, CancellationToken cancellationToken = default)
-        => await _t.GetAsync<VeldbezettingAntwoordDto>($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&status=true&actueel=true", cancellationToken);
+        => await _t.GetAsync<VeldbezettingAntwoordDto>($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&status=true&{PlanningUitval.QueryBevriezen}=true", cancellationToken);
 
     /// <summary>
     /// Teamrooster (#2032): het raster van speeldagen van een team, op verzoek met de beoordeling voor een gekozen
@@ -40,7 +41,7 @@ public sealed class PlanningApiClient
 
     /// <summary>Vooruitladen mag bij een verlopen token geen interactieve login starten.</summary>
     public Task<ApiResult<VeldbezettingAntwoordDto>> GetVeldbezettingVoorafAsync(string datum, CancellationToken cancellationToken)
-        => _t.GetAsync<VeldbezettingAntwoordDto>($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&status=true", cancellationToken, herauthenticeer: false);
+        => _t.GetAsync<VeldbezettingAntwoordDto>($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&status=true&{PlanningUitval.QueryBevriezen}=true", cancellationToken, herauthenticeer: false);
 
     public Task<string> GetVeldbezettingHtmlAsync(string datum)
         => _t.GetTekstAsync($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&format=html");

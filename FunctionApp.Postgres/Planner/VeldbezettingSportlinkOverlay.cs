@@ -1,3 +1,4 @@
+using Planner.Endpoints.Deel;
 using FunctionApp.Postgres.Infrastructure;
 using Microsoft.Azure.Functions.Worker;
 using Microsoft.Extensions.Logging;
@@ -17,9 +18,10 @@ namespace FunctionApp.Postgres.Planner;
 internal static class VeldbezettingSportlinkOverlay
 {
     internal static Task<VeldbezettingAntwoord<VeldbezettingItem>> PasToeAsync(
-        List<VeldbezettingItem> items, FunctionContext context, DateOnly datum, string clubCode, ILogger log, bool actueel)
+        List<VeldbezettingItem> items, FunctionContext context, DateOnly datum, string clubCode, ILogger log, string? format, string? bevriezen)
         => VeldplannerOverlayCore.SamenvoegAsync<VeldbezettingItem>(
-                items, clubCode, context, PostgresAppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, datum, log, actueel,
+                items, clubCode, context, PostgresAppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, datum, log, PlannerDeelEndpointCore.IsDeelFormaat(format),
+                VeldbezettingAntwoord<VeldbezettingItem>.StatusAangevraagd(bevriezen),
                 sleutel: i => new EigenSleutel(i.PublicMatchId, i.Wedstrijdnummer, i.Veld, i.AanvangsTijd),
                 overschrijf: (w, b) => w with
                 {

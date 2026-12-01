@@ -51,7 +51,7 @@
         "name": "planningDatum",
         "in": "query",
         "required": false,
-        "description": "Datum die op Planning is geopend. De server raadpleegt de veldplanner voor deze club en datum opnieuw vóór de wijziging.",
+        "description": "Datum die op Planning is geopend. Voor de wijziging raadpleegt de server de veldplanner\nopnieuw. Een ongeldige datum geeft 400. Een storing geeft 409 met code PlanningNietActueel.\n",
         "schema": {
           "type": "string",
           "format": "date"
@@ -359,6 +359,10 @@
           "error": {
             "type": "string",
             "description": "Foutomschrijving"
+          },
+          "code": {
+            "type": "string",
+            "description": "Optionele foutcode, bijvoorbeeld PlanningNietActueel bij een geblokkeerde Planning-mutatie."
           }
         },
         "required": [
@@ -7522,7 +7526,14 @@
             "$ref": "#/components/responses/RequestBodyTooLarge"
           },
           "409": {
-            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel)."
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -13534,7 +13545,7 @@
         ],
         "operationId": "veldbezetting",
         "summary": "Wedstrijden op een datum ophalen, zonder optimalisatie",
-        "description": "Geeft de wedstrijden terug die op een datum al gepland staan, rechtstreeks uit de\nlaatst gesynchroniseerde Sportlink-data — zonder de scheduling-optimalisatie die\n`/planner/auto-plan` uitvoert. Bedoeld als snelle,\ngoedkope \"wat staat er nu al gepland\"-weergave. Voedt de Planning-pagina, die sinds #1400\ngeneriek zichtbaar is voor elke ingelogde gebruiker — vereist daarom alleen `admin` óf\n`user` (voorheen uitsluitend `admin`); in deze tag geldt dat verder alleen voor\n`/planner/pdf-export` (#1459).\n\nSportlink is leidend voor veld, aanvangstijd, veldafmeting en duur. Bij uitval is\nde wedstrijdlijst leeg en bevat de optionele statusenvelope de reden. Planning kan\ndaarmee de laatst geslaagde stand voor dezelfde club en dag tonen. Voor demo, een\nuitgeschakelde koppeling en uitgeschakeld uitgaand verkeer geldt de databaseweergave.\n\nJSON is standaard een array. Met `?status=true` wordt het antwoord `{ sportlink, wedstrijden }`.\nDelen als HTML of PDF vraagt de veldplanner opnieuw op en geeft bij uitval HTTP 409.\n",
+        "description": "Geeft de wedstrijden terug die op een datum al gepland staan, rechtstreeks uit de\nlaatst gesynchroniseerde Sportlink-data — zonder de scheduling-optimalisatie die\n`/planner/auto-plan` uitvoert. Bedoeld als snelle,\ngoedkope \"wat staat er nu al gepland\"-weergave. Voedt de Planning-pagina, die sinds #1400\ngeneriek zichtbaar is voor elke ingelogde gebruiker — vereist daarom alleen `admin` óf\n`user` (voorheen uitsluitend `admin`); in deze tag geldt dat verder alleen voor\n`/planner/pdf-export` (#1459).\n\nSportlink is leidend voor veld, aanvangstijd, veldafmeting en duur. Bij uitval geeft\nstatus=true samen met bevriezen=true een lege wedstrijdlijst en een bronstatus. Planning\nkan daarmee de laatst geslaagde stand van dezelfde club en dag tonen. Andere JSON-aanroepen,\ndemo en uitgeschakelde of niet-ingestelde koppelingen behouden de databaseweergave.\n\nJSON is standaard een array. Met `?status=true` wordt het antwoord `{ sportlink, wedstrijden }`.\nDelen als HTML of PDF vraagt de veldplanner opnieuw op en geeft bij uitval HTTP 409.\n",
         "security": [
           {
             "easyAuth": []
@@ -13578,10 +13589,10 @@
             }
           },
           {
-            "name": "actueel",
+            "name": "bevriezen",
             "in": "query",
             "required": false,
-            "description": "Bij true wordt de recente veldenkopie op de server overgeslagen en wordt Sportlink geraadpleegd.",
+            "description": "Met status=true levert deze optie bij Sportlink-uitval een lege lijst met de bronstatus.",
             "schema": {
               "type": "boolean",
               "default": false

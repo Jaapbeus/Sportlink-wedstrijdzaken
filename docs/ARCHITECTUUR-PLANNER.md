@@ -1076,10 +1076,11 @@ Niet alle verzoeken gaan over veldbeschikbaarheid. De volgende typen verzoeken v
 > **Sportlink is leidend voor Planning (WZ-ADR-013 en WZ-ADR-014).** De gedeelde samenvoeging koppelt
 > veld, tijd, afmeting en duur uit Sportlink aan de eigen regel. Sportlink-blokken zonder eigen regel
 > worden toegevoegd. Een eigen regel zonder Sportlink-blok krijgt het label *Niet in Sportlink*.
-> Bij uitval geeft de server een lege lijst met een bronstatus bij `?status=true`. De geopende pagina
+> Bij uitval geeft de server de bronstatus met een lege lijst bij `?status=true&bevriezen=true`. De geopende pagina
 > bewaart de laatst geslaagde stand per club en datum in geheugen. Delen en schrijfacties met
 > Planning-context vereisen een nieuwe geslaagde raadpleging. Een bewust uitgeschakelde koppeling en
-> de democlub behouden de bestaande weergave.
+> de democlub behouden de bestaande weergave. Een club die de koppeling nog moet instellen behoudt
+> eveneens de bestaande weergave.
 
 
 De weergave `GET /api/planner/veldbezetting` is sinds #1563 een **overlay**: de eigen regels (uit `his.matches`) worden

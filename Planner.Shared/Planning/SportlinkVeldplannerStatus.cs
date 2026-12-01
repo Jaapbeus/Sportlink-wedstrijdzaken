@@ -18,10 +18,10 @@ public sealed record SportlinkVeldplannerStatus(bool Geraadpleegd, string Reden,
 {
     public const string RedenOk = "Ok";
     public const string RedenDemoclub = PlanningUitval.Democlub;
-    public const string RedenGeenAccommodatie = "GeenAccommodatie";
+    public const string RedenGeenAccommodatie = PlanningUitval.GeenAccommodatie;
     public const string RedenExtensieUit = PlanningUitval.ExtensieUit;
     public const string RedenEgressGeblokkeerd = PlanningUitval.EgressGeblokkeerd;
-    public const string RedenClientNietGeconfigureerd = "ClientNietGeconfigureerd";
+    public const string RedenClientNietGeconfigureerd = PlanningUitval.ClientNietGeconfigureerd;
     public const string RedenKoppelingVerlopen = "KoppelingVerlopen";
     public const string RedenRolNietGekoppeld = "RolNietGekoppeld";
     public const string RedenAccommodatieOnbekend = "AccommodatieOnbekend";

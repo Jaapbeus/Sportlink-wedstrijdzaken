@@ -41,4 +41,21 @@ public sealed class PlanningMutatieCoreTests
         Assert.Equal(verwachtRaadpleging, geraadpleegd);
         Assert.Equal(verwachtStatus == 204, gewijzigd);
     }
+    [Theory]
+    [InlineData(PlanningUitval.Democlub)]
+    [InlineData(PlanningUitval.ExtensieUit)]
+    [InlineData(PlanningUitval.EgressGeblokkeerd)]
+    [InlineData(PlanningUitval.GeenAccommodatie)]
+    [InlineData(PlanningUitval.ClientNietGeconfigureerd)]
+    public async Task Configuratiestatus_LaatBestaandeMutatierouteDeEigenRegelsToepassen(string reden)
+    {
+        var request = new DefaultHttpContext().Request;
+        request.QueryString = new QueryString("?planningDatum=2026-12-05");
+        var bestaandResultaat = new ConflictObjectResult(new { error = "Bestaande melding." });
+        var result = await PlanningMutatieCore.VerwerkAsync(request,
+            _ => Task.FromResult(SportlinkVeldplannerStatus.Terugval(reden)),
+            () => Task.FromResult<IActionResult>(bestaandResultaat));
+        Assert.Same(bestaandResultaat, result);
+    }
+
 }

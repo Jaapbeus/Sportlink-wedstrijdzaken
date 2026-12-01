@@ -44,7 +44,7 @@ public static class PlanningMutatieCore
             return new BadRequestObjectResult(new { error = "'planningDatum' moet het formaat yyyy-MM-dd hebben." });
 
         var status = await raadpleeg(datum);
-        if (!status.Geraadpleegd)
+        if (PlanningUitval.BevriestPlanning(status.Geraadpleegd, status.Reden))
             return new ConflictObjectResult(new { error = PlanningUitval.Melding, code = PlanningUitval.NietActueelCode });
 
         return await wijzig();

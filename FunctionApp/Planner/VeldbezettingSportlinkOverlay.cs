@@ -1,3 +1,4 @@
+using Planner.Endpoints.Deel;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,9 +21,10 @@ namespace SportlinkFunction.Planner
     internal static class VeldbezettingSportlinkOverlay
     {
         internal static Task<VeldbezettingAntwoord<VeldbezettingItem>> PasToeAsync(
-            List<VeldbezettingItem> items, FunctionContext context, DateOnly datum, string clubCode, ILogger log, bool actueel)
+            List<VeldbezettingItem> items, FunctionContext context, DateOnly datum, string clubCode, ILogger log, string? format, string? bevriezen)
             => VeldplannerOverlayCore.SamenvoegAsync<VeldbezettingItem>(
-                    items, clubCode, context, SystemUtilities.AppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, datum, log, actueel,
+                    items, clubCode, context, SystemUtilities.AppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, datum, log, PlannerDeelEndpointCore.IsDeelFormaat(format),
+                    VeldbezettingAntwoord<VeldbezettingItem>.StatusAangevraagd(bevriezen),
                     sleutel: w => new EigenSleutel(w.PublicMatchId, w.Wedstrijdnummer, w.Veld, w.AanvangsTijd),
                     overschrijf: (w, b) =>
                     {

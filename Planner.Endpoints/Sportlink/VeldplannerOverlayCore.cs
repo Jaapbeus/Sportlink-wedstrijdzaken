@@ -37,6 +37,7 @@ public static class VeldplannerOverlayCore
         string rolNaam, string? accommodatie, DateOnly datum, ILogger log, Func<DateTime>? nu = null, bool actueel = false)
     {
         var klok = nu ?? (() => DateTime.UtcNow);
+        string? sleutel = null;
         try
         {
             var toegang = toggleEnEgress();
@@ -50,13 +51,14 @@ public static class VeldplannerOverlayCore
             var facility = await ZoekFacilityIdAsync(client, rolNaam, accommodatie, klok(), log);
             if (facility.Status != null) return new VeldplannerOphaalResultaat(null, facility.Status);
 
-            var sleutel = $"{facility.FacilityId}|{datum:yyyy-MM-dd}";
+            sleutel = $"{facility.FacilityId}|{datum:yyyy-MM-dd}";
             if (!actueel && BlokkenCache.TryGetValue(sleutel, out var gecachet) && gecachet.Tot > klok())
                 return new VeldplannerOphaalResultaat(gecachet.Blokken, SportlinkVeldplannerStatus.Ok(gecachet.OpgehaaldOp));
 
             var result = await client.GetVeldplannerAsync(rolNaam, facility.FacilityId!, datum);
             if (result.Status != SportlinkClubCallStatus.Ok || result.Data == null)
             {
+                BlokkenCache.TryRemove(sleutel, out _);
                 var status = SportlinkVeldplannerStatus.VanAanroepStatus(result.Status);
                 log.LogWarning("Veldplanner van Sportlink niet beschikbaar ({Status}); bezetting niet beschikbaar ({Reden})", result.Status, status.Reden);
                 return new VeldplannerOphaalResultaat(null, status);
@@ -67,6 +69,7 @@ public static class VeldplannerOverlayCore
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
+            if (sleutel != null) BlokkenCache.TryRemove(sleutel, out _);
             log.LogWarning("Veldplanner van Sportlink ophalen mislukt; bezetting niet beschikbaar ({Reden}, {ErrorType})", SportlinkVeldplannerStatus.RedenOnverwacht, ex.GetType().Name);
             return new VeldplannerOphaalResultaat(null, SportlinkVeldplannerStatus.Terugval(SportlinkVeldplannerStatus.RedenOnverwacht));
         }
@@ -87,7 +90,7 @@ public static class VeldplannerOverlayCore
     /// </summary>
     public static Task<VeldbezettingAntwoord<T>> SamenvoegAsync<T>(
         IReadOnlyList<T> eigen, string clubCode, FunctionContext context,
-        Func<string, string?> leesInstelling, Func<bool> egressToegestaan, DateOnly datum, ILogger log, bool actueel,
+        Func<string, string?> leesInstelling, Func<bool> egressToegestaan, DateOnly datum, ILogger log, bool actueel, bool bevriesBijUitval,
         Func<T, EigenSleutel> sleutel, Func<T, SportlinkVeldplannerBlok, T> overschrijf,
         Func<SportlinkVeldplannerBlok, T> nieuw, Func<T, T> nietInSportlink, Func<T, string?> sorteerTijd,
         IVeldplannerBlokStore? store = null, Func<T, SportlinkKnoppen, T>? metKnoppen = null)
@@ -95,11 +98,11 @@ public static class VeldplannerOverlayCore
             () => SportlinkEndpointCore.BepaalTimerStatus(leesInstelling, egressToegestaan),
             () => SportlinkEndpointSupportCore.ClientOfFout(context),
             SportlinkEndpointSupportCore.RolWedstrijdzaken, leesInstelling("accommodatie"), datum, log,
-            sleutel, overschrijf, nieuw, nietInSportlink, sorteerTijd, store, metKnoppen, actueel);
+            sleutel, overschrijf, nieuw, nietInSportlink, sorteerTijd, store, metKnoppen, actueel, bevriesBijUitval);
 
     /// <summary>
-    /// Voegt de Sportlink-veldplanner samen met eigen regels wanneer de raadpleging lukt. Bij uitval
-    /// geeft de server alleen de status terug, zodat de pagina de vorige stand kan behouden.
+    /// Voegt de Sportlink-veldplanner samen met eigen regels. Aanroepers die uitval zelf verwerken,
+    /// kunnen alleen de status opvragen als de bron wegvalt.
     /// </summary>
     public static async Task<VeldbezettingAntwoord<T>> SamenvoegAsync<T>(
         IReadOnlyList<T> eigen, string clubCode,
@@ -108,13 +111,13 @@ public static class VeldplannerOverlayCore
         string rolNaam, string? accommodatie, DateOnly datum, ILogger log,
         Func<T, EigenSleutel> sleutel, Func<T, SportlinkVeldplannerBlok, T> overschrijf,
         Func<SportlinkVeldplannerBlok, T> nieuw, Func<T, T> nietInSportlink, Func<T, string?> sorteerTijd,
-        IVeldplannerBlokStore? store = null, Func<T, SportlinkKnoppen, T>? metKnoppen = null, bool actueel = false)
+        IVeldplannerBlokStore? store = null, Func<T, SportlinkKnoppen, T>? metKnoppen = null, bool actueel = false, bool bevriesBijUitval = false)
     {
         if (clubCode.Equals("ALLSTARS", StringComparison.OrdinalIgnoreCase))
             return new VeldbezettingAntwoord<T>(SportlinkVeldplannerStatus.Terugval(SportlinkVeldplannerStatus.RedenDemoclub), eigen);
 
         var opgehaald = await HaalBlokkenAsync(toggleEnEgress, clientOfFout, rolNaam, accommodatie, datum, log, actueel: actueel);
-        if (PlanningUitval.BevriestPlanning(opgehaald.Status.Geraadpleegd, opgehaald.Status.Reden))
+        if (bevriesBijUitval && PlanningUitval.BevriestPlanning(opgehaald.Status.Geraadpleegd, opgehaald.Status.Reden))
             return new VeldbezettingAntwoord<T>(opgehaald.Status, []);
 
         var blokken = opgehaald.Blokken;

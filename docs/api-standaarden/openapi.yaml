@@ -78,7 +78,9 @@ components:
       name: planningDatum
       in: query
       required: false
-      description: Datum die op Planning is geopend. De server raadpleegt de veldplanner voor deze club en datum opnieuw vóór de wijziging.
+      description: |
+        Datum die op Planning is geopend. Voor de wijziging raadpleegt de server de veldplanner
+        opnieuw. Een ongeldige datum geeft 400. Een storing geeft 409 met code PlanningNietActueel.
       schema:
         type: string
         format: date
@@ -315,6 +317,9 @@ components:
         error:
           type: string
           description: Foutomschrijving
+        code:
+          type: string
+          description: Optionele foutcode, bijvoorbeeld PlanningNietActueel bij een geblokkeerde Planning-mutatie.
       required:
         - error
       example:
@@ -5662,6 +5667,10 @@ paths:
           $ref: '#/components/responses/RequestBodyTooLarge'
         '409':
           description: Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '500':
           $ref: '#/components/responses/InternalServerError'
         '503':
@@ -9770,10 +9779,10 @@ paths:
         `user` (voorheen uitsluitend `admin`); in deze tag geldt dat verder alleen voor
         `/planner/pdf-export` (#1459).
 
-        Sportlink is leidend voor veld, aanvangstijd, veldafmeting en duur. Bij uitval is
-        de wedstrijdlijst leeg en bevat de optionele statusenvelope de reden. Planning kan
-        daarmee de laatst geslaagde stand voor dezelfde club en dag tonen. Voor demo, een
-        uitgeschakelde koppeling en uitgeschakeld uitgaand verkeer geldt de databaseweergave.
+        Sportlink is leidend voor veld, aanvangstijd, veldafmeting en duur. Bij uitval geeft
+        status=true samen met bevriezen=true een lege wedstrijdlijst en een bronstatus. Planning
+        kan daarmee de laatst geslaagde stand van dezelfde club en dag tonen. Andere JSON-aanroepen,
+        demo en uitgeschakelde of niet-ingestelde koppelingen behouden de databaseweergave.
 
         JSON is standaard een array. Met `?status=true` wordt het antwoord `{ sportlink, wedstrijden }`.
         Delen als HTML of PDF vraagt de veldplanner opnieuw op en geeft bij uitval HTTP 409.
@@ -9803,10 +9812,10 @@ paths:
           schema:
             type: boolean
             default: false
-        - name: actueel
+        - name: bevriezen
           in: query
           required: false
-          description: Bij true wordt de recente veldenkopie op de server overgeslagen en wordt Sportlink geraadpleegd.
+          description: Met status=true levert deze optie bij Sportlink-uitval een lege lijst met de bronstatus.
           schema:
             type: boolean
             default: false

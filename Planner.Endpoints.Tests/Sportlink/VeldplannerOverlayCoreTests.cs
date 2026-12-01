@@ -54,6 +54,7 @@ public class VeldplannerOverlayCoreTests
 
         actueel.Blokken.Should().BeNull();
         actueel.Status.Reden.Should().Be(SportlinkVeldplannerStatus.RedenNetwerkFout);
+        (await HaalMetStatus(onbereikbaar, accommodatie: Naam(id), datum: datum)).Status.Geraadpleegd.Should().BeFalse();
     }
 
     [Fact]
@@ -149,16 +150,16 @@ public class VeldplannerOverlayCoreTests
     private sealed record Regel(string Wedstrijd, string? Tijd, bool NietInSportlink = false, string? Bron = null, string? PublicMatchId = null, long? Nummer = null);
 
     private static async Task<IReadOnlyList<Regel>> Samenvoeg(ISportlinkClubClient client, string clubCode, string accommodatie, params Regel[] eigen)
-        => (await SamenvoegMetStatus(client, clubCode, accommodatie, eigen)).Wedstrijden;
+        => (await SamenvoegMetStatus(client, clubCode, accommodatie, false, eigen)).Wedstrijden;
 
-    private static Task<VeldbezettingAntwoord<Regel>> SamenvoegMetStatus(ISportlinkClubClient client, string clubCode, string accommodatie, params Regel[] eigen)
+    private static Task<VeldbezettingAntwoord<Regel>> SamenvoegMetStatus(ISportlinkClubClient client, string clubCode, string accommodatie, bool bevriezen, params Regel[] eigen)
         => VeldplannerOverlayCore.SamenvoegAsync<Regel>(eigen, clubCode, () => SportlinkTimerStatus.MagDraaien, () => (client, null), "Rol", accommodatie,
             new DateOnly(2030, 5, 4), NullLogger.Instance,
             sleutel: r => new EigenSleutel(r.PublicMatchId, r.Nummer),
             overschrijf: (r, b) => r with { Tijd = b.StartTijd, Bron = "Sportlink" },
             nieuw: b => new Regel(b.Label, b.StartTijd, false, "Sportlink"),
             nietInSportlink: r => r with { NietInSportlink = true },
-            sorteerTijd: r => r.Tijd);
+            sorteerTijd: r => r.Tijd, bevriesBijUitval: bevriezen);
 
     [Fact]
     public async Task SamenvoegAsync_KoppeltEenBekendeWedstrijd_EnToontDeRest()
@@ -178,26 +179,28 @@ public class VeldplannerOverlayCoreTests
         => (await Samenvoeg(Client("F-11").Object, "CLUB", Naam("F-11"), new Regel("Ander - Team", "12:00")))
             .Should().Contain(r => r.Wedstrijd == "Ander - Team" && r.NietInSportlink);
 
-    [Fact]
-    public async Task SamenvoegAsync_SportlinkOnbereikbaar_GeeftGeenVervangendePlanning()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SamenvoegAsync_SportlinkOnbereikbaar_VervangendeStandAlleenVoorBestaandeClients(bool bevriezen)
     {
         var eigen = new Regel("A - B", "09:30");
-        var resultaat = await SamenvoegMetStatus(Client("F-12", status: SportlinkClubCallStatus.NetwerkFout).Object, "CLUB", Naam("F-12"), eigen);
-        resultaat.Wedstrijden.Should().BeEmpty();
+        var resultaat = await SamenvoegMetStatus(Client("F-12", status: SportlinkClubCallStatus.NetwerkFout).Object, "CLUB", Naam("F-12"), bevriezen, eigen);
+        resultaat.Wedstrijden.Should().Equal(bevriezen ? [] : new[] { eigen });
         resultaat.Sportlink.Geraadpleegd.Should().BeFalse("de terugval is nooit stil (#1774)");
         resultaat.Sportlink.Reden.Should().Be(SportlinkVeldplannerStatus.RedenNetwerkFout);
     }
 
     [Fact]
     public async Task SamenvoegAsync_Geslaagd_HeeftStatusGeraadpleegd()
-        => (await SamenvoegMetStatus(Client("F-16").Object, "CLUB", Naam("F-16"), new Regel("A - B", "09:30", PublicMatchId: "M-A"))).Sportlink.Geraadpleegd.Should().BeTrue();
+        => (await SamenvoegMetStatus(Client("F-16").Object, "CLUB", Naam("F-16"), false, new Regel("A - B", "09:30", PublicMatchId: "M-A"))).Sportlink.Geraadpleegd.Should().BeTrue();
 
     [Fact]
     public async Task SamenvoegAsync_Democlub_VraagNooitNaarSportlink()
     {
         var mock = Client("F-9");
         var eigen = new Regel("A - B", "09:30");
-        var resultaat = await SamenvoegMetStatus(mock.Object, "allstars", Naam("F-9"), eigen);
+        var resultaat = await SamenvoegMetStatus(mock.Object, "allstars", Naam("F-9"), true, eigen);
         resultaat.Wedstrijden.Should().ContainSingle().Which.Should().Be(eigen);
         resultaat.Sportlink.Reden.Should().Be(SportlinkVeldplannerStatus.RedenDemoclub);
         mock.VerifyNoOtherCalls();

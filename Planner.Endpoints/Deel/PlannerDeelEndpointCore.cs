@@ -18,6 +18,9 @@ public static class PlannerDeelEndpointCore
     public const string FormatHtml = "html";
     public const string FormatPdf = "pdf";
 
+    public static bool IsDeelFormaat(string? format)
+        => ControleerFormat(format, out var waarde) == null && waarde != null;
+
     /// <summary>Foutmelding bij <c>?format=pdf</c> terwijl de clubinstelling PDF-export uit staat (409).</summary>
     public const string PdfUitgeschakeldMelding =
         "PDF-export staat uit voor deze club. Een beheerder kan hem inschakelen bij Instellingen " +

@@ -252,7 +252,7 @@ Deze auditafronding geldt voor precies deze bestaande mutatieroutes (alle paden 
 **Actuele Planning bij schrijven (#1964).** De formulieren op Planning sturen `planningDatum=yyyy-MM-dd` mee
 voor kleedkamers, veld, officials, wijzigingsverzoek, auditnotitie en het aanmaken of verwijderen van een
 oefenwedstrijd. Beide databasetiers controleren eerst de Sportlink-veldplanner voor de geautoriseerde club
-en deze datum. Bij uitval geeft de server 409 met code `PlanningNietActueel`, voordat de schrijfactie begint.
+en deze datum. Bij een configuratiestatus gelden de eigen regels van de route. Bij uitval geeft de server 409 met code `PlanningNietActueel`, voordat de schrijfactie begint.
 Bij een ongeldige datum geeft de server 400. Bestaande aanroepen zonder Planning-context houden hun bestaande
 gedrag. Een pagina die vóór de uitrol is geopend, krijgt de nieuwe controle na herladen.
 
@@ -1024,9 +1024,11 @@ gesynchroniseerde Sportlink-data — **zonder** de scheduling-optimalisatie te d
 
 **Sportlink-status (#1774, #1964).** Sportlink is leidend voor veld, aanvangstijd, veldafmeting en blokduur.
 Het JSON-antwoord is een array, of met `?status=true` een envelop `{ "sportlink": {...}, "wedstrijden": [...] }`.
-Bij Sportlink-uitval is de array leeg. De envelop vermeldt de reden en, bij een koppeling die aandacht vraagt,
-`koppelingHerstelNodig`. De geopende Planning-pagina kan haar laatst geslaagde stand van dezelfde club en dag laten staan.
-Bij de democlub, een uitgeschakelde koppeling of uitgeschakeld uitgaand verkeer mogen de databasegegevens worden getoond.
+Met `status=true&bevriezen=true` is de wedstrijdlijst bij uitval leeg en vermeldt de envelop de reden.
+Bij een koppeling die aandacht vraagt bevat de status ook `koppelingHerstelNodig`. De pagina toont haar
+laatst geslaagde stand van dezelfde club en dag. Bestaande JSON-aanroepen behouden de databaseweergave
+bij uitval. Demo, uitgeschakeld verkeer en een koppeling die nog moet worden ingericht behouden de
+databaseweergave ook wanneer `bevriezen=true` is gevraagd.
 Delen als HTML of PDF vraagt bij Sportlink een actuele stand op. Bij uitval geeft de server 409 met de melding
 "Synchronisatie mislukt - planning mogelijk niet actueel".
 
@@ -1055,7 +1057,7 @@ ingelogde gebruiker zichtbaar zijn.
 | `datum` | `string` | **Ja** | Datum in `yyyy-MM-dd` formaat |
 | `format` | `string` | Nee | `json` (standaard), `html` (zelfstandige pagina, `text/html`) of `pdf` (`application/pdf`, bestandsnaam `veldbezetting-<datum>.pdf`). Andere waarde: 400 (#1364) |
 | `status` | `boolean` | Nee | `true` = JSON-antwoord als envelope met de Sportlink-status (#1774); weggelaten of een andere waarde = kale array (oud contract). Geen effect op `html`/`pdf` |
-| `actueel` | `boolean` | Nee | `true` slaat de recente veldenkopie op de server over en raadpleegt Sportlink |
+| `bevriezen` | `boolean` | Nee | Samen met `status=true` levert `true` bij Sportlink-uitval een lege wedstrijdlijst met de bronstatus |
 
 ### Antwoord — JSON (200)
 
