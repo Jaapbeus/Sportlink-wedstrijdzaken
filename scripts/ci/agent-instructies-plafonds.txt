@@ -5,11 +5,10 @@
 #   keten:<pad>    de gecombineerde grootte van alle AGENTS.md van de root tot en met <pad>, plus
 #                  twee bytes per scheiding (Codex voegt de bestanden samen; zie het guardkopje)
 #
-# Dit zijn RATCHET-waarden, geen doelen — dezelfde afspraak als scripts/ci/codekwaliteit-plafonds.txt.
-# check-agent-instructies.py faalt zodra een meting het plafond overschrijdt, faalt óók wanneer
-# de meting meer dan 1024 bytes onder het plafond ligt (winst die niet wordt vastgezet lekt weg),
-# en faalt op een bestand zonder plafond of een plafond zonder bestand. Verhogen kan alleen in een
-# PR die uitlegt waarom — dat is een diff die de eigenaar goedkeurt, geen stilzwijgende tolerantie.
+# Vaste werkplafonds. Bij meer dan 80% bezetting waarschuwt de guard. Vrijgekomen
+# ruimte blijft beschikbaar voor volgende wijzigingen. Een meting boven het plafond,
+# een ontbrekend plafond of een plafond zonder bestand geeft een foutmelding.
+# Wijzigingen aan een werkplafond vragen goedkeuring van de eigenaar.
 #
 # WAAROM: Codex leest van de projectinstructies standaard maximaal 32768 bytes (project_doc_max_bytes),
 # over de hele keten samen, en kapt de rest stilzwijgend af. Het doel is dat elke keten binnen
@@ -18,8 +17,8 @@
 # boven, en elke meting ook niet.
 #
 # Nulmeting 2026-10-08 op develop (9859f823): root 124770, FunctionApp 16175, keten 140947 bytes.
-# Na de verkleining (#1580) gemeten op de eindtoestand van die PR:
+# Werkplafonds en onderhoudsdoelen bij de overstap van de ratchet (#2060).
 
-bestand:AGENTS.md                  27574  compacte kern; oorspronkelijke waarborgen behouden + SHADOW; onder goedgekeurde basis 27588 (#1940)
-bestand:FunctionApp/AGENTS.md       2637  compacte kern voor de SQL Server-tier + harde-stopsamenvatting en canary (#1898)
-keten:FunctionApp/AGENTS.md        30213  27574 + 2 + 2637; onder goedgekeurde basis 30219; projectmarge 2555 bytes (#1940)
+bestand:AGENTS.md                  27574  onderhoudsdoel maximaal 22059 bytes
+bestand:FunctionApp/AGENTS.md       2637  onderhoudsdoel maximaal 2109 bytes
+keten:FunctionApp/AGENTS.md        30213  27574 + 2 + 2637, onderhoudsdoel maximaal 24170 bytes

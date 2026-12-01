@@ -78,6 +78,7 @@ document van het onderdeel waaraan je werkt.
 | [Lokaal debuggen](LOKAAL-DEBUGGEN.md) | Services starten, poorten, hot-reload, func start |
 | [Agentinstructies volledig laden](AGENT-INSTRUCTIES-LADEN.md) | Wat Claude Code, Codex en Copilot van `AGENTS.md` laden, bekende limieten, globale bestanden en de canary-laadtest (#1898) |
 | [Dossier agentinstructies binnen het budget](DOSSIER-AGENTINSTRUCTIES-BUDGET.md) | Gedateerd werkdossier van #1580: meting van het Codex-budget, beslisregels, regel→bestemming-matrix per sectie van `AGENTS.md`, verificatie |
+| [Verificatie instructiebudget](VERIFICATIE-INSTRUCTIEBUDGET.md) | Nulmeting, onderhoudsruimte, laadproeven en regelvergelijking voor de onafhankelijke review van #2060 |
 | [Dossier Speeltijden inline formulier](DOSSIER-SPEELTIJDEN-INLINE-FORMULIER.md) | Gedateerd werkjournaal van #1552/#1553/#1554: besluiten (opslag per bewerksessie, kaartweergave, labelkoppeling), verificatiebewijs, reviewafhandeling, restbeperkingen |
 
 **Onderzoek en ontwerp — nog geen gebouwde code**

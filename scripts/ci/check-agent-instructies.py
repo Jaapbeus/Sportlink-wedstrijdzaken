@@ -10,7 +10,7 @@ Staat er inhoud in een stub, dan bestaat die instructie op twee plekken en loopt
 
 Codex leest van de projectinstructies standaard maximaal 32 KiB (`project_doc_max_bytes`), over alle
 gecombineerde bestanden van de keten samen, en kapt de rest stilzwijgend af (#1580). Daarom bewaakt
-deze guard ook de omvang, met een ratchet-plafond per bestand en per keten.
+deze guard ook de omvang, met een vast werkplafond per bestand en per keten en een onderhoudsdoel van 80%.
 
 De guard dwingt af:
   1. naast elke `AGENTS.md` staat een `CLAUDE.md`, en andersom;
@@ -21,7 +21,8 @@ De guard dwingt af:
   3. `AGENTS.md` is niet leeg (ook niet uit alleen witruimte) en geen gegenereerd bestand meer;
   4. skills hebben één bron: `.agents/skills/` met een identieke kopie in `.claude/skills/`, of staan
      in `scripts/ci/skills-alleen-claude.txt` (zie `scripts/ci/sync-skills.py`);
-  5. Markdown-codeblokken in skills en `AGENTS.md` zijn afgesloten;
+  5. Markdown-codeblokken in `AGENTS.md` en alle skill-Markdown zijn afgesloten. Relatieve procedurelinks
+     in skill-Markdown verwijzen naar bestaande bestanden in de repository;
   6. er bestaat geen BEKEND tweede laadpad voor instructies (de toelatingsmatrix hieronder);
   7. de omvang past binnen het plafond per bestand en per keten (`agent-instructies-plafonds.txt`);
   8. leesbaarheid (#1898): geen regel boven REGEL_MAX_CHARS tekens en de laatste regel van elke `AGENTS.md`
@@ -78,6 +79,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 from typing import Dict, List, Optional, Set, Tuple
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -92,7 +94,7 @@ CODEX_MAX_BYTES = 32 * 1024  # project_doc_max_bytes, standaard; telt de bestand
 KETEN_SCHEIDING_BYTES = 2    # Codex voegt "\n\n" tussen twee bestanden; ruim meegeteld (#1580)
 # Structurele maxima (#1580): ook een plafond in het plafondbestand mag er niet boven komen, zodat
 # "verhogen" nooit een bestandswijziging alleen is. De keten houdt 2 KiB marge onder het Codex-budget.
-ROOT_MAX_BYTES = 27 * 1024    # root-AGENTS.md (doel ≈ 24 KiB; elke harde regel staat er nog inline)
+ROOT_MAX_BYTES = 27 * 1024    # root-AGENTS.md
 SUBMAP_MAX_BYTES = 4 * 1024   # AGENTS.md in een submap
 KETEN_MAX_BYTES = 30 * 1024   # root + submappen op één pad, inclusief scheidingstekens
 # Leesbaarheid (#1898): een instructie die technisch binnen het budget past, wordt toch slecht nageleefd als ze uit
@@ -102,7 +104,7 @@ KETEN_MAX_BYTES = 30 * 1024   # root + submappen op één pad, inclusief scheidi
 REGEL_MAX_CHARS = 600
 CANARY_PREFIX = "Laadcontrole:"
 PLAFONDS = "scripts/ci/agent-instructies-plafonds.txt"
-PLAFOND_RUIMTE = 1024        # winst groter dan dit moet in hetzelfde PR in het plafond worden vastgezet
+ONDERHOUDSPERCENTAGE = 80    # een hogere bezetting geeft een waarschuwing tot en met het werkplafond
 NEGEER_MAPPEN = {".git", "node_modules", "bin", "obj", "packages", ".venv", "artifacts"}
 
 INSTRUCTIEBESTANDEN = {"AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", "AGENTS.override.md"}
@@ -173,12 +175,59 @@ CODEX_REDEN = {
 }
 
 
-def onafgesloten_codeblok(tekst: str) -> Optional[int]:
+def lijstinhoud(regel: str, marges: List[int]) -> Tuple[str, bool]:
+    """Haal de inspringmarge van gewone en geneste Markdown-lijstitems af (CommonMark §5.2)."""
+    if not regel.strip():
+        return "", False
+    inspringing = len(regel) - len(regel.lstrip(" "))
+    while marges and marges[-1] > inspringing:
+        marges.pop()
+    basis = marges[-1] if marges else 0
+    inhoud = regel[basis:]
+    item = re.match(r"^ {0,3}(?:[-+*]|[0-9]{1,9}[.)])( +|$)", inhoud)
+    if not item:
+        return inhoud, False
+    # Vijf of meer spaties openen code in het item. Dan hoort alleen de eerste spatie bij de marker.
+    spaties = len(item.group(1))
+    marge = item.start(1) + (spaties if 1 <= spaties <= 4 else 1)
+    marges.append(basis + marge)
+    return inhoud[marge:], True
+
+
+def splits_codeblokken(tekst: str) -> Tuple[str, Optional[int]]:
+    """Proza met behoud van regelnummers, en de openingsregel als een fenced block onafgesloten is."""
+    proza = []
     opening = None
-    for nummer, regel in enumerate(tekst.splitlines(), 1):
+    marges: List[int] = []
+    alinea = False
+    citaatdiepte = 0
+    for nummer, regel in enumerate(tekst.expandtabs(4).splitlines(), 1):
+        citaat = re.match(r"^(?: {0,3}> ?)*", regel)
+        diepte = citaat.group().count(">")
+        if opening is not None and diepte != citaatdiepte:
+            proza.append("")  # Een voorbeeld met een citaatmarkering sluit de buitenste fence niet.
+            continue
+        if diepte != citaatdiepte:
+            marges.clear()
+            alinea = False
+        citaatdiepte = diepte
+        regel = regel[citaat.end():]
+        if opening is None:
+            regel, nieuw_item = lijstinhoud(regel, marges)
+            if nieuw_item:
+                alinea = False
+        elif marges:
+            regel = regel.removeprefix(" " * marges[-1])
         match = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", regel)
         if not match:
+            # Een ingesprongen codeblok vereist vier extra spaties en kan een alinea niet onderbreken (§4.4).
+            code = regel.startswith("    ") and not alinea
+            zichtbaar = regel if opening is None and not code else ""
+            proza.append(zichtbaar)
+            alinea = bool(zichtbaar.strip()) and not re.match(r"^ {0,3}(?:#{1,6}(?: |$)|(?:=+|-+|[*_]{3,}) *$)", zichtbaar)
             continue
+        proza.append("")
+        alinea = False
         marker, rest = match.groups()
         if opening is None:
             # Backticks in the info string cannot open a backtick fence.
@@ -187,7 +236,7 @@ def onafgesloten_codeblok(tekst: str) -> Optional[int]:
             opening = (marker[0], len(marker), nummer)
         elif marker[0] == opening[0] and len(marker) >= opening[1] and not rest.strip():
             opening = None
-    return opening[2] if opening else None
+    return "\n".join(proza), opening[2] if opening else None
 
 
 class Inventaris:
@@ -300,7 +349,7 @@ def controleer_instructiebestanden(inv: Inventaris) -> List[str]:
             fouten.append(f"{rel}: bevat de oude generatorkop — AGENTS.md is geen afgeleid bestand meer")
         if not pad.with_name("CLAUDE.md").is_file():
             fouten.append(f"{rel}: geen CLAUDE.md-stub ernaast — Claude Code leest deze AGENTS.md anders niet")
-        regel = onafgesloten_codeblok(tekst)
+        _, regel = splits_codeblokken(tekst)
         if regel:
             fouten.append(f"{rel}:{regel}: onafgesloten codeblok")
     for stub in stubs:
@@ -610,6 +659,33 @@ def controleer_configuratie(inv: Inventaris) -> List[str]:
     return fouten
 
 
+# De repo gebruikt inline Markdown-links. Ook een lokale linkdefinitie op één regel wordt gecontroleerd.
+PROCEDURELINK = re.compile(
+    r"(?:^ {0,3}\[[^]\n]+\]:[ \t]*|(?<![!\\])\[[^]\n]*\]\([ \t]*)"
+    r"(?:<([^>\n]+)>|((?:[^()\s<>]|\([^()\s<>]*\))+))", re.MULTILINE)
+CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(?:[^\n]|\n(?![ \t]*\n))*?(?<!`)\1(?!`)")
+
+
+def controleer_skillmarkdown(root: Path, pad: Path) -> List[str]:
+    proza, opening = splits_codeblokken(lees_tekst(pad))
+    rel = pad.relative_to(root)
+    fouten = [f"{rel}:{opening}: onafgesloten codeblok"] if opening else []
+    # Een codevoorbeeld kan over meerdere regels lopen. Hou de regelnummers bruikbaar voor een foutmelding.
+    proza = CODE_SPAN.sub(lambda m: " " + "\n" * m.group().count("\n"), proza)
+    for link in PROCEDURELINK.finditer(proza):
+        url = link.group(1) or link.group(2)
+        if re.match(r"(?:[a-z][a-z0-9+.-]*:|/)", url, re.IGNORECASE):
+            continue
+        doel = unquote(re.split(r"[#?]", url, maxsplit=1)[0])
+        if not doel:  # Alleen een fragment of query in hetzelfde document.
+            continue
+        bestand = pad.parent / doel
+        if not bestand.is_file() or not bestand.resolve().is_relative_to(root.resolve()):
+            regel = proza.count("\n", 0, link.start()) + 1
+            fouten.append(f"{rel}:{regel}: lokaal linkdoel '{doel}' is geen bestand in de repository")
+    return fouten
+
+
 def controleer_skills(root: Path) -> List[str]:
     fouten = list(SYNC["verschillen"](root))
     bron = root / SYNC["BRON"]
@@ -617,10 +693,9 @@ def controleer_skills(root: Path) -> List[str]:
         if not (bron / naam / "SKILL.md").is_file():
             fouten.append(f"{naam}: verplichte skill ontbreekt in de bron ({SYNC['BRON']})")
     for basis in (SYNC["BRON"], SYNC["KOPIE"]):
-        for pad in sorted((root / basis).glob("*/SKILL.md")):
-            regel = onafgesloten_codeblok(lees_tekst(pad))
-            if regel:
-                fouten.append(f"{pad.relative_to(root)}:{regel}: onafgesloten codeblok")
+        for pad in sorted((root / basis).glob("*/**/*.md")):
+            if pad.is_file() and not pad.is_symlink():
+                fouten.extend(controleer_skillmarkdown(root, pad))
     return fouten
 
 
@@ -670,8 +745,8 @@ def structureel_maximum(sleutel: str) -> int:
     return ROOT_MAX_BYTES if pad == "AGENTS.md" else SUBMAP_MAX_BYTES
 
 
-def controleer_omvang(inv: Inventaris) -> List[str]:
-    """Een plafond is een ratchet: groei faalt, flinke winst moet worden vastgezet; het structurele maximum is absoluut."""
+def controleer_omvang(inv: Inventaris, waarschuwingen: List[str]) -> List[str]:
+    """Fouten bij overschrijding van een plafond. Waarschuw zodra onderhoudsruimte wordt gebruikt."""
     root = inv.root
     agents = inv.vind("AGENTS.md")
     if not agents:
@@ -693,13 +768,13 @@ def controleer_omvang(inv: Inventaris) -> List[str]:
             fouten.append(f"{sleutel}: het plafond {plafond} in {PLAFONDS} is hoger dan het structurele maximum {maximum} — "
                           "dat maximum staat in de guard en is een eigenaarsbesluit")
         if plafond is None:
-            fouten.append(f"{sleutel}: heeft geen plafond in {PLAFONDS} — voeg een regel toe op de meting ({meting} bytes) in dezelfde PR")
+            fouten.append(f"{sleutel}: heeft geen plafond in {PLAFONDS} — leg het werkplafond vast in dezelfde PR (meting {meting} bytes)")
         elif meting > plafond:
             fouten.append(f"{sleutel}: {meting} bytes is hoger dan het plafond {plafond} — maak de instructie compacter of verplaats "
-                          "toelichting naar docs/; het plafond verhogen is een eigenaarsbesluit (ratchet, #1580)")
-        elif plafond - meting > PLAFOND_RUIMTE:
-            fouten.append(f"{sleutel}: {meting} bytes ligt {plafond - meting} onder het plafond {plafond} — verlaag het plafond in "
-                          f"{PLAFONDS} naar de meting zodat de winst vastligt")
+                          "toelichting naar docs/. Het plafond verhogen is een eigenaarsbesluit")
+        elif meting > plafond * ONDERHOUDSPERCENTAGE // 100:
+            waarschuwingen.append(f"{sleutel}: {meting} van {plafond} bytes in gebruik, boven het onderhoudsdoel van "
+                                  f"{ONDERHOUDSPERCENTAGE}%. Er zijn {plafond - meting} bytes vrij.")
     for sleutel in sorted(set(plafonds) - set(gemeten)):
         fouten.append(f"{sleutel}: staat in {PLAFONDS} maar bestaat niet meer — verwijder de regel")
     return fouten
@@ -722,7 +797,7 @@ def controleer_leesbaarheid(inv: Inventaris) -> List[str]:
     return fouten
 
 
-def controleer(root: Path) -> List[str]:
+def controleer(root: Path, waarschuwingen: Optional[List[str]] = None) -> List[str]:
     inv = Inventaris(root)
     git_fouten = [f"git ls-files faalt ({inv.git_fout}) — getrackte instructiebestanden kunnen niet worden gecontroleerd"] if inv.git_fout else []
     return (
@@ -732,16 +807,23 @@ def controleer(root: Path) -> List[str]:
         + controleer_symlinks(inv)
         + controleer_configuratie(inv)
         + controleer_skills(root)
-        + controleer_omvang(inv)
+        + controleer_omvang(inv, waarschuwingen if waarschuwingen is not None else [])
         + controleer_leesbaarheid(inv)
     )
 
 
-if __name__ == "__main__":
-    fouten = controleer(ROOT)
+def main(root: Path) -> int:
+    waarschuwingen: List[str] = []
+    fouten = controleer(root, waarschuwingen)
+    for waarschuwing in waarschuwingen:
+        print(f"::warning::{waarschuwing}")
     for fout in fouten:
         print(f"::error::{fout}")
     if not fouten:
         print("OK — AGENTS.md is de enige bron; stubs bevatten niets; geen bekend tweede laadpad; skills hebben één bron; "
               "codeblokken afgesloten; omvang binnen het plafond.")
-    raise SystemExit(bool(fouten))
+    return int(bool(fouten))
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(ROOT))
