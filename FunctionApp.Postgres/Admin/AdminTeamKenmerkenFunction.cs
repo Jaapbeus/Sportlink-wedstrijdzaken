@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
 using Planner.Endpoints.Teamrooster;
+using Planner.Shared;
 
 namespace FunctionApp.Postgres.Admin;
 
@@ -17,7 +18,7 @@ public static class AdminTeamKenmerkenFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalenderinstellingen")] HttpRequest req,
         FunctionContext context)
     {
-        var log = context.GetLogger("AdminTeamKalenderOverzicht");
+        var log = FunctieLogger(context);
         return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkalenders ophalen",
             club => Beheer(club, log).OverzichtAsync(req));
     }
@@ -27,9 +28,29 @@ public static class AdminTeamKenmerkenFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/fasekeuze")] HttpRequest req,
         int teamId, FunctionContext context)
     {
-        var log = context.GetLogger("AdminTeamFaseKeuzePut");
+        var log = FunctieLogger(context);
         return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamfasekeuze opslaan",
             club => Beheer(club, log).FaseKeuzeAsync(req, teamId));
+    }
+
+    [Function("AdminTeamKalenderGrid")]
+    public static Task<IActionResult> KalenderGrid(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalendergrid")] HttpRequest req,
+        FunctionContext context)
+    {
+        var log = FunctieLogger(context);
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "kalendergrid ophalen",
+            club => LeesGridAsync(req, club, log));
+    }
+
+    private static Task<IActionResult> LeesGridAsync(HttpRequest req, string club, ILogger log)
+    {
+        var cs = PostgresDatabaseConfig.ConnectionString;
+        var poort = new PostgresTeamRoosterPoort(cs, club, log);
+        return KalenderGridEndpointCore.LeesAsync(poort, req.Query["seizoen"].ToString(), NederlandseBedrijfsKlok.Vandaag(),
+            seizoen => TeamKenmerkRepository.HaalKenmerkenOpAsync(cs, club, seizoen),
+            () => TeamRoosterRepository.LeesKalenderGridPoulesAsync(cs, club),
+            seizoen => TeamRoosterRepository.LeesKalenderGridDagenAsync(cs, seizoen));
     }
 
     [Function("AdminTeamKalenderRegioPut")]
@@ -37,7 +58,7 @@ public static class AdminTeamKenmerkenFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/kalenderregio")] HttpRequest req,
         int teamId, FunctionContext context)
     {
-        var log = context.GetLogger("AdminTeamKalenderRegioPut");
+        var log = FunctieLogger(context);
         return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkalender opslaan",
             club => Beheer(club, log).RegioAsync(req, teamId));
     }
@@ -47,7 +68,7 @@ public static class AdminTeamKenmerkenFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kenmerken")] HttpRequest req,
         FunctionContext context)
     {
-        var log = context.GetLogger("AdminTeamKenmerkenGet");
+        var log = FunctieLogger(context);
         return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkenmerken ophalen",
             club => Beheer(club, log).KenmerkenAsync());
     }
@@ -57,7 +78,7 @@ public static class AdminTeamKenmerkenFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/categorie")] HttpRequest req,
         int teamId, FunctionContext context)
     {
-        var log = context.GetLogger("AdminTeamCategoriePut");
+        var log = FunctieLogger(context);
         return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamcategorie opslaan",
             club => Beheer(club, log).CategorieAsync(req, teamId));
     }
@@ -67,10 +88,13 @@ public static class AdminTeamKenmerkenFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/snipperdag")] HttpRequest req,
         int teamId, FunctionContext context)
     {
-        var log = context.GetLogger("AdminTeamSnipperdagPut");
+        var log = FunctieLogger(context);
         return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "snipperdag opslaan",
             club => Beheer(club, log).SnipperdagAsync(req, teamId));
     }
+
+    private static ILogger FunctieLogger(FunctionContext context) =>
+        context.GetLogger(context.FunctionDefinition?.Name ?? nameof(AdminTeamKenmerkenFunction));
 
     private static TeamKenmerkHttp Beheer(string club, ILogger log)
     {

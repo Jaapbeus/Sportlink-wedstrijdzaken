@@ -1,8 +1,11 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Claims;
 using AwesomeAssertions;
 using BlazorAdmin.Pages;
 using BlazorAdmin.Services;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -35,7 +38,10 @@ public class TeamkenmerkenRenderTests
                 ActieveIndeling = tweede, Historie = [tweede, eerste] }]
         };
         using var client = new HttpClient(new Antwoord(overzicht)) { BaseAddress = new Uri("http://localhost/") };
+        var gebruiker = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Wedstrijdzaken")], "Test"));
         await using var services = new ServiceCollection()
+            .AddLogging().AddAuthorizationCore()
+            .AddCascadingValue(_ => Task.FromResult(new AuthenticationState(gebruiker)))
             .AddSingleton(new ClubSelectorService(new Js())).AddSingleton(new TeamsApiClient(new AdminApiTransport(client)))
             .BuildServiceProvider();
         await using var renderer = new HtmlRenderer(services, NullLoggerFactory.Instance);
@@ -44,6 +50,7 @@ public class TeamkenmerkenRenderTests
 
         html.Should().Contain("ALLSTARS JO13-1").And.Contain("Hoofdklasse").And.Contain("1e klasse")
             .And.Contain("Fase 1").And.Contain("Fase 2").And.Contain("District Oost")
+            .And.Contain("KNVB-kalenders vergelijken").And.Contain("knvb-kalender?seizoen=2026%2F2027")
             .And.Contain("Sportlink indien bekend, anders clubstandaard")
             .And.Contain("Dekking van de teamindelingen (1)").And.Contain("Handmatig afwijkend")
             .And.Contain("Te controleren").And.Contain("Gevonden B (Sportlink)").And.Contain("Volg clubstandaard");

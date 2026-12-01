@@ -37,6 +37,13 @@ public sealed partial class TeamsApiClient
     public Task<ApiResult<object>> ZetTeamFaseKeuzeAsync(int teamId, TeamFaseKeuzeAanvraag aanvraag)
         => _t.PutAsync<object>($"api/beheer/teams/{teamId}/fasekeuze", aanvraag);
 
+    public Task<ApiResult<KalenderGridDto>> GetKalenderGridAsync(string? seizoen)
+    {
+        var pad = "api/beheer/teams/kalendergrid";
+        if (!string.IsNullOrEmpty(seizoen)) pad += "?seizoen=" + Uri.EscapeDataString(seizoen);
+        return _t.GetAsync<KalenderGridDto>(pad);
+    }
+
     public Task<ApiResult<object>> ZetTeamKalenderRegioAsync(int teamId, string seizoen, string? regio)
         => _t.PutAsync<object>($"api/beheer/teams/{teamId}/kalenderregio", new { seizoen, regio });
 

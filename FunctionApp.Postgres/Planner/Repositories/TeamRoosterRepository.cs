@@ -17,7 +17,7 @@ namespace FunctionApp.Postgres.Planner.Repositories;
 /// teamnamen staan in <c>UPPER(...)</c> (#820) en gebruiken dezelfde schrijfwijzen als het bestaande teamschema.
 /// </para>
 /// </summary>
-internal static class TeamRoosterRepository
+internal static partial class TeamRoosterRepository
 {
     private const string HuisMatches = "his.matches";
 

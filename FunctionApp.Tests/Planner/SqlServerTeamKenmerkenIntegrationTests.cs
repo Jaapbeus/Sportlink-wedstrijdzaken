@@ -157,6 +157,33 @@ public class SqlServerTeamKenmerkenIntegrationTests
     // ── Endpoints (lokale bypass) ──
 
     [SqlServerFact]
+    public async Task KalenderGridEndpoint_ToontWestEnOostVoorDeGekozenSeizoenen()
+    {
+        await using var db = await TeamRoosterSqlOmgeving.OpenAsync();
+        await MetBypassAsync(async () =>
+        {
+            async Task<KalenderGridDto> Lees(string seizoen)
+            {
+                var response = await AdminTeamKenmerkenFunction.KalenderGrid(
+                    Verzoek(query: "?seizoen=" + Uri.EscapeDataString(seizoen)), Context());
+                return response.Should().BeOfType<OkObjectResult>().Which.Value.Should().BeOfType<KalenderGridDto>().Which;
+            }
+
+            var huidig = await Lees("2026/2027");
+            var datum = new DateOnly(2026, 12, 19);
+            var kolommen = huidig.Kolommen.Where(k => k.Spoor == "senioren-b-schema12").ToList();
+            kolommen.Single(k => k.Regio == "West").Dagen.Single(d => d.Datum == datum).Dagtype.Should().Be("Vrij");
+            kolommen.Single(k => k.Regio == "Oost").Dagen.Single(d => d.Datum == datum).Dagtype.Should().Be("InhaalOfBeker");
+
+            var later = await Lees("2027/2028");
+            var start = later.Kolommen.Single(k => k.Regio == "West" && k.Spoor == "pupillen");
+            start.Status.Should().Be("alleen-startdatum");
+            start.Startdatum.Should().Be(new DateOnly(2027, 9, 4));
+            start.Dagen.Should().BeEmpty();
+        });
+    }
+
+    [SqlServerFact]
     public async Task Endpoint_KenmerkenGet_EnCategorieEnSnipperdagPut_WerkenOpHetSeizoenVanVandaag()
     {
         await using var db = await OpenMetBreedSeizoenAsync();

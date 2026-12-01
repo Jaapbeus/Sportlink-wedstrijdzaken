@@ -88,7 +88,7 @@ public class EndpointAutorisatieTests
     public static IEnumerable<object[]> TeamKenmerkEndpoints() =>
         VindAlleHttpEndpoints().Where(e => e.Route.StartsWith("beheer/teams/", StringComparison.Ordinal)
                 && e.Route.Split('/')[^1] is "kenmerken" or "categorie" or "snipperdag" or "kalenderinstellingen"
-                    or "kalenderregio" or "fasekeuze" or "faseovername")
+                    or "kalenderregio" or "kalendergrid" or "fasekeuze" or "faseovername")
             .Select(e => new object[] { e.Naam });
 
     private const int MinimaalVerwachtAantalEndpoints = 90;
@@ -336,7 +336,7 @@ public class EndpointAutorisatieTests
     {
         TeamKenmerkEndpoints().Select(o => (string)o[0]).Should().BeEquivalentTo(
             "AdminTeamKenmerkenGet", "AdminTeamKenmerkenCategoriePut", "AdminTeamKenmerkenSnipperdagPut",
-            "AdminTeamKalenderOverzicht", "AdminTeamKalenderRegioPut", "AdminTeamFaseKeuzePut", "AdminTeamFaseOvername");
+            "AdminTeamKalenderOverzicht", "AdminTeamKalenderRegioPut", "AdminTeamKalenderGrid", "AdminTeamFaseKeuzePut", "AdminTeamFaseOvername");
     }
 
     [Theory]

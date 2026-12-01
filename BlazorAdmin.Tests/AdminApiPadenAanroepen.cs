@@ -154,6 +154,7 @@ internal static class AdminApiPadenAanroepen
             ("GetOnbekendeTeamTekstenAsync", () => c.Leren.GetOnbekendeTeamTekstenAsync()),
             ("ZetOnbekendeTeamTekstStatusAsync", () => c.Leren.ZetOnbekendeTeamTekstStatusAsync(3, "afgehandeld")),
             ("GetTeamRoosterAsync", () => c.Planning.GetTeamRoosterAsync(7, 123456, "2026-10-03", 8)),
+            ("GetKalenderGridAsync", () => c.Teams.GetKalenderGridAsync("2026/2027")),
             ("GetKalenderInstellingenAsync", () => c.Teams.GetKalenderInstellingenAsync("2026/2027")),
             ("ZetTeamFaseKeuzeAsync", () => c.Teams.ZetTeamFaseKeuzeAsync(7, new TeamFaseKeuzeAanvraag
                 { Seizoen = "2026/2027", RegioKeuze = "clubstandaard" })),

@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
 using Planner.Endpoints.Teamrooster;
+using Planner.Shared;
 using SportlinkFunction.Planner;
 using SportlinkFunction.Sportlink;
 
@@ -29,6 +30,23 @@ public static class AdminTeamKenmerkenFunction
         var log = context.GetLogger("AdminTeamFaseKeuzePut");
         return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamfasekeuze opslaan",
             club => Beheer(club, log).FaseKeuzeAsync(req, teamId));
+    }
+
+    [Function("AdminTeamKalenderGrid")]
+    public static Task<IActionResult> KalenderGrid(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalendergrid")] HttpRequest req,
+        FunctionContext context)
+    {
+        var log = context.GetLogger("AdminTeamKalenderGrid");
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "kalendergrid ophalen", clubCode =>
+        {
+            var cs = SystemUtilities.DatabaseConfig.ConnectionString;
+            var poort = new SqlServerTeamRoosterPoort(cs, clubCode, log);
+            return KalenderGridEndpointCore.LeesAsync(poort,
+                req.Query["seizoen"].ToString(), NederlandseBedrijfsKlok.Vandaag(),
+                seizoen => AdminTeamKenmerkenRepository.GetKenmerkenAsync(clubCode, cs, seizoen),
+                poort.LeesKalenderGridPoulesAsync, poort.LeesKalenderGridDagenAsync);
+        });
     }
 
     [Function("AdminTeamKalenderRegioPut")]

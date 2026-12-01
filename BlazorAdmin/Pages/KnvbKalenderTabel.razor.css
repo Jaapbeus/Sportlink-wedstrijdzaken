@@ -1,0 +1,27 @@
+.kalendergrid thead th {
+    min-width: 9rem;
+    vertical-align: top;
+}
+
+.kalendergrid th[scope="row"] {
+    white-space: nowrap;
+    font-weight: normal;
+}
+
+.kalender-verschil {
+    display: block;
+    width: fit-content;
+    padding: 0.05rem 0.4rem;
+    border: 1px solid var(--theme-warning-border);
+    border-radius: 0.25rem;
+    background-color: var(--theme-warning-bg);
+    color: var(--theme-warning-text);
+    font-size: 0.8rem;
+    font-weight: 600;
+}
+
+.kalendergrid td.kalender-afwijkend {
+    background-color: var(--theme-warning-bg);
+    color: var(--theme-warning-text);
+    font-weight: 600;
+}

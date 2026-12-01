@@ -34,7 +34,7 @@ info:
     `/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.
 
     Alle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.
-  version: 3.21.2.0
+  version: 3.21.3.0
   contact:
     name: Sportlink Wedstrijdzaken
     url: https://github.com/jaapbeus/Sportlink-wedstrijdzaken
@@ -959,6 +959,89 @@ components:
           nullable: true
         vervangen:
           type: boolean
+
+    KalenderGrid:
+      type: object
+      required: [seizoenen, teams, kolommen]
+      properties:
+        seizoen:
+          type: string
+          nullable: true
+          example: "2026/2027"
+          description: Gekozen clubseizoen. Null als de server geen seizoen kan selecteren.
+        seizoenen:
+          type: array
+          items:
+            type: string
+        teams:
+          type: array
+          items:
+            $ref: '#/components/schemas/KalenderGridTeam'
+        kolommen:
+          type: array
+          items:
+            $ref: '#/components/schemas/KalenderGridKolom'
+
+    KalenderGridTeam:
+      type: object
+      required: [teamId, teamnaam]
+      properties:
+        teamId:
+          type: integer
+        teamnaam:
+          type: string
+        regio:
+          type: string
+          nullable: true
+          description: Regiokeuze van het team voor dit seizoen of de ingestelde clubstandaard.
+        spoor:
+          type: string
+          nullable: true
+          example: senioren-b-schema12
+          description: Competitieschema van het team. Null bij onvoldoende gegevens voor dit seizoen.
+
+    KalenderGridKolom:
+      type: object
+      required: [regio, status, dagen]
+      properties:
+        regio:
+          type: string
+          example: Oost
+        spoor:
+          type: string
+          nullable: true
+          example: senioren-b-schema12
+        status:
+          type: string
+          enum: [gecontroleerd, concept, alleen-startdatum, ontbreekt]
+        startdatum:
+          type: string
+          format: date
+          nullable: true
+        pdfUrl:
+          type: string
+          format: uri-reference
+          nullable: true
+          description: |
+            Relatief pad onder `knvb-speeldagenkalenders/` vanaf de basis-URL van de Admin GUI.
+            Verwijst naar de meegepubliceerde KNVB-PDF voor regio en seizoen. Null als het archief geen PDF voor deze combinatie bevat.
+        dagen:
+          type: array
+          description: De overgenomen speeldatums. Alleen de expliciete waarde Vrij duidt een vrije kalenderdag aan.
+          items:
+            type: object
+            required: [datum, dagtype]
+            properties:
+              datum:
+                type: string
+                format: date
+              dagtype:
+                type: string
+                enum: [Competitie, Beker, Inhaal, InhaalOfBeker, Vrij, NC]
+              fase:
+                type: integer
+                nullable: true
+                description: Fasenummer bij fasevoetbal.
 
     TeamRoosterResponse:
       type: object
@@ -6557,6 +6640,40 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/TeamKenmerk'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /beheer/teams/kalendergrid:
+    get:
+      tags: [beheer]
+      operationId: getKalenderGrid
+      summary: KNVB-speeldagenkalenders per regio en competitieschema vergelijken
+      description: |
+        Voor beheerders en Wedstrijdzaken. Geeft per regio en spoor de controlestatus,
+        de beschikbare kalenderdagen en het pad naar de meegepubliceerde KNVB-PDF van het gekozen seizoen.
+        De teams van de geselecteerde club geven aan welke combinaties in gebruik zijn. De regio volgt de seizoenskeuze in Teamkenmerken. Bij een gepubliceerde fase bepaalt de bijbehorende indeling het competitieschema.
+      parameters:
+        - name: seizoen
+          in: query
+          schema:
+            type: string
+            example: "2026/2027"
+          description: Zonder seizoen kiest de server het huidige of eerstvolgende clubseizoen, of het laatste archiefseizoen als alle seizoenen afgelopen zijn.
+      security:
+        - easyAuth: []
+      responses:
+        '200':
+          description: Seizoenen, teams en kalenderkolommen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KalenderGrid'
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':

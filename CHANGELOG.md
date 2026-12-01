@@ -26,7 +26,8 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ### Added
 
 - Teamkenmerken kan de gepubliceerde Sportlink-indeling per fase volgen. De wedstrijdsecretaris ziet competitieklasse, A/B, kalenderregio, bron en historie, kan afwijkingen vastzetten en bestaande bevestigde waarden in één selectie aan de sync koppelen. Teams zonder eigen regiokeuze behouden de ingestelde clubkalender totdat hun fase een bevestigde kalender heeft (#2063).
-- In Teamkenmerken kan een beheerder of wedstrijdzaken voor één team en seizoen een KNVB-regio kiezen. Het teamrooster en de kalenderbijlage bij een herplanantwoord gebruiken die keuze. Overige teams volgen de clubregio. Voor Oost 2026/2027 is senioren categorie B, schema 12, gecontroleerd. De kalendervergelijking volgt afzonderlijk (zie issue #2052).
+- In Teamkenmerken kan een beheerder of wedstrijdzaken voor één team en seizoen een KNVB-regio kiezen. Het teamrooster en de kalenderbijlage bij een herplanantwoord gebruiken die keuze. Overige teams volgen de clubregio. Voor Oost 2026/2027 is senioren categorie B, schema 12, gecontroleerd. Zie issue #2052.
+- Het KNVB-kalendergrid zet West en Oost per speeldatum naast elkaar voor hetzelfde competitieschema. Het markeert verschillen in dagtype en fase. Met het teamfilter ziet u het schema van één team. Vanuit de kolomkop opent u de meegeleverde KNVB-PDF van de regio voor het gekozen seizoen (#2052).
 
 ### Fixed
 - CI bewaakt het gemeten tierduplicatieplafond van 3711 regels. Twee bestaande naamparen voldoen aan de tierpariteitscontrole zonder notice (#2064).

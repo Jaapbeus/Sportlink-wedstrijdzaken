@@ -1401,6 +1401,27 @@ Als eerder al waarden zijn ingevoerd, open dan **Bestaande waarden uit Sportlink
 
 Het teamrooster gebruikt de indeling die bij de gekozen wedstrijd hoort. Als een veld nog geen bewijs heeft, kunt u de historie raadplegen of voor dat seizoen zelf een waarde vastleggen. De nachtelijke synchronisatie controleert een nieuwe fase ook wanneer er nog geen eerste duel is gespeeld. Het organiserende district kan later beschikbaar komen.
 
+### KNVB-speeldagenkalender (`/knvb-kalender`)
+
+Kies **KNVB-kalenders vergelijken** in **Teamkenmerken** of **Teamrooster**. Beheerders en
+medewerkers Wedstrijdzaken kunnen de kalender bekijken. De link neemt het getoonde seizoen mee.
+
+1. Kies **Seizoen**, laat **Team** op **Alle teams** staan en kies een **Competitieschema**.
+   West en Oost staan naast elkaar, met één rij per speeldatum. Voor **Senioren B · schema 12**
+   staat op **19 december 2026** in West **Vrij** en in Oost **Inhaal / beker**. De markering
+   **Verschil** geeft aan dat er een verschil in dagtype of fase is voor hetzelfde schema.
+2. Kies bij **Competitieschema** voor **Gebruikte teamschema’s** om de combinaties van regio en
+   schema van de club te zien. Teams met dezelfde combinatie delen een kolom. Kies bij **Team**
+   één team om zijn kalender te zien. De regio volgt de keuze in **Teamkenmerken**. Bij senioren volgt schema 12 of 14 uit de poule van de actuele indeling.
+   Bij pupillen volstaat de leeftijdscategorie.
+   Voor eerdere of komende seizoenen kunt u de regio’s vergelijken via **Competitieschema**.
+3. Kies **PDF West** of **PDF Oost** in de kolomkop. De app opent de meegeleverde KNVB-kalender
+   voor die regio en dat seizoen. Bij **PDF Oost** in 2025/2026 opent de gezamenlijke kalender
+   van Noord en Oost. De kolomkop toont ook de controlestatus.
+   **Geen dagtype bekend** betekent dat de invulling van die datum onbekend is. **Vrij** is een
+   expliciete aanduiding in de bronkalender. De bezetting van het team en het veld controleert u
+   in het teamrooster.
+
 ### Clubspeeldag en doordeweekse data (`/instellingen`, App instellingen)
 
 - **Speeldag**: zaterdag (standaard) of zondag; het rooster toont die weekdag als speeldag.
