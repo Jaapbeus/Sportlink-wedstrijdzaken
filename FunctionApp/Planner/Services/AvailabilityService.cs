@@ -1,6 +1,7 @@
 using Planner.Shared;
 using Planner.Shared.Email;
 using Planner.Shared.Planning;
+using Planner.Shared.Teamrooster;
 using Microsoft.Extensions.Logging;
 
 namespace SportlinkFunction.Planner;
@@ -15,8 +16,13 @@ namespace SportlinkFunction.Planner;
 /// </summary>
 internal static class AvailabilityService
 {
+    /// <param name="uitsluiting">
+    /// Alleen voor het teamrooster (#2032): één eigen oefenwedstrijd die niet meetelt als teamconflict en niet als
+    /// veldbezetting. <c>null</c> (de standaard) laat het antwoord ongewijzigd.
+    /// </param>
     public static async Task<CheckAvailabilityResponse> CheckAvailabilityAsync(
-        CheckAvailabilityRequest request, ILogger log, string? clubCode = null)
+        CheckAvailabilityRequest request, ILogger log, string? clubCode = null,
+        RoosterWedstrijd? uitsluiting = null)
     {
         var response = new CheckAvailabilityResponse();
         clubCode = ClubScope.Resolve(clubCode);
@@ -47,6 +53,9 @@ internal static class AvailabilityService
         if (!string.IsNullOrEmpty(request.TeamNaam))
         {
             var teamWedstrijden = await PlannerDataAccess.GetTeamMatchesOnDateAsync(request.TeamNaam, date, clubCode);
+            if (uitsluiting is not null && teamWedstrijden.TeamHerkend)
+                teamWedstrijden = TeamWedstrijdenOpDatum.Herkend(global::Planner.Endpoints.Teamrooster.OefenwedstrijdUitsluiting.Filter(
+                    teamWedstrijden.Wedstrijden, uitsluiting, await PlannerDataAccess.GetVeldenAsync(clubCode)));
             if (PasTeamControleToe(teamWedstrijden, request, date, response)) return response;
         }
 
@@ -64,6 +73,7 @@ internal static class AvailabilityService
 
         var occupations = await SportlinkApiClient.GetFieldOccupationsWithApiAsync(date, log, clubCode);
         var velden      = await PlannerDataAccess.GetVeldenAsync(clubCode);
+        occupations = global::Planner.Endpoints.Teamrooster.OefenwedstrijdUitsluiting.Filter(occupations, uitsluiting, velden);
         var teamRules   = new List<TeamRegel>();
         if (!string.IsNullOrEmpty(request.TeamNaam))
             teamRules = await PlannerDataAccess.GetTeamRulesAsync(request.TeamNaam, clubCode);

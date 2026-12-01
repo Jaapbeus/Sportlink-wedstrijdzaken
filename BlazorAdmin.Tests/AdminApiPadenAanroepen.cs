@@ -148,9 +148,14 @@ internal static class AdminApiPadenAanroepen
             ("MaakLeermomentAsync", () => c.Leren.MaakLeermomentAsync(new LeermomentAanmaakDto())),
             ("VerwijderLeermomentAsync", () => c.Leren.VerwijderLeermomentAsync(3)),
             ("GetTeamKeuzelijstAsync", () => c.Leren.GetTeamKeuzelijstAsync()),
+            ("GetTeamKeuzelijstVoorTeamroosterAsync", () => c.Leren.GetTeamKeuzelijstVoorTeamroosterAsync()),
             ("MaakTeamAliasAsync", () => c.Leren.MaakTeamAliasAsync(new TeamAliasAanmaakDto())),
             ("GetOnbekendeTeamTekstenAsync", () => c.Leren.GetOnbekendeTeamTekstenAsync()),
             ("ZetOnbekendeTeamTekstStatusAsync", () => c.Leren.ZetOnbekendeTeamTekstStatusAsync(3, "afgehandeld")),
+            ("GetTeamRoosterAsync", () => c.Planning.GetTeamRoosterAsync(7, 123456, "2026-10-03", 8)),
+            ("GetTeamKenmerkenAsync", () => c.Teams.GetTeamKenmerkenAsync()),
+            ("ZetTeamCategorieAsync", () => c.Teams.ZetTeamCategorieAsync(7, "A")),
+            ("ZetTeamSnipperdagAsync", () => c.Teams.ZetTeamSnipperdagAsync(7, true, "2026/2027")),
         };
     }
 }

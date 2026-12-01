@@ -1,4 +1,5 @@
 using BlazorAdmin.Models;
+using Planner.Shared.Planning;
 
 namespace BlazorAdmin.Services;
 
@@ -42,17 +43,17 @@ public sealed class SportlinkApiClient
 
     // #992: eerste echte Sportlink-mutatie — kleedkamers toewijzen.
     public async Task<ApiResult<SportlinkMutatieResultaatDto>> PutSportlinkDressingRoomsAsync(
-        string wedstrijdcode, string? homeDressingRoomId, string? awayDressingRoomId, string? officialDressingRoomId)
+        string wedstrijdcode, string? homeDressingRoomId, string? awayDressingRoomId, string? officialDressingRoomId, string? planningDatum = null)
         => await _t.PutAsync<SportlinkMutatieResultaatDto>(
-            $"api/sportlink/match/{Uri.EscapeDataString(wedstrijdcode)}/dressingrooms",
+            PlanningMutatiePad($"api/sportlink/match/{Uri.EscapeDataString(wedstrijdcode)}/dressingrooms", planningDatum),
             new { HomeDressingRoomId = homeDressingRoomId, AwayDressingRoomId = awayDressingRoomId, OfficialDressingRoomId = officialDressingRoomId });
 
     // #993: veld(deel) wijzigen. IsForceUpdate wordt server-side altijd op false gehouden
     // (semantiek niet bevestigd) — hier dus bewust niet als parameter.
     public async Task<ApiResult<SportlinkMutatieResultaatDto>> PutSportlinkFieldAsync(
-        string wedstrijdcode, string? fieldId, string? fieldSize, int? fieldOffset)
+        string wedstrijdcode, string? fieldId, string? fieldSize, int? fieldOffset, string? planningDatum = null)
         => await _t.PutAsync<SportlinkMutatieResultaatDto>(
-            $"api/sportlink/match/{Uri.EscapeDataString(wedstrijdcode)}/field",
+            PlanningMutatiePad($"api/sportlink/match/{Uri.EscapeDataString(wedstrijdcode)}/field", planningDatum),
             new { FieldId = fieldId, FieldSize = fieldSize, FieldOffset = fieldOffset });
 
     // #994: officials (scheidsrechter/assistenten) toewijzen. De Sportlink-payload/responsecontracten
@@ -60,9 +61,10 @@ public sealed class SportlinkApiClient
     // Positie+persoonId per regel,
     // nooit een naam of zoekfunctie (AVG).
     public async Task<ApiResult<SportlinkMutatieResultaatDto>> PutSportlinkOfficialsAsync(
-        string wedstrijdcode, IReadOnlyList<(string OfficialPosition, string PersoonId)> officials)
+        string wedstrijdcode, IReadOnlyList<(string OfficialPosition, string PersoonId)> officials,
+        string? planningDatum = null)
         => await _t.PutAsync<SportlinkMutatieResultaatDto>(
-            $"api/sportlink/match/{Uri.EscapeDataString(wedstrijdcode)}/officials",
+            PlanningMutatiePad($"api/sportlink/match/{Uri.EscapeDataString(wedstrijdcode)}/officials", planningDatum),
             new
             {
                 Officials = officials
@@ -77,15 +79,16 @@ public sealed class SportlinkApiClient
     // #1320: retourneert sinds de productieproef-trace een SportlinkMatchWijzigingsverzoekTraceDto
     // (Mutatie+Validatie plus HTTP-status/endpoint/AuditId) in plaats van kaal het resultaat.
     public async Task<ApiResult<SportlinkMatchWijzigingsverzoekTraceDto>> PutSportlinkMatchChangeRequestAsync(
-        string wedstrijdcode, string? nieuweDatum, string? nieuweStartTijd, string? nieuweFacilityId, string toelichting)
+        string wedstrijdcode, string? nieuweDatum, string? nieuweStartTijd, string? nieuweFacilityId, string toelichting,
+        string? planningDatum = null)
         => await _t.PutAsync<SportlinkMatchWijzigingsverzoekTraceDto>(
-            $"api/sportlink/match/{Uri.EscapeDataString(wedstrijdcode)}/change-request",
+            PlanningMutatiePad($"api/sportlink/match/{Uri.EscapeDataString(wedstrijdcode)}/change-request", planningDatum),
             new { NieuweDatum = nieuweDatum, NieuweStartTijd = nieuweStartTijd, NieuweFacilityId = nieuweFacilityId, Toelichting = toelichting });
 
     // #1320: testnotitie koppelen aan de trace van een #995-stap-1-poging — na een live-testpoging
     // kan de eigenaar vastleggen wat er in Sportlink Club zelf zichtbaar was.
-    public async Task<ApiResult<object>> PutSportlinkAuditNotitieAsync(long auditId, string notitie)
-        => await _t.PutAsync<object>($"api/sportlink/audit/{auditId}/notitie", new { Notitie = notitie });
+    public async Task<ApiResult<object>> PutSportlinkAuditNotitieAsync(long auditId, string notitie, string? planningDatum = null)
+        => await _t.PutAsync<object>(PlanningMutatiePad($"api/sportlink/audit/{auditId}/notitie", planningDatum), new { Notitie = notitie });
 
     // #996: inkomende wijzigingsverzoeken van tegenstanders.
     public async Task<ApiResult<List<SportlinkChangeRequestDto>>> GetSportlinkChangeRequestsAsync()
@@ -108,8 +111,8 @@ public sealed class SportlinkApiClient
     // teamnaam komt niet uit de dropdown, dus geen controle op een actief clubteam.
     public async Task<ApiResult<OefenwedstrijdResultaatDto>> PostOefenwedstrijdAsync(
         DateTime matchDateTime, int duration, string teamNaam, bool vrijeTekst, string tegenstander, int? veldNummer, string? description,
-        string? velddeel = null, string? ageClassCode = null)
-        => await _t.PostAsync<OefenwedstrijdResultaatDto>("api/sportlink/club-match",
+        string? velddeel = null, string? ageClassCode = null, string? planningDatum = null)
+        => await _t.PostAsync<OefenwedstrijdResultaatDto>(PlanningMutatiePad("api/sportlink/club-match", planningDatum),
             new
             {
                 MatchDateTime = matchDateTime,
@@ -125,8 +128,8 @@ public sealed class SportlinkApiClient
 
     // #1440/#1458: een zojuist aangemaakte oefenwedstrijd weer verwijderen; live, volgt de
     // club-instelling sportlinkDryRun.
-    public async Task<ApiResult<SportlinkMutatieResultaatDto>> DeleteOefenwedstrijdAsync(string publicMatchId)
-        => await _t.DeleteAsync<SportlinkMutatieResultaatDto>($"api/sportlink/club-match/{Uri.EscapeDataString(publicMatchId)}");
+    public async Task<ApiResult<SportlinkMutatieResultaatDto>> DeleteOefenwedstrijdAsync(string publicMatchId, string? planningDatum = null)
+        => await _t.DeleteAsync<SportlinkMutatieResultaatDto>(PlanningMutatiePad($"api/sportlink/club-match/{Uri.EscapeDataString(publicMatchId)}", planningDatum));
 
     // #1437: voorinvulling per team (Sportlink-leeftijdscategorie, duur, velddeel) + Sportlinks
     // leeftijdscategorielijst — achter de Wedstrijdzaken-poort, want de speeltijden-API is admin-only.
@@ -142,4 +145,7 @@ public sealed class SportlinkApiClient
     // eigen database, geen Sportlink-aanroep, nooit een tokenwaarde.
     public async Task<ApiResult<SportlinkKoppelingStatusDto>> GetSportlinkKoppelingStatusAsync()
         => await _t.GetAsync<SportlinkKoppelingStatusDto>("api/sportlink/koppeling-status");
+
+    private static string PlanningMutatiePad(string pad, string? planningDatum)
+        => planningDatum == null ? pad : $"{pad}?{PlanningUitval.QueryDatum}={Uri.EscapeDataString(planningDatum)}";
 }

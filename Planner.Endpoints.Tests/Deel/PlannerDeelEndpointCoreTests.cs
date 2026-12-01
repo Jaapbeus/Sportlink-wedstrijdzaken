@@ -1,3 +1,4 @@
+using Planner.Shared.Planning;
 using System.Text;
 using AwesomeAssertions;
 using Microsoft.AspNetCore.Mvc;
@@ -150,6 +151,17 @@ public class PlannerDeelEndpointCoreTests
         bestand.ContentType.Should().Be("application/pdf");
         bestand.FileDownloadName.Should().Be("veldbezetting-2026-10-03.pdf");
         Encoding.ASCII.GetString(bestand.FileContents, 0, 5).Should().Be("%PDF-");
+    }
+
+    [Theory]
+    [InlineData("html")]
+    [InlineData("pdf")]
+    public void VanVeldbezetting_WeigertDelenTijdensUitval(string format)
+    {
+        PlannerDeelEndpointCore.Lees(format, null, "2026-10-03", out var verzoek).Should().BeNull();
+        verzoek.VanVeldbezetting(Array.Empty<Regel>(), "ALLSTARS",
+            SportlinkVeldplannerStatus.Terugval(SportlinkVeldplannerStatus.RedenNetwerkFout))
+            .Should().BeOfType<ConflictObjectResult>();
     }
 
     // #1459: PDF-export staat per club standaard uit → 409; json/html lezen de instelling niet eens.

@@ -1,4 +1,6 @@
+using Planner.Shared.Planning;
 using BlazorAdmin.Models;
+using Planner.Shared.Teamrooster;
 
 namespace BlazorAdmin.Services;
 
@@ -19,11 +21,27 @@ public sealed class PlanningApiClient
 
     /// <summary>Vraagt met <c>status=true</c> expliciet de statusenvelope aan (#1774); zonder die parameter blijft de route de kale array leveren voor oudere clients.</summary>
     public async Task<ApiResult<VeldbezettingAntwoordDto>> GetVeldbezettingAsync(string datum, CancellationToken cancellationToken = default)
-        => await _t.GetAsync<VeldbezettingAntwoordDto>($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&status=true", cancellationToken);
+        => await _t.GetAsync<VeldbezettingAntwoordDto>($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&status=true&{PlanningUitval.QueryBevriezen}=true", cancellationToken);
+
+    /// <summary>
+    /// Teamrooster (#2032): het raster van speeldagen van een team, op verzoek met de beoordeling voor een gekozen
+    /// wedstrijd. <paramref name="veldVanaf"/> (<c>yyyy-MM-dd</c>) en <paramref name="veldAantal"/> vragen de
+    /// volgende portie velduitkomsten aan ("Meer velden controleren").
+    /// </summary>
+    public async Task<ApiResult<TeamRoosterResponse>> GetTeamRoosterAsync(
+        int teamId, long? wedstrijdcode = null, string? veldVanaf = null, int? veldAantal = null,
+        CancellationToken cancellationToken = default)
+    {
+        var path = $"api/planner/team-schedule?teamId={teamId}&weergave=speeldagen";
+        if (wedstrijdcode.HasValue) path += $"&wedstrijdcode={wedstrijdcode.Value}";
+        if (!string.IsNullOrWhiteSpace(veldVanaf)) path += $"&veldVanaf={Uri.EscapeDataString(veldVanaf)}";
+        if (veldAantal.HasValue) path += $"&veldAantal={veldAantal.Value}";
+        return await _t.GetAsync<TeamRoosterResponse>(path, cancellationToken);
+    }
 
     /// <summary>Vooruitladen mag bij een verlopen token geen interactieve login starten.</summary>
     public Task<ApiResult<VeldbezettingAntwoordDto>> GetVeldbezettingVoorafAsync(string datum, CancellationToken cancellationToken)
-        => _t.GetAsync<VeldbezettingAntwoordDto>($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&status=true", cancellationToken, herauthenticeer: false);
+        => _t.GetAsync<VeldbezettingAntwoordDto>($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&status=true&{PlanningUitval.QueryBevriezen}=true", cancellationToken, herauthenticeer: false);
 
     public Task<string> GetVeldbezettingHtmlAsync(string datum)
         => _t.GetTekstAsync($"api/planner/veldbezetting?datum={Uri.EscapeDataString(datum)}&format=html");

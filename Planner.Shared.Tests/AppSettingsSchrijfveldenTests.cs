@@ -6,6 +6,12 @@ namespace Planner.Shared.Tests;
 public sealed class AppSettingsSchrijfveldenTests
 {
     [Fact]
+    public void ClubinstellingenVoorHetTeamroosterZijnSchrijfbaar()
+    {
+        AppSettingsSchrijfvelden.Toegestaan.Should().Contain(new[] { "Speeldag", "DoordeweeksToegestaan" });
+    }
+
+    [Fact]
     public void BeideTiersDelenEmailVeldenZonderSecretsOfImportmarkers()
     {
         AppSettingsSchrijfvelden.Toegestaan.Should().Contain(new[]

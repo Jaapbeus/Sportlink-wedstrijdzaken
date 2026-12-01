@@ -39,33 +39,48 @@ internal static class PlannerMatchRepository
     /// onderbouwing en de sargability-meting.
     /// </para>
     /// </summary>
-    private static async Task<List<string>> TeamSchrijfwijzenAsync(
+    internal static async Task<List<string>> TeamSchrijfwijzenAsync(
         SqlConnection conn, string clubCode, string? teamNaam)
     {
         var resultaten = new List<string>();
         var sleutel = TeamNaamNormalisatie.NormaliseerVoorVergelijking(teamNaam, clubCode);
         if (sleutel.Length == 0) return resultaten;
 
-        using var cmd = new SqlCommand(@"
-            DECLARE @teamId INT = COALESCE(
-                (SELECT TOP 1 [TeamId] FROM [dbo].[Teams]
-                 WHERE [ClubCode] = @clubCode AND UPPER([TeamnaamGenormaliseerd]) = UPPER(@sleutel) AND [IsActief] = 1),
-                (SELECT TOP 1 a.[TeamId] FROM [dbo].[TeamAliassen] a
-                 INNER JOIN [dbo].[Teams] t ON t.[TeamId] = a.[TeamId] AND t.[IsActief] = 1
-                 WHERE a.[ClubCode] = @clubCode AND a.[Status] = 'validated'
-                   AND (UPPER(a.[RuweTekst]) = UPPER(@ruweTekst) OR UPPER(a.[RuweTekstGenormaliseerd]) = UPPER(@sleutel))));
-
-            IF @teamId IS NULL RETURN;
-
-            SELECT [Teamnaam] FROM [dbo].[Teams] WHERE [TeamId] = @teamId
-            UNION
-            SELECT [RuweTekst] FROM [dbo].[TeamAliassen]
-            WHERE [ClubCode] = @clubCode AND [TeamId] = @teamId AND [Status] = 'validated';
-        ", conn);
+        using var cmd = new SqlCommand(TeamIdBepalingSql + "IF @teamId IS NULL RETURN;" + SchrijfwijzenVanTeamSql, conn);
         cmd.Parameters.AddWithValue("@clubCode", clubCode);
         cmd.Parameters.AddWithValue("@sleutel", sleutel);
         cmd.Parameters.AddWithValue("@ruweTekst", (teamNaam ?? "").Trim());
+        return await LeesSchrijfwijzenAsync(cmd, resultaten);
+    }
 
+    /// <summary>
+    /// Zelfde team-opzoeking als <see cref="TeamSchrijfwijzenAsync"/>, maar levert het <c>TeamId</c> (#2032): het
+    /// teamrooster zoekt op naam of alias en moet daarna alle teamgegevens op id kunnen lezen. Null = geen bekend team.
+    /// </summary>
+    internal static async Task<int?> ZoekTeamIdAsync(SqlConnection conn, string clubCode, string? teamNaam)
+    {
+        var sleutel = TeamNaamNormalisatie.NormaliseerVoorVergelijking(teamNaam, clubCode);
+        if (sleutel.Length == 0) return null;
+
+        using var cmd = new SqlCommand(TeamIdBepalingSql + "SELECT @teamId;", conn);
+        cmd.Parameters.AddWithValue("@clubCode", clubCode);
+        cmd.Parameters.AddWithValue("@sleutel", sleutel);
+        cmd.Parameters.AddWithValue("@ruweTekst", (teamNaam ?? "").Trim());
+        var teamId = await cmd.ExecuteScalarAsync();
+        return teamId is int id ? id : null;
+    }
+
+    /// <summary>Alle schrijfwijzen van een team dat al op id bekend is (#2032); leeg als het id niet bestaat.</summary>
+    internal static async Task<List<string>> TeamSchrijfwijzenVoorIdAsync(SqlConnection conn, string clubCode, int teamId)
+    {
+        using var cmd = new SqlCommand(SchrijfwijzenVanTeamSql, conn);
+        cmd.Parameters.AddWithValue("@clubCode", clubCode);
+        cmd.Parameters.AddWithValue("@teamId", teamId);
+        return await LeesSchrijfwijzenAsync(cmd, []);
+    }
+
+    private static async Task<List<string>> LeesSchrijfwijzenAsync(SqlCommand cmd, List<string> resultaten)
+    {
         using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
@@ -74,11 +89,28 @@ internal static class PlannerMatchRepository
         return resultaten;
     }
 
+    private const string TeamIdBepalingSql = @"
+            DECLARE @teamId INT = COALESCE(
+                (SELECT TOP 1 [TeamId] FROM [dbo].[Teams]
+                 WHERE [ClubCode] = @clubCode AND UPPER([TeamnaamGenormaliseerd]) = UPPER(@sleutel) AND [IsActief] = 1),
+                (SELECT TOP 1 a.[TeamId] FROM [dbo].[TeamAliassen] a
+                 INNER JOIN [dbo].[Teams] t ON t.[TeamId] = a.[TeamId] AND t.[IsActief] = 1
+                 WHERE a.[ClubCode] = @clubCode AND a.[Status] = 'validated'
+                   AND (UPPER(a.[RuweTekst]) = UPPER(@ruweTekst) OR UPPER(a.[RuweTekstGenormaliseerd]) = UPPER(@sleutel))));
+";
+
+    private const string SchrijfwijzenVanTeamSql = @"
+            SELECT [Teamnaam] FROM [dbo].[Teams] WHERE [TeamId] = @teamId
+            UNION
+            SELECT [RuweTekst] FROM [dbo].[TeamAliassen]
+            WHERE [ClubCode] = @clubCode AND [TeamId] = @teamId AND [Status] = 'validated';
+";
+
     /// <summary>
     /// Geparameteriseerde <c>IN (...)</c>-lijst. Bij een lege lijst <c>1 = 0</c>, zodat de query niets
     /// matcht in plaats van alles.
     /// </summary>
-    private static string BouwSchrijfwijzenFilter(
+    internal static string BouwSchrijfwijzenFilter(
         SqlCommand cmd, string kolom, IReadOnlyList<string> schrijfwijzen, string parameterPrefix)
     {
         if (schrijfwijzen.Count == 0) return "1 = 0";
@@ -119,7 +151,8 @@ internal static class PlannerMatchRepository
                 CAST(m.[kaledatum] AS DATE) AS Datum,
                 CAST(m.[aanvangstijd] AS TIME) AS AanvangsTijd,
                 ISNULL(s.[WedstrijdTotaal], 0) AS DuurMinuten,
-                v.[VeldNummer], v.[VeldNaam], m.[wedstrijd], 'Competitie' AS Bron
+                v.[VeldNummer], v.[VeldNaam], m.[wedstrijd], 'Competitie' AS Bron,
+                CAST(m.[wedstrijdcode] AS BIGINT) AS Wedstrijdcode
             FROM [his].[matches] m
             LEFT JOIN [his].[teams] t ON t.[teamnaam] = m.[teamnaam]
                  AND {ClubScope.HisFilter("t")}
@@ -133,7 +166,8 @@ internal static class PlannerMatchRepository
             UNION ALL
             SELECT gw.[Datum], gw.[AanvangsTijd], gw.[WedstrijdDuurMinuten],
                    gw.[VeldNummer], v.[VeldNaam],
-                   COALESCE(gw.[TeamNaam], '') + ' - ' + COALESCE(gw.[Tegenstander], ''), 'Planner'
+                   COALESCE(gw.[TeamNaam], '') + ' - ' + COALESCE(gw.[Tegenstander], ''), 'Planner',
+                   gw.[SportlinkWedstrijdCode]
             FROM [planner].[GeplandeWedstrijden] gw
             LEFT JOIN [dbo].[Velden] v ON v.[VeldNummer] = gw.[VeldNummer]
                  AND v.[ClubCode] = {ClubScope.ClubCodeParam}
@@ -161,7 +195,8 @@ internal static class PlannerMatchRepository
                 EindTijd     = TimeOnly.FromTimeSpan(aanvangsTijd).AddMinutes(duur),
                 VeldNummer   = reader.IsDBNull(3) ? 0 : reader.GetInt32(3),
                 Wedstrijd    = reader.IsDBNull(5) ? null : reader.GetString(5),
-                Bron         = reader.GetString(6)
+                Bron         = reader.GetString(6),
+                Wedstrijdcode = reader.IsDBNull(7) ? null : reader.GetInt64(7)
             });
         }
         return TeamWedstrijdenOpDatum.Herkend(results);

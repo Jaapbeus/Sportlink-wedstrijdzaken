@@ -18,10 +18,16 @@ public static class MenuFeatureKeys
     public const string EmailTester = "menu.emailtester";
     public const string Wijzigingsverzoeken = "menu.wijzigingsverzoeken";
     public const string WedstrijdAanmaken = "menu.wedstrijdaanmaken";
+
+    /// <summary>#2032: de pagina "Teamrooster" (vooranalyse van vrije speeldagen), standaard voor elke rol zichtbaar.</summary>
+    public const string Teamrooster = "menu.teamrooster";
     public const string InstellingenSpeeltijden = "menu.instellingen.speeltijden";
     public const string InstellingenVelden = "menu.instellingen.velden";
     public const string InstellingenBegeleidingImport = "menu.instellingen.begeleidingimport";
     public const string InstellingenVoorkeurstijden = "menu.instellingen.voorkeurstijden";
+
+    /// <summary>#2032: de pagina "Teamkenmerken" (categorie A/B en snipperdag per team) in de groep WZ Instellingen.</summary>
+    public const string InstellingenTeamkenmerken = "menu.instellingen.teamkenmerken";
     public const string InstellingenEmailTemplates = "menu.instellingen.emailtemplates";
     public const string InstellingenThema = "menu.instellingen.thema";
     public const string InstellingenSportlinkExtensie = "menu.instellingen.sportlinkextensie";
@@ -33,8 +39,9 @@ public static class MenuFeatureKeys
     public static readonly IReadOnlyList<string> Alle = new[]
     {
         Dashboard, Teambegeleiding, Planning, VeldOptimalisatie, Leermomenten, Teamaliassen, EmailTester,
-        Wijzigingsverzoeken, WedstrijdAanmaken,
+        Wijzigingsverzoeken, WedstrijdAanmaken, Teamrooster,
         InstellingenSpeeltijden, InstellingenVelden, InstellingenBegeleidingImport, InstellingenVoorkeurstijden,
+        InstellingenTeamkenmerken,
         InstellingenEmailTemplates, InstellingenThema, InstellingenSportlinkExtensie, InstellingenApp
     };
 
@@ -54,6 +61,6 @@ public static class MenuFeatureKeys
     /// </summary>
     public static readonly IReadOnlyList<string> StandaardAan = new[]
     {
-        Dashboard, Teambegeleiding, Planning, VeldOptimalisatie, Wijzigingsverzoeken, WedstrijdAanmaken
+        Dashboard, Teambegeleiding, Planning, VeldOptimalisatie, Wijzigingsverzoeken, WedstrijdAanmaken, Teamrooster
     };
 }

@@ -13,6 +13,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.Logging;
 using Planner.Endpoints.Deel;
 using Planner.Endpoints.AutoPlan;
+using Planner.Endpoints.Teamrooster;
 using Newtonsoft.Json;
 using Planner.Shared;
 using Planner.Shared.Email;
@@ -397,7 +398,7 @@ namespace SportlinkFunction.Planner
                     return await PlannerDeelEndpointCore.VerwerkAsync(req.Query["format"], null, datumParam,
                         () => PdfExportInstelling.IsIngeschakeldAsync(clubCode),
                         async () => await VeldbezettingSportlinkOverlay.PasToeAsync(
-                            await PlannerService.VeldbezettingAsync(datum, clubCode), context, datum, clubCode, log),
+                            await PlannerService.VeldbezettingAsync(datum, clubCode), context, datum, clubCode, log, req.Query["format"], metStatus ? req.Query[PlanningUitval.QueryBevriezen].ToString() : null),
                         (deel, antwoord) => deel.VanVeldbezetting(antwoord.Wedstrijden, clubCode, antwoord.Sportlink), antwoord => new OkObjectResult(antwoord.JsonVorm(metStatus)));
                 });
         }
@@ -408,6 +409,12 @@ namespace SportlinkFunction.Planner
             FunctionContext context)
         {
             var log = context.GetLogger("GetTeamSchedule");
+            // #2032: de speeldagenweergave (?weergave=speeldagen) is leesbaar voor elke ingelogde rol; het
+            // bestaande teamschema zonder die parameter blijft alleen voor de beheerder.
+            if (TeamRoosterEndpointCore.IsSpeeldagenWeergave(req.Query))
+                return AdminEndpoint.ExecuteAuthenticatedAsync(req, log, "teamrooster speeldagen ophalen",
+                    clubCode => TeamRoosterAsync(req, log, clubCode));
+
             return AdminEndpoint.ExecuteAsync(req, log, "teamrooster ophalen",
                 async clubCode =>
                 {

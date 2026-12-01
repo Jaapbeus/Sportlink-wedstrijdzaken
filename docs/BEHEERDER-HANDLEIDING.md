@@ -115,14 +115,14 @@ Volledige documentatie: [docs/TESTMODUS-ALLSTARS.md](TESTMODUS-ALLSTARS.md)
 
 ### Sneller wisselen tussen zaterdagen
 
-Planning haalt na het laden de volgende zaterdagen op de achtergrond op, tot vier zaterdagen vanaf de gekozen datum.
-Een reeds opgehaalde dag verschijnt direct met **Actuele stand controleren…** terwijl de pagina
-opnieuw de actuele stand vraagt. De server kan een Sportlink-antwoord maximaal 60 seconden hergebruiken.
-Het tijdstip bij de bron blijft het tijdstip waarop Sportlink is geraadpleegd.
-Bij een mislukte controle verschijnt de fout of de bestaande waarschuwing; een kopie wordt nooit stil als actueel bevestigd.
-De tijdelijke kopieën blijven maximaal twee minuten in het geheugen van de geopende pagina en worden gewist bij
-clubwisseling, verlaten van de pagina, een wedstrijd die u via deze pagina toevoegt of een geslaagde echte
-veldwijziging via **Toon**.
+Planning haalt na het laden tot vier volgende zaterdagen op. Een pas opgehaalde dag verschijnt direct
+met **Actuele stand controleren…** terwijl de pagina opnieuw controleert.
+
+Bij Sportlink-uitval verschijnt **Synchronisatie mislukt - planning mogelijk niet actueel** bovenaan.
+De laatst geslaagde stand voor dezelfde club en datum blijft zichtbaar zolang de pagina openstaat.
+Als deze dag nog niet kon worden opgehaald, toont Planning de waarschuwing zonder wedstrijdlijst.
+Wedstrijdwijzigingen en delen pauzeren. Klik op **Opnieuw proberen** om te controleren of de koppeling weer
+werkt. Zodra een actuele stand binnenkomt, zijn de acties weer beschikbaar.
 
 ### Planning en Veld optimalisatie — hover-highlight en sticky tijdlijn (#1315, generiek gemaakt bij #1398)
 
@@ -135,7 +135,7 @@ hieronder — zie hoofdstuk 19 voor de Sportlink Web Extension zelf.
 wedstrijd die daar op uw park staat, ook van een andere club, staat ook in de tabel en de tijdlijn (met het label *Alleen in
 Sportlink*). Een wedstrijd uit onze eigen gegevens die Sportlink niet kent blijft zichtbaar met het label *Niet in Sportlink*,
 en boven de tabel staat dan een melding: controleer in Sportlink of de wedstrijd is verwijderd of verplaatst, en voer zo nodig een
-synchronisatie uit. Een wedstrijd wordt aan Sportlink gekoppeld via het ID dat Sportlink zelf aan de wedstrijd geeft, nooit via de teamnaam: een andere schrijfwijze van een club geeft dus geen dubbele regel meer. Is Sportlink niet bereikbaar, dan toont de Planning onze eigen gegevens zoals voorheen. De kolom
+synchronisatie uit. Een wedstrijd wordt aan Sportlink gekoppeld via het ID dat Sportlink zelf aan de wedstrijd geeft, nooit via de teamnaam: een andere schrijfwijze van een club geeft dus geen dubbele regel meer. De kolom
 **Tegenstander** toont de andere ploeg van de wedstrijd, ook bij een uitwedstrijd.
 
 **Sportlink is leidend (#1547, #1563).** De tijdlijn toont elke wedstrijd zoals de veldplanner in
@@ -143,13 +143,9 @@ Sportlink Club hem toont: hetzelfde veld, dezelfde aanvangstijd en een blok van 
 tijd en blokduur worden sinds #1563 bij elk openen van de dag rechtstreeks bij Sportlink opgehaald
 (één leesaanroep per accommodatie en dag, kort onthouden): speelduur plus pauze, met het in- en
 uitloopdeel van Sportlink erbij. De pauze is dus niet altijd vijftien minuten — bij 35+ is hij tien.
-Is Sportlink niet bereikbaar, staat de Sportlink Web Extension uit, of kent Sportlink een wedstrijd
-niet, dan rekent de Planning zoals voorheen: Sportlinks speelduur plus vijftien minuten, en bij
-ontbreken daarvan **Speeltijden**. **Veld optimalisatie** gebruikt dezelfde duurvolgorde. Ontbreken
-beide bronnen voor een wedstrijd op een herkenbaar veld, dan blokkeert de planning met de melding
-"Planning geblokkeerd: wedstrijdduur onbekend voor bestaande veldbezetting." Wedstrijden
-tussen andere clubs op uw accommodatie staan wel in Sportlinks veldplanner maar niet in onze database
-en verschijnen hier dus nog niet. Een lange wedstrijdnaam loopt over twee regels door, met de
+Planning gebruikt de bestaande databaseweergave in demo en wanneer de koppeling uitstaat of nog moet worden ingesteld.
+**Veld optimalisatie** gebruikt de ingestelde speeltijden en de gekozen buffer volgens zijn eigen regels.
+Een lange wedstrijdnaam loopt over twee regels door, met de
 aanvangstijd vóór de naam op dezelfde regel; de volledige naam staat ook in de tooltip. Ziet u toch een
 verschil met Sportlink, start dan eerst een synchronisatie.
 
@@ -1369,6 +1365,49 @@ leermoment stuurt namelijk hoe toekomstige e-mail wordt afgehandeld.
 | `POST /api/beheer/leermomenten` | Een leermoment als beheerder toevoegen |
 | `PUT /api/beheer/leermomenten/{id}/valideer` | Eén leermoment valideren of afwijzen |
 | `DELETE /api/beheer/leermomenten/{id}` | Een leermoment van een beheerder verwijderen |
+
+---
+
+## 16b. Teamrooster, Teamkenmerken en clubspeeldag (#2032)
+
+### Teamrooster (`/teamrooster`)
+
+Elke ingelogde gebruiker ziet de pagina *Teamrooster* in het hoofdmenu (volgens *Rechten per rol*, §19a:
+`menu.teamrooster`). Het is een **vooranalyse**: de beschikbaarheidscheck blijft daarna nodig.
+
+1. Kies een team (zoek op naam) en eventueel een wedstrijd. Zonder wedstrijd ziet u alle speeldagen; met een
+   wedstrijd toont de pagina welke dagen voorstelbaar zijn voor die verplaatsing of inhaalwedstrijd.
+2. De kop toont categorie (A, B of *B (standaard)*), spoor, fase, situatie, wie beslist, de status van de
+   KNVB-kalender en wanneer de gegevens voor het laatst zijn bijgewerkt, plus eventuele meldingen en de snipperdag.
+3. Per speeldag staat de status: **bezet** (het team heeft die dag al een competitie- of bekerwedstrijd; een
+   oefenwedstrijd telt als vrij), **vrij**, of **programma onbekend** (het programma is nog niet gepubliceerd of de
+   gegevens zijn ouder dan 48 uur). Bij een gekozen wedstrijd komen daar het veld, het KNVB-oordeel en welk akkoord
+   nodig is bij. De filters *Voorstelbaar voor deze wedstrijd* en *Alleen vrij* verkleinen de lijst.
+4. Zolang de KNVB-kalender van het spoor de status *concept* heeft (zo is de overgenomen kalender 2026/2027
+   geleverd), is elk KNVB-oordeel *onbekend* en is dus geen dag voorstelbaar; het veldoordeel en de bezetting
+   werken wel.
+
+Het vakje *Snipperdag gebruikt dit seizoen* in de kop mag alleen een beheerder of wedstrijdzaken wijzigen.
+
+### Teamkenmerken (`/instellingen/teamkenmerken`)
+
+In de groep WZ Instellingen (`menu.instellingen.teamkenmerken`). Per team stelt u de **categorie** (A of B) in; leeg
+telt als B en staat als *B (standaard)*. Een handmatige keuze wint van de categorie die uit de Sportlink-
+competitietekst volgt. Daarnaast het vakje *Snipperdag gebruikt* (per team en seizoen). Kies **Opslaan** per rij.
+Wijzigen kan alleen een beheerder of wedstrijdzaken; anderen krijgen een melding.
+
+### Clubspeeldag en doordeweekse data (`/instellingen`, App instellingen)
+
+- **Speeldag**: zaterdag (standaard) of zondag; het rooster toont die weekdag als speeldag.
+- **Doordeweekse data tonen op het teamrooster**: standaard uit. Aan: doordeweekse data staan op het rooster, met
+  altijd het akkoord van de tegenstander nodig, en nooit in een automatisch e-mailvoorstel.
+
+### Een KNVB-kalenderspoor als gecontroleerd markeren
+
+Dat is **geen knop in de app**, maar een databasewijziging via een **nieuwe migratie** (Postgres, plus de
+SQL Server-tegenhanger): de eigenaar controleert de overgenomen kalender per spoor met een steekproef tegen de PDF
+in `docs/knvb-speeldagenkalenders/2026-2027/` en laat daarna een migratie de status van seizoen + regio + spoor op
+`gecontroleerd` zetten. Een bestaande migratie wordt nooit gewijzigd. Zie `docs/knvb-speeldagenkalenders/README.md`.
 
 ---
 

@@ -16,7 +16,7 @@ Dit document beschrijft wanneer de emailprocessor een antwoord verstuurt, welke 
 > team alsnog vinden"-pad (Template H hieronder) sinds #1139, `TeamContactOpvragen`/`coachGevonden`
 > plus de interne notificaties hieronder — "Interne notificatie naar de teamleider (#66)" en
 > "Template M — Auto-reply 'doorgestuurd'" (beide in §2) — sinds #1140, en de KNVB-PDF-
-> bijlage/"verzet zonder datum"-flow (Verzet-zonder-datum hieronder) sinds #1141. De teamcontact-
+> bijlage/"verzet zonder datum"-flow (Verzet-zonder-datum hieronder) sinds #1141 (sinds #2032 op het teamrooster). De teamcontact-
 > en verzet-zonder-datum-paden gebruiken beide `AllstarsTestDataRepository.GetTeamleiderContactAsync`,
 > woordelijk gelijk aan het SQL Server-origineel, inclusief de naam van de begeleider in de aanhef.
 > Zie `docs/ARCHITECTUUR-DATABASE-TIERS.md` §61/§62 en de klassekop van
@@ -802,52 +802,68 @@ Je herplanverzoek is helaas te laat ingediend. Volgens onze richtlijn moet een h
 minimaal {deadlineDagen} dagen voor de wedstrijd worden ingediend.
 ```
 
-#### Verzet-zonder-datum — tegenstander vraagt om herplannen zonder concrete datum (#561)
+#### Wedstrijdbepaling, voorstellen uit het teamrooster en Verzet-zonder-datum (#561, #2032)
 
-**Wanneer:** Het verzoek komt namens de tegenstander (`NamensWie = Tegenstander`) en er is geen
-`GewensteDatum` opgegeven. Deze check loopt direct na de deadline-check en vóór Template K — een
-tegenstander die wél een concrete datum noemt, doorloopt gewoon Template K.
+Het herplanpad bepaalt de wedstrijd en de voorgestelde data op beide databasetiers met het teamrooster
+(`docs/ARCHITECTUUR-PLANNER.md`, sectie "Teamrooster: vooranalyse vóór de beschikbaarheidscheck"). De volgorde staat in `Planner.Endpoints/Teamrooster/HerplanRoosterVerwerking.cs`; de tiers
+leveren alleen de poort (`PostgresTeamRoosterPoort` / `SqlServerTeamRoosterPoort`) en hun eigen planneraanroepen.
 
-De AI mag hier **geen nieuwe datum toezeggen**: een nieuwe speeldatum moet eerst afgestemd worden
-met de begeleiding van ons eigen team. In plaats daarvan:
+1. **Wedstrijdbepaling.** Kandidaten zijn alle wedstrijden van het team in het seizoen van de datum uit het bericht
+   die een Sportlink-wedstrijdcode hebben: thuis én uit, gepland (vanaf vandaag) of afgelast (ook zonder nieuwe datum).
+   Datum en, bij meerdere kandidaten, de genoemde tegenstander versmallen de keuze (`WedstrijdBepaling`).
+   - **Precies één:** doorgaan met die wedstrijd.
+   - **Meerdere** (bijvoorbeeld twee wedstrijden op één dag): template `herplan_wedstrijd_onduidelijk` vraagt welke wedstrijd
+     bedoeld is en noemt per kandidaat datum, tijd, thuis of uit en de tegenstander. Dit antwoord gaat ter review (zekerheidspoort).
+   - **Geen:** het bestaande "geen wedstrijd gevonden" (`gevonden=false`).
+2. **Deadline.** De "te laat"-controle (Template J) geldt alleen voor een wedstrijd die nog gepland staat. Een afgelaste wedstrijd
+   slaat haar over (situatie *inhalen*).
+3. **Zonder gewenste datum** (zowel als de tegenstander als als ons eigen team vraagt): het rooster levert hoogstens drie
+   voorstelbare data in de volgorde van de pagina Teamrooster (`HaalVoorstellenOpAsync`, hoogstens 12 veldchecks; bij
+   rechtstreeks verzenden, dus zonder reviewmodus, nooit voor een team met "B (standaard)"). Het venster van 8 weken en het
+   zaterdagenfilter van de oude voorzet bestaan niet meer; doordeweekse data worden nooit per e-mail voorgesteld.
+   - **Conceptkalender in reviewmodus** (#2045): heeft het spoor een kalender met status `concept` en staat de reviewmodus aan
+     (`EmailReviewModusActief`), dan worden hoogstens drie data voorgesteld op basis van die conceptkalender (ook de
+     alternatieven bij een gewenste datum). De reviewmail begint met een regel `LET OP: De KNVB-kalender van dit spoor is nog niet
+     gecontroleerd ... Loop de KNVB-regels zelf na`; die regel staat nooit in de tekst aan het team, en die tekst beweert geen
+     gecontroleerd KNVB-oordeel. Rechtstreeks verzenden (geen reviewmodus) stelt bij `concept` niets voor; `alleen-startdatum`
+     nooit. De pagina Teamrooster blijft bij `concept` *onbekend* tonen.
+   - **Andere speeldag** (#2045): speelt het team volgens Sportlink (`/teams`, reguliere competitie) op een andere dag dan de
+     clubinstelling Speeldag (bijvoorbeeld vrijdag of "Week"), dan volgt `herplan_geen_voorstellen` met de reden in
+     `{{reden_zin}}`, ook bij een gewenste datum (dan zonder alternatieven): het rooster zou de verkeerde dag tonen. Een lege of
+     onbekende speeldag telt niet als andere dag. Pagina en e-mail volgen dezelfde regel (`TeamSpeeldag`).
+   - **De KNVB plant opnieuw in** (`herplan_knvb_plant_opnieuw`): geen data.
+   - **Voorstellen gevonden** (`herplan_voorstellen`): per datum veld en starttijd (bij een uitwedstrijd "de thuisclub bevestigt
+     veld en tijd"), het benodigde akkoord in gewone taal, "de oefenwedstrijd van het team moet dan wijken" waar dat geldt en de
+     zin dat de tegenstander nog akkoord moet geven.
+   - **Niets voorstelbaar** (`herplan_geen_voorstellen`): "we kunnen op dit moment nog geen datum automatisch voorstellen en komen
+     erop terug"; nooit ongecontroleerde data. Dit is ook de uitkomst als de KNVB-kalender of de regels van het seizoen nog niet
+     gecontroleerd zijn.
+   - Alleen als het rooster of het seizoen ontbreekt valt het pad terug op de herplancheck van de bestaande planner (Template L).
+4. **Met gewenste datum** (Template K): eerst beoordeelt het rooster die ene datum, met dezelfde regels als een rij van het
+   raster (bezetting, dekking en publicatie, KNVB-oordeel, wie beslist).
+   - Plant de KNVB de wedstrijd opnieuw in (afgelaste competitiewedstrijd in categorie A), dan volgt het antwoord "De KNVB plant
+     deze wedstrijd opnieuw in", zonder datums en zonder veldsuggestie.
+   - Alleen als de datum vrij is, de KNVB-regels hem toestaan, de clubs zelf beslissen en er (bij een thuiswedstrijd) een veld met
+     starttijd is, noemt het antwoord die mogelijkheid positief.
+   - In alle andere gevallen (bezet, programma nog niet gepubliceerd of niet volledig opgehaald, KNVB-oordeel onbekend of
+     past niet) zegt het antwoord dat de datum nog niet bevestigd kan worden, zonder de veldbeschikbaarheid als voorstel te
+     presenteren (vlag `roosterGewensteDatum`, met de reden). Daaronder staan hoogstens drie voorstelbare alternatieven.
+   - Bij een uitwedstrijd wordt geen eigen veld gecontroleerd: het antwoord noemt het KNVB-oordeel en "de thuisclub bevestigt
+     veld en tijd".
+5. **Reviewmodus.** De mail aan de beoordelaar noemt het team en de wedstrijd en zegt dat de club het kan nakijken op de pagina
+   "Teamrooster"; er staat geen link in, want er is geen instelling met het adres van de app.
 
-1. Het antwoord gaat naar de tegenstander, met de begeleiding van ons eigen team in **BCC**
-   (`avg.Teambegeleiding`, zelfde opzoeklogica als de bestaande teamleider-notificatie hieronder).
-2. De KNVB-speeldagenkalender-PDF van het huidige seizoen en de regio van deze club gaat als
-   **bijlage** mee (`FunctionApp/Content/KnvbKalenders/`).
-3. De tekst noemt als voorzet een paar concrete zaterdagen waarop ons team volgens het huidige
-   programma nog geen wedstrijd heeft ("vrije zaterdagen"), afgeleid uit
-   `dbo.KnvbKalenderDag` (DagType Competitie/Beker/Inhaal) minus de datums uit
-   `GetFutureMatchesForTeamAsync`.
-
-```
-{aanhef} {voornaam},
-
-Bedankt voor je verzoek om de wedstrijd {wedstrijd} op {datum} om {tijd} te verzetten.
-
-We kunnen op dit moment nog geen nieuwe datum toezeggen: dat stemmen we eerst af met de begeleiding
-van ons eigen team. Zij zijn in de kopie (BCC) van dit bericht meegenomen, zodat jullie dit
-onderling verder kunnen afstemmen.
-
-Als voorzet: volgens ons huidige programma hebben we op de volgende zaterdagen nog geen wedstrijd:
-- {datum}
-- ...
-
-De KNVB-speeldagenkalender is als bijlage toegevoegd.
-```
-
-Zijn er geen vrije zaterdagen gevonden binnen het venster (vandaag + `herplanDeadlineDagen` tot
-8 weken verder), dan meldt het antwoord dat en verwijst het naar de bijgevoegde kalender.
-
-**Configuratie (`dbo.AppSettings`):**
+**KNVB-bijlage en BCC (#561).** Zoals voorheen gaat de KNVB-speeldagenkalender-PDF als bijlage mee, met de begeleiding van ons
+eigen team in BCC, alleen als het verzoek namens de tegenstander komt, geen gewenste datum noemt en de configuratie klopt:
 
 | Instelling | Betekenis | Gedrag als leeg/uit |
 |---|---|---|
-| `KnvbStandaardRegio` | KNVB-regio van deze club (West/Noord/Oost/Zuid/Landelijk/LandelijkJeugd) | Geen waarde ingesteld → val terug op het bestaande herplan-pad (Template L) |
-| `KnvbPdfBijlageIngeschakeld` | Bijlage + vrije-zaterdagen-voorzet aan/uit (standaard aan) | Uit → val terug op het bestaande herplan-pad (Template L) |
+| `KnvbStandaardRegio` | KNVB-regio van deze club (West/Noord/Oost/Zuid/Landelijk/LandelijkJeugd) | Geen waarde ingesteld → geen bijlage |
+| `KnvbPdfBijlageIngeschakeld` | Bijlage aan/uit (standaard aan) | Uit → geen bijlage |
 
-Ontbreekt ook het huidige seizoen in `dbo.Season`, dan valt de flow eveneens terug op het
-bestaande herplan-pad. Er wordt nooit een regio of seizoen gegokt.
+Ontbreekt het huidige seizoen in `dbo.ClubSeason`, dan gaat er ook geen bijlage mee. Er wordt nooit een regio of seizoen gegokt.
+Het antwoord zelf is in al deze gevallen een rooster-antwoord (hierboven), geen aparte voorzet met vrije zaterdagen meer; de oude
+template `verzet_zonder_datum` wordt door de verwerker niet meer gekozen maar blijft in de catalogus staan voor bestaande overrides.
 
 #### Template K — Gewenste datum opgegeven
 
@@ -876,8 +892,9 @@ Varianten op de laatste alinea, afhankelijk van de plannerrespons:
 
 #### Template L — Alternatieven op de huidige speeldag
 
-**Wanneer:** Geen gewenste datum opgegeven; de processor zoekt eerdere en latere mogelijkheden op
-dezelfde speeldag.
+**Wanneer:** Alleen nog als terugval (#2032): geen gewenste datum opgegeven en het teamrooster is niet beschikbaar (geen
+seizoen); de processor zoekt dan eerdere en latere mogelijkheden op dezelfde speeldag. Normaal geeft een verzoek zonder gewenste
+datum een van de rooster-antwoorden hierboven.
 
 Alternatieven die minder dan 30 minuten van de huidige aanvangstijd afwijken vallen af — anders
 krijgt de afzender "alternatieven" die praktisch hetzelfde tijdstip zijn. Per richting worden
@@ -1129,7 +1146,7 @@ en de vereiste (gratis) Reader-roltoewijzing.
 | I | BeschikbaarheidCheck | Tegenstander niet in het programma te vinden | `BouwTeamOnbekendAntwoord` |
 | P | BeschikbaarheidCheck | Geen bruikbare datum in het bericht | interne template `datum_onbekend` |
 | J | HerplanVerzoek | Verzoek te laat ingediend | `BouwHerplanTeLaatAntwoord` |
-| Q | HerplanVerzoek | Tegenstander vraagt herplannen zonder concrete datum (#561) | `BouwVerzetZonderDatumAntwoord` |
+| Q | HerplanVerzoek | Geen gewenste datum: voorstellen uit het teamrooster, KNVB plant opnieuw in, niets voorstelbaar of vraag welke wedstrijd (#2032) | `herplan_voorstellen`, `herplan_knvb_plant_opnieuw`, `herplan_geen_voorstellen`, `herplan_wedstrijd_onduidelijk` (catalogus) |
 | K | HerplanVerzoek | Gewenste herplandatum opgegeven | `BouwHerplanGewensteDatumAntwoord` |
 | L | HerplanVerzoek | Geen gewenste datum, alternatieven gezocht | `BouwHerplanAntwoord` |
 | M | TeamContactOpvragen | "Wie is de trainer/coach van [team]?" | `BouwTeamContactAutoReply` |
@@ -1144,7 +1161,7 @@ en de vereiste (gratis) Reader-roltoewijzing.
 `Actief` zet, vervangt de volledige hardcoded tekst voor die classificatie. Templates zijn
 per club opgeslagen (`ClubCode` in `dbo.EmailTemplateInstellingen`).
 
-Sinds #1780 heeft **elk** antwoord een eigen template-key (twaalf in totaal). De sleutels, de uitleg,
+Sinds #1780 heeft **elk** antwoord een eigen template-key (zestien in totaal). De sleutels, de uitleg,
 de extra placeholders en de standaardtekst die het formulier voorinvult staan op één plek:
 `Planner.Shared/Email/AntwoordSjabloonCatalogus.cs`. Die catalogus wordt ook in de Admin GUI
 gecompileerd (gelinkt bronbestand), dus de keuzelijst en deze verwerker kunnen niet uiteenlopen.
@@ -1160,6 +1177,10 @@ gecompileerd (gelinkt bronbestand), dus de keuzelijst en deze verwerker kunnen n
 | `herplan_te_laat` | Template J | wedstrijdgegevens (zie hierboven), `deadline_dagen`, `dagen_tot_wedstrijd` |
 | `verzet_zonder_datum` | Verzet zonder datum van de tegenstander (voorzet met vrije zaterdagen) | wedstrijdgegevens, `vrije_zaterdagen`, `bijlage_zin` |
 | `herplan_gewenste_datum` | Template K | wedstrijdgegevens, `gewenste_datum`, `mogelijkheden` |
+| `herplan_wedstrijd_onduidelijk` | Vraag welke wedstrijd bedoeld is (#2032) | `kandidaten` |
+| `herplan_knvb_plant_opnieuw` | De KNVB plant de wedstrijd opnieuw in (#2032) | wedstrijdgegevens, `bijlage_zin` |
+| `herplan_voorstellen` | Hoogstens drie voorgestelde data uit het teamrooster (#2032) | wedstrijdgegevens, `voorstellen`, `bijlage_zin` |
+| `herplan_geen_voorstellen` | Nog geen datum automatisch voor te stellen (#2032) | wedstrijdgegevens, `bijlage_zin` |
 | `bevestiging` | Template N | — |
 | `team_contact_opvragen` | Template M | — |
 | `buiten_scope` | Template O | — |
@@ -1170,15 +1191,16 @@ gecompileerd (gelinkt bronbestand), dus de keuzelijst en deze verwerker kunnen n
 > nog steeds alleen het standaardgeval; voor de bijzondere gevallen heeft elk een eigen sleutel.
 >
 > **Wedstrijd nodig.** Bij `wedstrijd_al_ingepland`, `herplan_te_laat`, `verzet_zonder_datum` en
-> `herplan_gewenste_datum` geldt het sjabloon alleen als de planner de wedstrijd vond. Anders blijft
+> `herplan_gewenste_datum` (en de vier teamrooster-sjablonen `herplan_*`) geldt het sjabloon alleen als de wedstrijd bekend is. Anders blijft
 > het ingebouwde antwoord staan dat uitlegt dat er geen wedstrijd is gevonden; de wedstrijdplaceholders
 > zouden anders leeg in de mail staan.
 >
-> **Zekerheidspoort.** `team_onbekend` en `datum_onbekend` vragen de afzender om informatie en gaan
+> **Zekerheidspoort.** `team_onbekend`, `datum_onbekend` en `herplan_wedstrijd_onduidelijk` vragen de afzender om informatie en gaan
 > standaard eerst ter review (§1e), ook met een eigen tekst: de poort beoordeelt de situatie, niet de tekst.
 >
 > **Gevolg van een eigen tekst.** Een sjabloon is vaste tekst met placeholders. `beschikbaarheid_check`
-> en `herplan_verzoek` hebben geen placeholder voor de lijst met tijden of alternatieven; wie ze
+> en `herplan_verzoek` hebben geen placeholder voor de lijst met tijden of alternatieven; ook de KNVB-aanvulling bij een gewenste
+> datum (oordeel en alternatieven, #2032) wordt aan elk antwoord op die mail toegevoegd en zit dus niet in het sjabloon; wie ze
 > overschrijft, laat die lijst uit het antwoord weg.
 
 **Ondersteunde placeholders — dit is de volledige lijst.** Alles wat de code invult zit in
@@ -1296,7 +1318,7 @@ niet-herkende teamtekst zelf staat alleen in de wachtrij met begrensde retentie 
 dat een team nodig heeft (beschikbaarheid, herplannen) zonder herkend team (ook bij
 `MeerdereKandidaten`) en zonder wedstrijd via de tegenstander op de gevraagde datum; een opponent-pad
 zonder wedstrijd; een herkend team zonder bekende speelduur (stap `speelduur`, #1861); een herplanverzoek zonder gevonden wedstrijd voor team en datum of zonder team/datum (stap
-`herplan-uitkomst`, uitkomst `geen-wedstrijd` of `onvoldoende-gegevens`; een geslaagde herplan blijft zeker);
+`herplan-uitkomst`, uitkomst `geen-wedstrijd` of `onvoldoende-gegevens`; een vraag om welke wedstrijd het gaat (`wedstrijd-onduidelijk`, #2032); een geslaagde herplan blijft zeker);
 sjabloon `teamOnbekend` of `datumOnbekend`; of een andere mislukte stap. Bij twijfel onzeker. Deel D gebruikt dit als zekerheidspoort (§1e); in de tester is het uitsluitend informatief (de tester verstuurt nooit).
 
 **Opslag (deel B).** `EmailProcessorFunction` maakt per bericht een `TraceBuilder`, geeft hem mee aan

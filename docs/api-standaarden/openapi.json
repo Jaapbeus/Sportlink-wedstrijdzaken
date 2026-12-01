@@ -3,7 +3,7 @@
   "info": {
     "title": "Sportlink Wedstrijdzaken API",
     "description": "API voor het beheer van wedstrijden, veldplanning en club-instellingen.\n\n## Beveiliging\n\nEén beveiligingsschema:\n\n- **easyAuth** — Azure Easy Auth Bearer token (Entra ID) in de `Authorization`-header, vereist\n  voor alle endpoints behalve `/health`; gedetailleerde healthinformatie is admin-only. De rolcontrole gebeurt server-side, met vier niveaus:\n  `admin` (`EasyAuthHelper.RequireAdmin`, via de wrappers `AdminEndpoint.ExecuteAsync` /\n  `ExecuteZonderDatabaseAsync`) voor de meeste `/beheer/`-, `/planner/`- en\n  `/test/`-endpoints (waaronder het feedbackoverzicht `/beheer/feedback`) — sinds #1350 óók voor `/postgres/sync-matches` en `/sync-matches`;\n  `admin` óf `user` (`AdminEndpoint.ExecuteAuthenticatedAsync`, #1330) voor `/planner/veldbezetting`\n  (#1400), de drie `/feedback/`-endpoints (#764: elke ingelogde gebruiker mag feedback geven), de twee Sportlink-viewing-endpoints (`GET /sportlink/match/{wedstrijdcode}` en\n  `.../public-match-id`, #1400) en de drie Teambegeleiding-lookup/doorstuur-endpoints; op\n  **beide** tiers identiek `Wedstrijdzaken` óf `admin` (`EasyAuthHelper.RequireWedstrijdzaken`,\n  beide poorten sinds #1400) voor de Sportlink-mutatie-endpoints (`PUT`/`POST` onder\n  `/sportlink/`), via `SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync`. Netto: een gewone\n  `user` (zonder `Wedstrijdzaken`, zonder `admin`) kan Planning en het Sportlink-paneel bekijken\n  maar geen Sportlink-mutatie triggeren; dat laatste vereist `Wedstrijdzaken` óf `admin`. Lokaal\n  alleen omzeild met de expliciete schakelaar `LOCAL_AUTH_BYPASS=true`; in Azure wordt die\n  geweigerd (#1700).\n\nZonder token volgt `401`. Met een geldig token maar zonder de vereiste rol volgt `403` met\n`{ \"error\": \"Forbidden: vereiste rol ontbreekt\" }`.\n\n## Tiers\n\nAlle endpoints bestaan sinds #1266 op beide databasetiers, met één uitzondering: de handmatige\nsynchronisatie heet `/postgres/sync-matches` op de Postgres-tier (productie) en\n`/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.\n\nAlle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.\n",
-    "version": "3.20.1.0",
+    "version": "3.21.0.0",
     "contact": {
       "name": "Sportlink Wedstrijdzaken",
       "url": "https://github.com/jaapbeus/Sportlink-wedstrijdzaken"
@@ -46,6 +46,18 @@
     }
   ],
   "components": {
+    "parameters": {
+      "PlanningMutatiedatum": {
+        "name": "planningDatum",
+        "in": "query",
+        "required": false,
+        "description": "Datum die op Planning is geopend. Voor de wijziging raadpleegt de server de veldplanner\nopnieuw. Een ongeldige datum geeft 400. Een storing geeft 409 met code PlanningNietActueel.\n",
+        "schema": {
+          "type": "string",
+          "format": "date"
+        }
+      }
+    },
     "securitySchemes": {
       "easyAuth": {
         "type": "http",
@@ -347,6 +359,10 @@
           "error": {
             "type": "string",
             "description": "Foutomschrijving"
+          },
+          "code": {
+            "type": "string",
+            "description": "Optionele foutcode, bijvoorbeeld PlanningNietActueel bij een geblokkeerde Planning-mutatie."
           }
         },
         "required": [
@@ -1006,7 +1022,8 @@
           },
           "seizoenEinde": {
             "type": "string",
-            "format": "date"
+            "format": "date",
+            "description": "Einde van het seizoen dat de datum van vandaag (Nederlandse bedrijfsdatum) bevat; niet meer het\nlaatste einde in de seizoenstabel (#2032).\n"
           },
           "zaterdagen": {
             "type": "array",
@@ -1019,6 +1036,405 @@
             "items": {
               "$ref": "#/components/schemas/TeamScheduleWedstrijd"
             }
+          }
+        }
+      },
+      "TeamKenmerk": {
+        "type": "object",
+        "description": "Categorie en snipperdagvlag van één team (#2032).",
+        "properties": {
+          "teamId": {
+            "type": "integer"
+          },
+          "teamnaam": {
+            "type": "string"
+          },
+          "leeftijdsCategorie": {
+            "type": "string",
+            "nullable": true
+          },
+          "categorie": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "A",
+              "B"
+            ],
+            "description": "Handmatige categorie; null telt als B (standaard)."
+          },
+          "snipperdagGebruikt": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TeamRoosterResponse": {
+        "type": "object",
+        "description": "Het teamrooster van `GET /planner/team-schedule?weergave=speeldagen` (#2032). Datums zijn\n`yyyy-MM-dd`, tijden `HH:mm`, `dekkingBijgewerktOp` is ISO-8601 UTC.\n",
+        "properties": {
+          "team": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": "integer",
+            "nullable": true
+          },
+          "seizoen": {
+            "type": "string",
+            "example": "2026/2027"
+          },
+          "seizoenEinde": {
+            "type": "string",
+            "format": "date",
+            "description": "Einde van het seizoen dat de datum van vandaag bevat."
+          },
+          "speeldag": {
+            "type": "string",
+            "enum": [
+              "zaterdag",
+              "zondag"
+            ]
+          },
+          "categorie": {
+            "type": "string",
+            "enum": [
+              "A",
+              "B"
+            ]
+          },
+          "categorieIsStandaard": {
+            "type": "boolean"
+          },
+          "categorieBron": {
+            "type": "string",
+            "enum": [
+              "standaard",
+              "handmatig"
+            ],
+            "description": "`handmatig` als een beheerder A of B instelde, anders `standaard` (leeg veld = B). Ook als Sportlink de\nmarkering \"A-cat\" meldt blijft een leeg veld B (standaard); zie `sportlinkMeldtCategorieA`.\n"
+          },
+          "sportlinkMeldtCategorieA": {
+            "type": "boolean",
+            "description": "Alleen een hint: de competitienaam in Sportlink draagt \"A-cat\" terwijl de categorie niet handmatig is\ningesteld. Verandert de beoordeling niet.\n"
+          },
+          "spoor": {
+            "type": "string",
+            "nullable": true,
+            "description": "KNVB-spoor (bijv. pupillen, junioren-a, o23-b); null als het spoor niet te bepalen is."
+          },
+          "regio": {
+            "type": "string",
+            "nullable": true
+          },
+          "kalenderstatus": {
+            "type": "string",
+            "enum": [
+              "ontbreekt",
+              "alleen-startdatum",
+              "concept",
+              "gecontroleerd"
+            ],
+            "description": "Alleen bij `gecontroleerd` geeft het rooster een KNVB-oordeel; anders is dat `onbekend`."
+          },
+          "gekozenWedstrijd": {
+            "$ref": "#/components/schemas/TeamRoosterWedstrijd"
+          },
+          "situatie": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "verplaatsen",
+              "inhalen"
+            ]
+          },
+          "fase": {
+            "type": "integer",
+            "nullable": true
+          },
+          "reeks": {
+            "type": "string",
+            "nullable": true
+          },
+          "wieBeslist": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "clubs",
+              "knvb",
+              "onbekend"
+            ]
+          },
+          "melding": {
+            "type": "string",
+            "nullable": true
+          },
+          "snipperdag": {
+            "$ref": "#/components/schemas/TeamRoosterSnipperdag"
+          },
+          "aanvangstijdAanwijzing": {
+            "type": "string",
+            "nullable": true
+          },
+          "dekkingBijgewerktOp": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "speeldagen": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamRoosterDag"
+            }
+          },
+          "kiesbareWedstrijden": {
+            "type": "array",
+            "description": "Alle wedstrijden die als te verzetten wedstrijd gekozen kunnen worden: geplande wedstrijden na vandaag op elke\nweekdag (ook buiten de vaste speeldag) en afgelaste wedstrijden zonder nieuwe datum, op datum gesorteerd. Zelf\ngeplande oefenwedstrijden zonder wedstrijdcode staan er niet in.\n",
+            "items": {
+              "$ref": "#/components/schemas/TeamRoosterWedstrijd"
+            }
+          },
+          "afgelastZonderNieuweDatum": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamRoosterWedstrijd"
+            }
+          },
+          "gestaakt": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamRoosterWedstrijd"
+            }
+          },
+          "veldNogTeControleren": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        }
+      },
+      "TeamRoosterWedstrijd": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "wedstrijdcode": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true
+          },
+          "datum": {
+            "type": "string",
+            "format": "date"
+          },
+          "aanvangsTijd": {
+            "type": "string",
+            "nullable": true,
+            "example": "10:30"
+          },
+          "thuisUit": {
+            "type": "string",
+            "enum": [
+              "thuis",
+              "uit"
+            ]
+          },
+          "tegenstander": {
+            "type": "string",
+            "nullable": true
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "competitie",
+              "beker",
+              "oefenwedstrijd"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "gepland",
+              "afgelast",
+              "gestaakt",
+              "gespeeld"
+            ]
+          },
+          "competitie": {
+            "type": "string",
+            "nullable": true
+          },
+          "veld": {
+            "type": "string",
+            "nullable": true
+          },
+          "accommodatie": {
+            "type": "string",
+            "nullable": true
+          },
+          "zelfGepland": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TeamRoosterDag": {
+        "type": "object",
+        "properties": {
+          "datum": {
+            "type": "string",
+            "format": "date"
+          },
+          "doordeweeks": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "bezet",
+              "vrij",
+              "programma-onbekend"
+            ]
+          },
+          "statusReden": {
+            "type": "string",
+            "nullable": true
+          },
+          "wedstrijden": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamRoosterWedstrijd"
+            }
+          },
+          "heeftOefenwedstrijd": {
+            "type": "boolean"
+          },
+          "fase": {
+            "type": "integer",
+            "nullable": true
+          },
+          "veld": {
+            "$ref": "#/components/schemas/TeamRoosterVeld"
+          },
+          "knvb": {
+            "$ref": "#/components/schemas/TeamRoosterKnvb"
+          },
+          "voorstelbaar": {
+            "type": "boolean"
+          },
+          "nietVoorstelbaarReden": {
+            "type": "string",
+            "nullable": true
+          },
+          "rang": {
+            "type": "integer",
+            "nullable": true
+          }
+        }
+      },
+      "TeamRoosterVeld": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "oordeel": {
+            "type": "string",
+            "enum": [
+              "niet-gecontroleerd",
+              "slot",
+              "vol",
+              "voorlopig",
+              "uitwedstrijd"
+            ]
+          },
+          "veldNaam": {
+            "type": "string",
+            "nullable": true
+          },
+          "aanvangsTijd": {
+            "type": "string",
+            "nullable": true,
+            "example": "10:30"
+          },
+          "afwijkendVanGebruikelijk": {
+            "type": "boolean"
+          },
+          "mogelijkAlsOefenwedstrijdWijkt": {
+            "type": "boolean"
+          },
+          "reden": {
+            "type": "string",
+            "nullable": true
+          }
+        }
+      },
+      "TeamRoosterKnvb": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "oordeel": {
+            "type": "string",
+            "enum": [
+              "past",
+              "past-niet",
+              "onbekend"
+            ]
+          },
+          "wieBeslist": {
+            "type": "string",
+            "enum": [
+              "clubs",
+              "knvb",
+              "onbekend"
+            ]
+          },
+          "akkoordNodig": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "tegenstander",
+                "knvb",
+                "thuisclub",
+                "melden-bij-knvb"
+              ]
+            }
+          },
+          "uitersteDatum": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "reden": {
+            "type": "string",
+            "nullable": true
+          },
+          "isInhaaldag": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TeamRoosterSnipperdag": {
+        "type": "object",
+        "nullable": true,
+        "properties": {
+          "inAanmerking": {
+            "type": "boolean"
+          },
+          "gebruikt": {
+            "type": "boolean"
+          },
+          "seizoensGrens": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "aanvraagDeadline": {
+            "type": "string",
+            "format": "date",
+            "nullable": true,
+            "description": "Deadline als datum; het tijdstip (23.59 uur) staat in `melding`."
+          },
+          "melding": {
+            "type": "string",
+            "nullable": true
           }
         }
       },
@@ -1169,6 +1585,20 @@
               "LandelijkJeugd"
             ]
           },
+          "Speeldag": {
+            "type": "string",
+            "enum": [
+              "zaterdag",
+              "zondag"
+            ],
+            "default": "zaterdag",
+            "description": "Vaste speeldag van de club (#2032): de dag waarop de club normaal speelt. Het teamrooster\n(`GET /planner/team-schedule?weergave=speeldagen`) toont de speeldagen op deze weekdag.\n"
+          },
+          "DoordeweeksToegestaan": {
+            "type": "boolean",
+            "default": false,
+            "description": "Mag de club een wedstrijd doordeweeks laten spelen (#2032). Alleen dan neemt het teamrooster\neen KNVB-inhaaldag op een doordeweekse dag als voorstel op. Standaard uit.\n"
+          },
           "SportlinkExtensionEnabled": {
             "type": "boolean",
             "description": "Schakelaar voor de Sportlink Web Extension (epic #986, issue #988) — schrijft\nwedstrijdwijzigingen terug naar club.sportlink.com op naam van een rol-gebonden\nSportlink-serviceaccount. Standaard uit.\n",
@@ -1245,13 +1675,15 @@
               "menu.emailtester",
               "menu.wijzigingsverzoeken",
               "menu.wedstrijdaanmaken",
+              "menu.teamrooster",
               "menu.instellingen.speeltijden",
               "menu.instellingen.velden",
               "menu.instellingen.begeleidingimport",
               "menu.instellingen.voorkeurstijden",
               "menu.instellingen.emailtemplates",
               "menu.instellingen.thema",
-              "menu.instellingen.sportlinkextensie"
+              "menu.instellingen.sportlinkextensie",
+              "menu.instellingen.teamkenmerken"
             ]
           },
           "Enabled": {
@@ -1940,7 +2372,7 @@
       },
       "UpdateSettingsRequest": {
         "type": "object",
-        "description": "Wijzig toegestane AppSettings-velden. Velden buiten de witte lijst worden genegeerd.\nWitte lijst: HerplanDeadlineDagen, BufferMinuten, PlannerAfzenderNaam, CoordinatorNaam,\nCoordinatorFunctie, PlannerEmailAdres, Accommodatie, FetchSchedule, EmailVoetnoot,\nAccommodatiePlaats, AccommodatieLatitude, AccommodatieLongitude, UseRealtimeApi,\nKnvbPdfBijlageIngeschakeld, KnvbStandaardRegio, SportlinkExtensionEnabled, PdfExportIngeschakeld,\nZekerheidspoortActief, SeasonStartMonth, OptimalisatieAanvang, EmailVerwerkingIngeschakeld,\nEmailReviewModusActief en EmailReviewOntvanger.\n`OptimalisatieAanvang` is `HH:mm` of null; null bewaart de bestaande terugval op de\nleeftijdscategorie. Booleaanse velden accepteren `0`/`1`/`true`/`false`, anders 400.\n\n`SeasonStartMonth` (#1715): een geheel getal 1 t/m 12, anders 400. Bij een wijziging worden de\nseizoensrijen van de club opnieuw opgebouwd met de nieuwe startmaand en schuift het seizoenseinde\nmee: de bewaartermijn van persoonskolommen in de historietabellen (#1698) volgt het seizoenseinde\nvan de club van de wedstrijd. Het wijzigen wordt vastgelegd in de auditlog zoals andere velden.\n\n`FetchSchedule`: een niet-lege, uitvoerbare CRON-expressie met zes velden en maximaal\n50 tekens. Een ontbrekend volgend UTC-uitvoermoment of ongeldige waarde geeft 400;\nde foutmelding herhaalt de ingevoerde waarde niet. Een weggelaten veld blijft ongewijzigd.\n\n`EmailReviewOntvanger` accepteert leeg of precies één kaal adres; adreswaarden worden niet\nin de audit opgenomen. De status van de clubrij blijft fail-safe tot import of beheerderwijziging.\n`bevestigReviewUitzetten=true` is verplicht bij effectief aan naar uit. Alleen werkelijk\nveranderde e-mailvelden worden bijgewerkt en geaudit; een onveilige, nog niet geïnitialiseerde\nrij wordt bij een beheerderwijziging veilig geïnitialiseerd. Vóór de e-mail-schemawijziging\ngeeft een verzoek met e-mailvelden 409; andere velden blijven schrijfbaar.\n\nDe audit-actor (wie de wijziging doorvoerde) wordt uitsluitend server-side bepaald uit de\ndoor Easy Auth gevalideerde claims — dit contract kent daarom geen \"wie\"-veld (#1003).\n",
+        "description": "Wijzig toegestane AppSettings-velden. Velden buiten de witte lijst worden genegeerd.\nWitte lijst: HerplanDeadlineDagen, BufferMinuten, PlannerAfzenderNaam, CoordinatorNaam,\nCoordinatorFunctie, PlannerEmailAdres, Accommodatie, FetchSchedule, EmailVoetnoot,\nAccommodatiePlaats, AccommodatieLatitude, AccommodatieLongitude, UseRealtimeApi,\nKnvbPdfBijlageIngeschakeld, KnvbStandaardRegio, Speeldag, DoordeweeksToegestaan,\nSportlinkExtensionEnabled, PdfExportIngeschakeld, ZekerheidspoortActief, SeasonStartMonth, OptimalisatieAanvang, EmailVerwerkingIngeschakeld,\nEmailReviewModusActief en EmailReviewOntvanger.\n`OptimalisatieAanvang` is `HH:mm` of null; null bewaart de bestaande terugval op de\nleeftijdscategorie. Booleaanse velden accepteren `0`/`1`/`true`/`false`, anders 400.\n\n`SeasonStartMonth` (#1715): een geheel getal 1 t/m 12, anders 400. Bij een wijziging worden de\nseizoensrijen van de club opnieuw opgebouwd met de nieuwe startmaand en schuift het seizoenseinde\nmee: de bewaartermijn van persoonskolommen in de historietabellen (#1698) volgt het seizoenseinde\nvan de club van de wedstrijd. Het wijzigen wordt vastgelegd in de auditlog zoals andere velden.\n\n`FetchSchedule`: een niet-lege, uitvoerbare CRON-expressie met zes velden en maximaal\n50 tekens. Een ontbrekend volgend UTC-uitvoermoment of ongeldige waarde geeft 400;\nde foutmelding herhaalt de ingevoerde waarde niet. Een weggelaten veld blijft ongewijzigd.\n\n`EmailReviewOntvanger` accepteert leeg of precies één kaal adres; adreswaarden worden niet\nin de audit opgenomen. De status van de clubrij blijft fail-safe tot import of beheerderwijziging.\n`bevestigReviewUitzetten=true` is verplicht bij effectief aan naar uit. Alleen werkelijk\nveranderde e-mailvelden worden bijgewerkt en geaudit; een onveilige, nog niet geïnitialiseerde\nrij wordt bij een beheerderwijziging veilig geïnitialiseerd. Vóór de e-mail-schemawijziging\ngeeft een verzoek met e-mailvelden 409; andere velden blijven schrijfbaar.\n\nDe audit-actor (wie de wijziging doorvoerde) wordt uitsluitend server-side bepaald uit de\ndoor Easy Auth gevalideerde claims — dit contract kent daarom geen \"wie\"-veld (#1003).\n",
         "properties": {
           "bevestigReviewUitzetten": {
             "type": "boolean",
@@ -5654,7 +6086,7 @@
         ],
         "operationId": "getTeamSchedule",
         "summary": "Teamschema ophalen",
-        "description": "Geeft alle wedstrijden voor een team t/m het seizoenseinde, inclusief een overzicht per\nzaterdag (vrij / oefenwedstrijd / bezet).\n\nOptioneel `?format=html` voor een HTML-weergave.\n",
+        "description": "Twee vormen op dezelfde route.\n\n**Zaterdagoverzicht (standaard, alleen beheerder).** Geeft alle wedstrijden voor een team t/m het\nseizoenseinde, inclusief een overzicht per zaterdag (vrij / oefenwedstrijd / bezet). Optioneel\n`?format=html` voor een HTML-weergave. `seizoenEinde` is het einde van het seizoen dat de datum van\nvandaag (Nederlandse bedrijfsdatum) bevat; eerder was dat het laatste einde in de seizoenstabel\n(#2032, correctie).\n\n**Teamrooster (`weergave=speeldagen`, elke ingelogde gebruiker, #2032).** Vooranalyse die vóór de\nbestaande beschikbaarheidscheck draait: per speeldag of het team al een competitie- of\nbekerwedstrijd heeft (`bezet`), een vrije dag is, of het programma nog onbekend is; met per vrije dag\nhet veldoordeel, het KNVB-oordeel (alleen bij een gecontroleerde kalender) en een rang voor de\nvoorstelbare dagen. Antwoord: `TeamRoosterResponse`. Een oefenwedstrijd maakt een dag niet bezet.\nEen onbekende kalender, spoor of regel geeft altijd `onbekend`, nooit een gok. Gegevens ouder dan\n48 uur tellen niet als dekking. Het team wordt gekozen met `teamId` of `team` (naam); `teamId` wint.\nNiet gevonden team of een club zonder seizoen geeft 404.\n",
         "security": [
           {
             "easyAuth": []
@@ -5664,12 +6096,65 @@
           {
             "name": "team",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
               "type": "string"
             },
-            "description": "Exacte teamnaam",
+            "description": "Exacte teamnaam. Verplicht bij het zaterdagoverzicht; bij `weergave=speeldagen` een alternatief\nvoor `teamId`.\n",
             "example": "[ClubCode] JO13-1"
+          },
+          {
+            "name": "teamId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Team-id (uit `GET /beheer/teams/keuzelijst`), alleen bij `weergave=speeldagen` (#2032)."
+          },
+          {
+            "name": "weergave",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "speeldagen"
+              ]
+            },
+            "description": "speeldagen = het teamrooster (`TeamRoosterResponse`) i.p.v. het zaterdagoverzicht (#2032)."
+          },
+          {
+            "name": "wedstrijdcode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            },
+            "description": "Alleen bij `weergave=speeldagen`: de wedstrijd die verplaatst of ingehaald wordt. Zonder waarde\nkiest de server de eerstvolgende te verplaatsen of in te halen wedstrijd.\n"
+          },
+          {
+            "name": "veldVanaf",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "Alleen bij `weergave=speeldagen`: eerste datum (yyyy-MM-dd) waarvoor de veldcontrole draait."
+          },
+          {
+            "name": "veldAantal",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 8,
+              "minimum": 1,
+              "maximum": 12
+            },
+            "description": "Alleen bij `weergave=speeldagen`: aantal speeldagen met veldcontrole (standaard 8, maximaal 12)."
           },
           {
             "name": "format",
@@ -5686,11 +6171,18 @@
         ],
         "responses": {
           "200": {
-            "description": "Teamschema",
+            "description": "Teamschema, of bij `weergave=speeldagen` het teamrooster",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/TeamScheduleResponse"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/TeamScheduleResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/TeamRoosterResponse"
+                    }
+                  ]
                 }
               },
               "text/html": {
@@ -5924,6 +6416,7 @@
                       "menu.emailtester",
                       "menu.wijzigingsverzoeken",
                       "menu.wedstrijdaanmaken",
+                      "menu.teamrooster",
                       "menu.instellingen.speeltijden",
                       "menu.instellingen.velden",
                       "menu.instellingen.begeleidingimport",
@@ -5931,7 +6424,8 @@
                       "menu.instellingen.emailtemplates",
                       "menu.instellingen.thema",
                       "menu.instellingen.sportlinkextensie",
-                      "menu.instellingen.app"
+                      "menu.instellingen.app",
+                      "menu.instellingen.teamkenmerken"
                     ]
                   },
                   "Enabled": {
@@ -6529,6 +7023,9 @@
         ],
         "parameters": [
           {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
+          {
             "name": "wedstrijdcode",
             "in": "path",
             "required": true,
@@ -6586,7 +7083,7 @@
             "description": "Wedstrijd of PublicMatchId niet gevonden"
           },
           "409": {
-            "description": "Extension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Kleedkamers toewijzen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Kleedkamers toewijzen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -6634,6 +7131,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "wedstrijdcode",
             "in": "path",
@@ -6692,7 +7192,7 @@
             "description": "Wedstrijd of PublicMatchId niet gevonden"
           },
           "409": {
-            "description": "Extension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Veld wijzigen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Veld wijzigen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -6740,6 +7240,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "wedstrijdcode",
             "in": "path",
@@ -6802,7 +7305,7 @@
             "description": "Wedstrijd of PublicMatchId niet gevonden"
           },
           "409": {
-            "description": "Extension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Scheidsrechters toewijzen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, koppeling ontbreekt/verlopen, guardrail geblokkeerd, of (#1341)\n\"Scheidsrechters toewijzen\" staat uit voor de Wedstrijdzaken-rol bij deze club.\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -6850,6 +7353,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "wedstrijdcode",
             "in": "path",
@@ -6918,7 +7424,7 @@
             "description": "Wedstrijd of PublicMatchId niet gevonden"
           },
           "409": {
-            "description": "Extension staat uit, koppeling ontbreekt/verlopen, of guardrail geblokkeerd\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, koppeling ontbreekt/verlopen, of guardrail geblokkeerd\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -6966,6 +7472,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "id",
             "in": "path",
@@ -7015,6 +7524,16 @@
           },
           "413": {
             "$ref": "#/components/responses/RequestBodyTooLarge"
+          },
+          "409": {
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -7206,6 +7725,11 @@
             "easyAuth": []
           }
         ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          }
+        ],
         "requestBody": {
           "description": "UTF-8 JSON request body; maximum 1 MiB. Invalid UTF-8 or JSON returns 400; an oversized body returns 413 before the mutation.",
           "required": true,
@@ -7297,7 +7821,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "409": {
-            "description": "Extension staat uit, of de Sportlink-koppeling ontbreekt/is verlopen\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, of de Sportlink-koppeling ontbreekt/is verlopen\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -7345,6 +7869,9 @@
           }
         ],
         "parameters": [
+          {
+            "$ref": "#/components/parameters/PlanningMutatiedatum"
+          },
           {
             "name": "publicMatchId",
             "in": "path",
@@ -7402,7 +7929,7 @@
             "description": "Sportlink kent dit `PublicMatchId` niet (meer)"
           },
           "409": {
-            "description": "Extension staat uit, de Sportlink-koppeling ontbreekt/is verlopen, of de guard weigert (geen clubwedstrijd, `IsKernelMatch` ontbreekt, of geen thuiswedstrijd)\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
+            "description": "Met planningDatum kan de Sportlink-veldplanner niet actueel worden geraadpleegd (PlanningNietActueel).\nExtension staat uit, de Sportlink-koppeling ontbreekt/is verlopen, of de guard weigert (geen clubwedstrijd, `IsKernelMatch` ontbreekt, of geen thuiswedstrijd)\nOok bij een bezette lokale autologinlease (LokaleLeaseBezet); de geblokkeerde\nSportlink-aanroep is niet uitgevoerd en kan later opnieuw worden geprobeerd.\n",
             "content": {
               "application/json": {
                 "schema": {
@@ -7939,7 +8466,21 @@
         ],
         "operationId": "getTeamKeuzelijst",
         "summary": "Teamkeuzelijst met id ophalen",
-        "description": "Actieve teams van de club met `teamId` en canonieke naam (#1568 deel C), voor het koppelen van een\nteamtekst aan een team (`POST /beheer/teamaliassen`). `GET /beheer/teams` geeft alleen de namen.\n",
+        "description": "Actieve teams van de club met `teamId` en canonieke naam (#1568 deel C), voor het koppelen van een\nteamtekst aan een team (`POST /beheer/teamaliassen`). `GET /beheer/teams` geeft alleen de namen.\nSinds #2032 leesbaar voor elke ingelogde gebruiker (de Teamrooster-pagina vult er de teamkeuze mee).\nMet `voor=teamrooster` ontbreken de teams waarvan de speeldag in Sportlink (`/teams`) een andere dag is dan de\nclubinstelling Speeldag (bijvoorbeeld vrijdag of \"Week\"); een lege of onbekende speeldag verbergt een team niet (#2045).\n",
+        "parameters": [
+          {
+            "name": "voor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "teamrooster"
+              ]
+            },
+            "description": "Opt-in filter voor de teamkeuze van het teamrooster; zonder de parameter blijft de lijst ongewijzigd."
+          }
+        ],
         "security": [
           {
             "easyAuth": []
@@ -7962,8 +8503,178 @@
           "401": {
             "$ref": "#/components/responses/Unauthorized"
           },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/beheer/teams/kenmerken": {
+      "get": {
+        "tags": [
+          "beheer"
+        ],
+        "operationId": "getTeamKenmerken",
+        "summary": "Teamkenmerken (categorie A/B, snipperdag) ophalen",
+        "description": "Per actief team de KNVB-categorie en of de snipperdag is gebruikt, voor het seizoen dat de datum van\nvandaag bevat (#2032). Alleen beheerder of rol Wedstrijdzaken.\n",
+        "security": [
+          {
+            "easyAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Kenmerken per team",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TeamKenmerk"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/beheer/teams/{teamId}/categorie": {
+      "put": {
+        "tags": [
+          "beheer"
+        ],
+        "operationId": "zetTeamCategorie",
+        "summary": "KNVB-categorie van een team instellen",
+        "description": "Zet de handmatige categorie (`A` of `B`) van een team, of wist hem met `null`/leeg (telt dan als B,\nstandaard). Een handmatige keuze wint van de categorie die uit de Sportlink-competitietekst volgt\n(#2032). Alleen beheerder of rol Wedstrijdzaken.\n",
+        "security": [
+          {
+            "easyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "categorie": {
+                    "type": "string",
+                    "nullable": true,
+                    "enum": [
+                      "A",
+                      "B"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Opgeslagen"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/beheer/teams/{teamId}/snipperdag": {
+      "put": {
+        "tags": [
+          "beheer"
+        ],
+        "operationId": "zetTeamSnipperdag",
+        "summary": "Snipperdag van een team als gebruikt markeren",
+        "description": "Zet of wist de vlag \"snipperdag gebruikt\" van een team voor het seizoen uit de body, of zonder `seizoen`\nvoor het seizoen dat de datum van vandaag bevat (#2032). Het seizoen moet de vorm `jjjj/jjjj` hebben en een\nseizoen van de club zijn, anders `400` met een Nederlandse melding. Alleen beheerder of rol Wedstrijdzaken.\nEr wordt geen gebruikersnaam bewaard.\n",
+        "security": [
+          {
+            "easyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "gebruikt"
+                ],
+                "properties": {
+                  "gebruikt": {
+                    "type": "boolean"
+                  },
+                  "seizoen": {
+                    "type": "string",
+                    "nullable": true,
+                    "example": "2026/2027",
+                    "description": "Seizoen dat het rooster toont (`jjjj/jjjj`); leeg = het seizoen waarin vandaag valt."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Opgeslagen"
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"
@@ -12848,7 +13559,7 @@
         ],
         "operationId": "veldbezetting",
         "summary": "Wedstrijden op een datum ophalen, zonder optimalisatie",
-        "description": "Geeft de wedstrijden terug die op een datum al gepland staan, rechtstreeks uit de\nlaatst gesynchroniseerde Sportlink-data — zonder de scheduling-optimalisatie die\n`/planner/auto-plan` uitvoert. Bedoeld als snelle,\ngoedkope \"wat staat er nu al gepland\"-weergave. Voedt de Planning-pagina, die sinds #1400\ngeneriek zichtbaar is voor elke ingelogde gebruiker — vereist daarom alleen `admin` óf\n`user` (voorheen uitsluitend `admin`); in deze tag geldt dat verder alleen voor\n`/planner/pdf-export` (#1459).\n\nSinds #1563 komen `veld`, `aanvangsTijd`, `veldafmeting` en `duurMinuten` van een wedstrijd uit de\nSportlink-veldplanner als de Sportlink Web Extension aan en bereikbaar is; anders (of voor een wedstrijd\ndie Sportlink niet kent) blijft de eigen berekening.\n\nHet JSON-antwoord blijft standaard de kale array van wedstrijdregels (ongewijzigd contract, ook voor een\nreeds geopende of oudere client). Met `?status=true` (opt-in, #1774) is het antwoord een envelope\n`{ sportlink, wedstrijden }`: `sportlink` zegt of de veldplanner is geraadpleegd en zo niet waarom\n(WZ-ADR-013: een afwijking is zichtbaar, nooit stil). Het HTML- en PDF-document toont bij terugval altijd\neen melding onder de titel; `status` heeft daar geen invloed op.\n",
+        "description": "Geeft de wedstrijden terug die op een datum al gepland staan, rechtstreeks uit de\nlaatst gesynchroniseerde Sportlink-data — zonder de scheduling-optimalisatie die\n`/planner/auto-plan` uitvoert. Bedoeld als snelle,\ngoedkope \"wat staat er nu al gepland\"-weergave. Voedt de Planning-pagina, die sinds #1400\ngeneriek zichtbaar is voor elke ingelogde gebruiker — vereist daarom alleen `admin` óf\n`user` (voorheen uitsluitend `admin`); in deze tag geldt dat verder alleen voor\n`/planner/pdf-export` (#1459).\n\nSportlink is leidend voor veld, aanvangstijd, veldafmeting en duur. Bij uitval geeft\nstatus=true samen met bevriezen=true een lege wedstrijdlijst en een bronstatus. Planning\nkan daarmee de laatst geslaagde stand van dezelfde club en dag tonen. Andere JSON-aanroepen,\ndemo en uitgeschakelde of niet-ingestelde koppelingen behouden de databaseweergave.\n\nJSON is standaard een array. Met `?status=true` wordt het antwoord `{ sportlink, wedstrijden }`.\nDelen als HTML of PDF vraagt de veldplanner opnieuw op en geeft bij uitval HTTP 409.\n",
         "security": [
           {
             "easyAuth": []
@@ -12886,6 +13597,16 @@
             "in": "query",
             "required": false,
             "description": "true = het JSON-antwoord is de envelope `{ sportlink, wedstrijden }` met de Sportlink-status (#1774); weggelaten of een andere waarde = de kale array (oud contract). Geen effect op html/pdf.",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          },
+          {
+            "name": "bevriezen",
+            "in": "query",
+            "required": false,
+            "description": "Met status=true levert deze optie bij Sportlink-uitval een lege lijst met de bronstatus.",
             "schema": {
               "type": "boolean",
               "default": false
@@ -12934,7 +13655,7 @@
             "$ref": "#/components/responses/Forbidden"
           },
           "409": {
-            "description": "`?format=pdf` terwijl de clubinstelling PdfExportIngeschakeld uit staat (#1459)"
+            "description": "Sportlink-uitval bij HTML/PDF of PDF-export staat uit voor deze club (#1459)."
           },
           "500": {
             "$ref": "#/components/responses/InternalServerError"

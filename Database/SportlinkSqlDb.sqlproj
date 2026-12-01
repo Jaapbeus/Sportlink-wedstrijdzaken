@@ -110,6 +110,10 @@
     <Build Include="dbo\Tables\TeamRegels.sql" />
     <Build Include="dbo\Tables\Zonsondergang.sql" />
     <Build Include="dbo\Tables\KnvbKalenderDag.sql" />
+    <Build Include="dbo\Tables\KnvbKalenderSpoorDag.sql" />
+    <Build Include="dbo\Tables\KnvbKalenderVersie.sql" />
+    <Build Include="dbo\Tables\TeamSnipperdag.sql" />
+    <Build Include="dbo\Tables\PouleSpeelschema.sql" />
     <Build Include="dbo\Tables\Teams.sql" />
     <Build Include="dbo\Tables\TeamAliassen.sql" />
     <Build Include="dbo\Tables\SyncJobPhaseLog.sql" />

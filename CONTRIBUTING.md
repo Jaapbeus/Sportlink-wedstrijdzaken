@@ -325,6 +325,102 @@ verouderd statuslabel. Hij beoordeelt elk open issue met een `turn:`-label, een 
 Een schedule draait alleen vanaf de default branch: deze bewaking is dus pas actief na de eerstvolgende
 release naar `main`; tot die tijd is de overdrachtsvolgorde hierboven niet automatisch gecontroleerd.
 
+**Letterlijk sjabloon van de fasecomment (#2040).** De bewaking en de poort van `claude-issue-turn.yml`
+lezen losse `Veld: waarde`-regels, geen vrije tekst. Een Markdown-kop (`## Fase: review`) of een
+samenvattende zin (`PR #2036, head …, reviewer Codex`) wordt niet herkend: dan ontbreken `PR:`,
+`Implementer:` en `Aangeboden head-SHA:` voor de parser. Gebruik daarom deze sjablonen letterlijk:
+elk veld op een eigen regel, geen kop ervoor, de velden vooraan in de comment, de volledige SHA van
+40 tekens (nooit afgekort). Een toelichting mag erna, na een lege regel. Een samenvattende zin vervangt
+de velden niet. Gebruik in een waarde geen `;` en geen punt gevolgd door een spatie: de waarde stopt daar.
+
+a. Reviewaanvraag aan Codex:
+
+```text
+Fase: review
+Ronde: 1
+Implementer: Claude Code
+Reviewer: Codex
+PR: #<nr>
+Aangeboden head-SHA: <volledige SHA van 40 tekens>
+Volgende beurt: turn: codex
+```
+
+b. Reviewaanvraag aan Claude Code (de bot let hierbij op `Implementer: Codex`):
+
+```text
+Fase: review
+Ronde: 1
+Implementer: Codex
+Reviewer: Claude Code
+PR: #<nr>
+Aangeboden head-SHA: <volledige SHA van 40 tekens>
+Volgende beurt: turn: claude-code
+```
+
+Bij een teruggave en bij de eindtoestand blijven `Implementer` en `Reviewer` precies zoals in de
+reviewaanvraag. De teruggave geeft de beurt aan de **implementer**, nooit aan de reviewer. Kies dus het
+sjabloon bij de route waarin de aanvraag stond: c1 en d1 horen bij a (Claude Code implementeert, Codex
+reviewt), c2 en d2 bij b (Codex implementeert, Claude Code reviewt). Bij bevindingen is `Uitkomst`
+bijvoorbeeld `bevindingen, zie PR-comment`.
+
+c1. Teruggave door Codex na aanvraag a (beurt terug naar Claude Code):
+
+```text
+Fase: verwerking
+Ronde: 1
+Implementer: Claude Code
+Reviewer: Codex
+PR: #<nr>
+Beoordeelde SHA: <volledige SHA van 40 tekens>
+Uitkomst: geen bevindingen
+Volgende beurt: turn: claude-code
+```
+
+c2. Teruggave door Claude Code na aanvraag b (beurt terug naar Codex):
+
+```text
+Fase: verwerking
+Ronde: 1
+Implementer: Codex
+Reviewer: Claude Code
+PR: #<nr>
+Beoordeelde SHA: <volledige SHA van 40 tekens>
+Uitkomst: geen bevindingen
+Volgende beurt: turn: codex
+```
+
+d1. Eindtoestand na een schone review in route a (Claude Code merget zelf volgens de zelfmerge-regel;
+er hoort dan geen `turn:`-label meer te staan):
+
+```text
+Fase: verwerking
+Ronde: 1
+Implementer: Claude Code
+Reviewer: Codex
+PR: #<nr>
+Beoordeelde SHA: <volledige SHA van 40 tekens>
+Uitkomst: geen bevindingen
+Volgende beurt: merge door implementer
+```
+
+d2. Eindtoestand na een schone review in route b (Codex merget zelf onder dezelfde voorwaarden, geen
+`turn:`-label):
+
+```text
+Fase: verwerking
+Ronde: 1
+Implementer: Codex
+Reviewer: Claude Code
+PR: #<nr>
+Beoordeelde SHA: <volledige SHA van 40 tekens>
+Uitkomst: geen bevindingen
+Volgende beurt: merge door implementer
+```
+
+Een interactieve implementer zet tijdens de implementatie geen `turn:`-label op zijn eigen issue: met
+`turn: claude-code`, `source: claude-code` en nog zonder open PR start de CI-bot een verse implementatie
+(zie "Beurtlabels en de CI-bot (#1692)"). De beurt wisselt pas met de reviewaanvraag.
+
 ### Parallelle agentorkestratie (#1860)
 
 De bestaande review- en mergevoorwaarden in `AGENTS.md` blijven leidend. Het nieuwe protocol v1

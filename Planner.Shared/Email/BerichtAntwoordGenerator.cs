@@ -262,7 +262,7 @@ public static partial class BerichtAntwoordGenerator
 
         // TrimEnd (#1780): een placeholder aan het eind van de tekst die leeg blijft (bijvoorbeeld {{bijlage_zin}})
         // mag geen rij lege regels voor de handtekening achterlaten; de handtekening voegt zelf een lege regel toe.
-        body += bodyInvulling.TrimEnd() + AfgeleidTeamControle.Regel(classificatie);
+        body += bodyInvulling.TrimEnd() + RoosterAanvulling(classificatie) + AfgeleidTeamControle.Regel(classificatie);
         body += "\n\n" + GetHandtekening(instellingen);
         return (onderwerp, body);
     }
@@ -394,7 +394,7 @@ public static partial class BerichtAntwoordGenerator
         if (instellingen.EmailReviewModusActief)
             body += ReviewKop(classificatie, email, templateKey: null);
 
-        body += inhoud + AfgeleidTeamControle.Regel(classificatie);
+        body += inhoud + RoosterAanvulling(classificatie) + AfgeleidTeamControle.Regel(classificatie);
         body += "\n\n" + GetHandtekening(instellingen);
 
         return (onderwerp, body);
@@ -415,6 +415,8 @@ public static partial class BerichtAntwoordGenerator
             kop += $"Template: {templateKey}\n";
         if (!string.IsNullOrWhiteSpace(classificatie.KnvbNotitie))
             kop += $"KNVB-notitie (AI, niet gecontroleerd; niet in het antwoord): {classificatie.KnvbNotitie}\n";
+        kop += TeamroosterReviewRegel(classificatie);
+        kop += TeamroosterWaarschuwingRegel(classificatie);
         return kop + "==================\n\n";
     }
 
@@ -444,6 +446,9 @@ public static partial class BerichtAntwoordGenerator
 
         return handtekening;
     }
+
+    private static string RoosterAanvulling(BerichtClassificatie classificatie)
+        => string.IsNullOrWhiteSpace(classificatie.RoosterAanvulling) ? "" : "\n\n" + classificatie.RoosterAanvulling.Trim();
 
     private static string ExtractVoornaam(string volledigeNaam) => AntwoordTekst.Voornaam(volledigeNaam);
 }

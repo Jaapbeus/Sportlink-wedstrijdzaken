@@ -42,9 +42,9 @@ internal static class SportlinkEndpointSupport
     /// dezelfde volgorde — zie <see cref="SportlinkEndpointSupportCore.ExecuteWedstrijdzakenAsync"/>.
     /// </summary>
     internal static Task<IActionResult> ExecuteWedstrijdzakenAsync(
-        HttpRequest req, ILogger log, string errorContext, Func<string, Task<IActionResult>> work)
+        HttpRequest req, ILogger log, string errorContext, Func<string, Task<IActionResult>> work, FunctionContext? planningContext = null)
         => SportlinkEndpointSupportCore.ExecuteWedstrijdzakenAsync(
-            req, log, errorContext, work,
+            req, log, errorContext, PlanningMutatieCore.MetRaadpleging(req, planningContext, work, PostgresAppSettings.GetSetting, EgressGuard.ExternalIntegrationsAllowed, log),
             EasyAuthHelper.RequireWedstrijdzaken,
             AdminEndpoint.ExecuteWedstrijdzakenOfAdminAsync);
 

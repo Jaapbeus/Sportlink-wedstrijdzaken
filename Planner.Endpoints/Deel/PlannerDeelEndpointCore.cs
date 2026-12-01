@@ -18,6 +18,9 @@ public static class PlannerDeelEndpointCore
     public const string FormatHtml = "html";
     public const string FormatPdf = "pdf";
 
+    public static bool IsDeelFormaat(string? format)
+        => ControleerFormat(format, out var waarde) == null && waarde != null;
+
     /// <summary>Foutmelding bij <c>?format=pdf</c> terwijl de clubinstelling PDF-export uit staat (409).</summary>
     public const string PdfUitgeschakeldMelding =
         "PDF-export staat uit voor deze club. Een beheerder kan hem inschakelen bij Instellingen " +
@@ -165,9 +168,13 @@ public static class PlannerDeelEndpointCore
         /// <summary>Het deel-document voor <c>planner/veldbezetting</c>, of <c>null</c> (= JSON).</summary>
         public IActionResult? VanVeldbezetting<T>(
             IEnumerable<T> items, string clubCode, SportlinkVeldplannerStatus? sportlink = null) where T : IVeldbezettingRegel
-            => Format == null ? null : Maak(
-                PlannerShareModelBuilder.VanVeldbezetting(items.Cast<IVeldbezettingRegel>(), Datum, clubCode, sportlink),
+        {
+            if (Format == null) return null;
+            if (sportlink is not null && PlanningUitval.BevriestPlanning(sportlink.Geraadpleegd, sportlink.Reden))
+                return new ConflictObjectResult(new { error = PlanningUitval.Melding });
+            return Maak(PlannerShareModelBuilder.VanVeldbezetting(items.Cast<IVeldbezettingRegel>(), Datum, clubCode, sportlink),
                 Format, "veldbezetting", PdfToegestaan);
+        }
 
         /// <summary>Het deel-document voor <c>planner/auto-plan</c>, of <c>null</c> (= JSON).</summary>
         public IActionResult? VanPlan<T>(IEnumerable<T> wedstrijden, string clubCode) where T : IPlanWedstrijdRegel

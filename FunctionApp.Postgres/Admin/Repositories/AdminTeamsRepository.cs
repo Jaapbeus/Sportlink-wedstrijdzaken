@@ -25,8 +25,11 @@ internal static class AdminTeamsRepository
         return list;
     }
 
-    internal static async Task<List<object>> GetKeuzelijstAsync(string clubCode, string cs)
+    /// <summary>De teamkeuze; met <paramref name="voorTeamrooster"/> zonder teams met een andere speeldag dan de club (#2045).</summary>
+    internal static async Task<List<object>> GetKeuzelijstAsync(string clubCode, string cs, bool voorTeamrooster = false)
     {
+        if (voorTeamrooster)
+            return await global::FunctionApp.Postgres.Planner.Repositories.TeamSpeeldagRepository.GetKeuzelijstVoorTeamroosterAsync(clubCode, cs);
         await using var conn = new NpgsqlConnection(cs);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(@"

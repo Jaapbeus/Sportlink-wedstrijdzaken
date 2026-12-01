@@ -49,10 +49,14 @@ public static class PlannerAntwoordJson
     /// (ook bij een onparseerbare wedstrijddatum).
     /// </summary>
     public static string? HerplanTeLaat(object wedstrijd, string? wedstrijdDatum, int deadlineDagen)
+        => HerplanTeLaat(wedstrijd, wedstrijdDatum, deadlineDagen, NederlandseBedrijfsKlok.Vandaag());
+
+    /// <summary>Zoals hierboven, met een opgegeven "vandaag" (de herplanafhandeling van het teamrooster, #2032).</summary>
+    public static string? HerplanTeLaat(object wedstrijd, string? wedstrijdDatum, int deadlineDagen, DateOnly vandaag)
     {
         if (!DateOnly.TryParse(wedstrijdDatum, out var datum)) return null;
 
-        var dagenTotWedstrijd = datum.DayNumber - NederlandseBedrijfsKlok.Vandaag().DayNumber;
+        var dagenTotWedstrijd = datum.DayNumber - vandaag.DayNumber;
         if (dagenTotWedstrijd >= deadlineDagen) return null;
 
         return JsonConvert.SerializeObject(new

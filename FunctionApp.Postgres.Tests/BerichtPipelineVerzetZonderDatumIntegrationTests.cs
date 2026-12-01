@@ -115,16 +115,11 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
     }
 
     [PostgresFact]
-    public async Task TegenstanderZonderGewensteDatum_GeeftVrijeZaterdagenEnMarkeertBijlage()
+    public async Task TegenstanderZonderGewensteDatum_MarkeertBijlageEnGeeftHetRoosterAntwoord()
     {
         var vandaag = NederlandseBedrijfsKlok.Vandaag();
         var wedstrijdDatum = vandaag.AddDays(60);
         await ZetMatchAsync(wedstrijdDatum, "10:00");
-
-        // Een geldige "vrije zaterdag"-kandidaat binnen het venster [vandaag+deadline, +56 dagen].
-        var van = vandaag.AddDays(DeadlineDagen);
-        var vrijeZaterdag = EersteZaterdagVanafOfNa(van);
-        await ZetKnvbDagAsync(vrijeZaterdag, "Competitie");
 
         var classificatie = new BerichtClassificatie
         {
@@ -146,13 +141,10 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
         var responseJson = await BerichtPipeline.VerwerkMetPlannerAsync(
             classificatie, bericht, NullLogger.Instance, new FakeTeamResolver(), Club, clubSettings);
 
+        // #2032: de data komen uit het teamrooster; dit seizoen heeft geen KNVB-regelset, dus er is niets voorstelbaar.
         var response = JObject.Parse(responseJson);
-        response["verzetZonderDatum"]?.ToObject<bool>().Should().BeTrue(
-            "een tegenstander zonder concrete gewenste datum moet het #561-pad triggeren, niet het standaard herplanpad");
-        response["regio"]?.ToString().Should().Be(Regio);
-        response["seizoen"]?.ToString().Should().Be("1901/9998");
-        var vrijeZaterdagenJson = response["vrijeZaterdagen"]?.ToObject<List<string>>() ?? new();
-        vrijeZaterdagenJson.Should().Contain(vrijeZaterdag.ToString("yyyy-MM-dd"));
+        response["roosterGeenVoorstellen"]?.ToObject<bool>().Should().BeTrue(
+            "een tegenstander zonder concrete gewenste datum krijgt het antwoord uit het teamrooster, niet meer het #561-voorzetpad");
 
         classificatie.VoegKnvbPdfBijlageToe.Should().BeTrue(
             "de pipeline moet de classificatie markeren zodat EmailReplyPolicyService de KNVB-PDF als bijlage toevoegt");
@@ -163,13 +155,11 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
 
         body.Should().Contain("KNVB-speeldagenkalender",
             "het antwoord moet vermelden dat de kalender als bijlage is toegevoegd");
-        var nl = new System.Globalization.CultureInfo("nl-NL");
-        body.Should().Contain(vrijeZaterdag.ToString("dddd d MMMM yyyy", nl),
-            "de voorgestelde vrije zaterdag moet in het antwoord aan de afzender staan");
+        body.Should().Contain("nog geen datum automatisch voorstellen");
     }
 
     [PostgresFact]
-    public async Task GeenKnvbStandaardRegio_ValtTerugOpStandaardHerplanpad()
+    public async Task GeenKnvbStandaardRegio_GeeftHetRoosterAntwoordZonderBijlage()
     {
         var vandaag = NederlandseBedrijfsKlok.Vandaag();
         var wedstrijdDatum = vandaag.AddDays(60);
@@ -198,18 +188,12 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
             classificatie, bericht, NullLogger.Instance, new FakeTeamResolver(), Club, clubSettings);
 
         var response = JObject.Parse(responseJson);
-        response["verzetZonderDatum"].Should().BeNull(
-            "zonder knvbStandaardRegio moet het bestaande fallbackgedrag gelden — exact zoals op de SQL Server-tier");
+        response["roosterGeenVoorstellen"]?.ToObject<bool>().Should().BeTrue();
+        response["verzetZonderDatum"].Should().BeNull("het oude voorzetpad bestaat niet meer");
         classificatie.VoegKnvbPdfBijlageToe.Should().BeFalse();
     }
 
     // ── opstelling ─────────────────────────────────────────────────────────
-
-    private static DateOnly EersteZaterdagVanafOfNa(DateOnly datum)
-    {
-        while (datum.DayOfWeek != DayOfWeek.Saturday) datum = datum.AddDays(1);
-        return datum;
-    }
 
     private async Task ZetMatchAsync(DateOnly datum, string aanvang)
     {
@@ -226,18 +210,6 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
             SELECT 9500001, 9500001, 9500001, @team, 'JO13', @club, NOW(), NOW()
             WHERE NOT EXISTS (SELECT 1 FROM his.teams WHERE teamnaam = @team AND clubcode = @club)",
             ("team", Team), ("club", Club));
-    }
-
-    private async Task ZetKnvbDagAsync(DateOnly datum, string dagtype)
-    {
-        await using var conn = new NpgsqlConnection(ConnectionString);
-        await conn.OpenAsync();
-        await ExecAsync(conn, @"
-            INSERT INTO public.knvbkalenderdag
-                (seizoen, regio, datum, dagtype, heeftsenioren, heeftjeugd, heeftmeiden, pupillentoernooi)
-            VALUES ('1901/9998', @regio, @datum, @dagtype, TRUE, TRUE, FALSE, FALSE)
-            ON CONFLICT (seizoen, regio, datum) DO NOTHING",
-            ("regio", Regio), ("datum", datum.ToDateTime(TimeOnly.MinValue)), ("dagtype", dagtype));
     }
 
     private static async Task ExecAsync(NpgsqlConnection conn, string sql, params (string Naam, object Waarde)[] parameters)

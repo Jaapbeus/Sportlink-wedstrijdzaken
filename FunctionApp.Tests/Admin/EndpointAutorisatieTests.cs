@@ -77,7 +77,19 @@ public class EndpointAutorisatieTests
         "FeedbackValidate",
         "FeedbackPreview",
         "FeedbackSubmit",
+        // #2032: de teamkeuzelijst is leesbaar voor elke ingelogde rol; de teamrooster-pagina kiest er een team mee.
+        "AdminTeamsKeuzelijst",
     ];
+
+    /// <summary>
+    /// #2032: teamkenmerken (categorie A/B, snipperdag) wijzigen of lezen mag alleen de beheerder of de rol
+    /// Wedstrijdzaken, via <see cref="SportlinkFunction.Sportlink.SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync"/>.
+    /// </summary>
+    public static IEnumerable<object[]> TeamKenmerkEndpoints() =>
+        VindAlleHttpEndpoints().Where(e => e.Route.StartsWith("beheer/teams/", StringComparison.Ordinal)
+                && (e.Route.EndsWith("/kenmerken", StringComparison.Ordinal) || e.Route.EndsWith("/categorie", StringComparison.Ordinal)
+                    || e.Route.EndsWith("/snipperdag", StringComparison.Ordinal)))
+            .Select(e => new object[] { e.Naam });
 
     private const int MinimaalVerwachtAantalEndpoints = 90;
 
@@ -315,6 +327,61 @@ public class EndpointAutorisatieTests
                 "weigeren — #1400 opent alleen viewing (SqlSportlinkMatchGet/PublicMatchIdGet) voor " +
                 "elke ingelogde rol, niet de mutatie-endpoints");
         });
+    }
+
+    // ── Teamkenmerken en teamrooster (#2032) ───────────────────────────────────────────────────
+
+    [Fact]
+    public void TeamKenmerkEndpoints_ZijnAlleDrieGevonden()
+    {
+        TeamKenmerkEndpoints().Select(o => (string)o[0]).Should().BeEquivalentTo(
+            "AdminTeamKenmerkenGet", "AdminTeamKenmerkenCategoriePut", "AdminTeamKenmerkenSnipperdagPut");
+    }
+
+    [Theory]
+    [MemberData(nameof(TeamKenmerkEndpoints))]
+    public async Task TeamKenmerken_AlleenWedstrijdzakenOfAdmin_PasseertDePoort_UserNiet(string naam)
+    {
+        var endpoint = Endpoint(naam);
+        await MetProductieOmgeving(async () =>
+        {
+            AdminEndpoint.PoortGepasseerdVoorTests = _ => new PoortGepasseerdResult();
+
+            (await Roep(endpoint, Principal(("roles", "Wedstrijdzaken")))).Should().BeOfType<PoortGepasseerdResult>(
+                $"{endpoint} moet mét alleen de rol Wedstrijdzaken de poort passeren");
+            (await Roep(endpoint, Principal(("roles", "admin")))).Should().BeOfType<PoortGepasseerdResult>(
+                $"{endpoint} moet mét alleen de rol admin de poort passeren (admin impliceert Wedstrijdzaken)");
+            StatusVan(await Roep(endpoint, Principal(("roles", "user")))).Should().Be(403,
+                $"{endpoint} is niet open voor een gewone gebruiker");
+            (await Roep(endpoint, principal: null)).Should().BeOfType<UnauthorizedResult>();
+        });
+    }
+
+    [Fact]
+    public async Task TeamSchedule_SpeeldagenWeergave_IsLeesbaarVoorElkeIngelogdeRol_HetBestaandeSchemaBlijftAdminOnly()
+    {
+        var endpoint = Endpoint("GetTeamSchedule");
+        await MetProductieOmgeving(async () =>
+        {
+            AdminEndpoint.PoortGepasseerdVoorTests = _ => new PoortGepasseerdResult();
+            var user = Principal(("roles", "user"), ("preferred_username", "gebruiker@voorbeeld.nl"));
+
+            (await RoepMetQuery(endpoint, user, "?weergave=speeldagen&teamId=1")).Should().BeOfType<PoortGepasseerdResult>(
+                "de speeldagenweergave is leesbaar voor elke ingelogde rol");
+            (await RoepMetQuery(endpoint, user, "?team=voorbeeld")).Should().NotBeOfType<PoortGepasseerdResult>();
+            StatusVan(await RoepMetQuery(endpoint, user, "?team=voorbeeld")).Should().Be(403, "het bestaande teamschema blijft alleen voor de beheerder");
+            (await RoepMetQuery(endpoint, null, "?weergave=speeldagen&teamId=1")).Should().BeOfType<UnauthorizedResult>(
+                "zonder principal geldt ook voor de nieuwe weergave 401");
+            (await RoepMetQuery(endpoint, Principal(("roles", "admin")), "?team=voorbeeld")).Should().BeOfType<PoortGepasseerdResult>();
+        });
+    }
+
+    private static async Task<IActionResult> RoepMetQuery(HttpEndpoint endpoint, string? principal, string query)
+    {
+        var req = Verzoek(principal);
+        req.QueryString = new QueryString(query);
+        var args = endpoint.Methode.GetParameters().Select(p => p.ParameterType == typeof(HttpRequest) ? (object)req : FunctieContext()).ToArray();
+        return await (Task<IActionResult>)endpoint.Methode.Invoke(null, args)!;
     }
 
     // ── De wrapper zelf ────────────────────────────────────────────────────────────────────────

@@ -1,5 +1,6 @@
 using BlazorAdmin.Models;
 using BlazorAdmin.Services;
+using Planner.Shared.Planning;
 using Microsoft.AspNetCore.Components;
 using Microsoft.JSInterop;
 
@@ -31,6 +32,13 @@ public partial class Planning : ClubSelectorPageBase
     private PlanningVoorlaadCache _voorladen = default!;
     private bool _planningDisposed;
     private string? _veldbezettingError;
+    private readonly Dictionary<(string? Club, string Datum), VeldbezettingAntwoordDto> _geslaagdeDagen = new();
+    private (string? Club, string Datum)? _getoondeDag;
+    private DateTime? _laatstGeslaagdOpUtc;
+    private bool _bevroren;
+
+    private bool BlokkeerActies => _bevroren || _veldbezettingBezig || _veldbezettingVernieuwen;
+    private const string Uitvalmelding = PlanningUitval.Melding;
 
     // Hover-correlatie tussen tijdlijnblok en tabelregel (#1315, generiek gemaakt bij #1398):
     // dezelfde WedstrijdCode licht in beide op, zodat een wedstrijd uit de lijst visueel terug te
@@ -84,36 +92,74 @@ public partial class Planning : ClubSelectorPageBase
     {
         if (_planningDisposed) return Task.CompletedTask;
         _voorladen.Wis();
-        return LaadPlanningAsync(behoudHuidigeDag: true);
+        return LaadPlanningAsync();
     }
 
-    private async Task LaadPlanningAsync(bool behoudHuidigeDag = false)
+    private Task VerversNaPlanningFoutAsync(string dagSleutel)
+        => ExportSleutel == dagSleutel ? VerversNaVeldwijzigingAsync() : Task.CompletedTask;
+
+    private async Task LaadPlanningAsync()
     {
-        _voorladen.KiesClub(ClubSelector.SelectedClubCode);
+        var dag = (Club: ClubSelector.SelectedClubCode, Datum: DatumStr);
+        _voorladen.KiesClub(dag.Club);
         _voorladen.StopVoorladen();
-        var datum = DatumStr;
-        var club = ClubSelector.SelectedClubCode;
-        var generatie = _veldbezettingLoadGuard.Start(club);
-        var kopie = _voorladen.Lees(datum);
-        _veldbezetting = kopie?.Wedstrijden ?? (behoudHuidigeDag ? _veldbezetting : new());
-        _sportlinkStatus = kopie?.Sportlink ?? (behoudHuidigeDag ? _sportlinkStatus : null);
+        var generatie = _veldbezettingLoadGuard.Start(dag.Club);
+        var andereDag = _getoondeDag != dag;
+        if (andereDag)
+        {
+            _getoondeDag = dag;
+            _toonAanmaken = _bevroren = false;
+            _sportlinkStatus = null;
+        }
+        var kopie = _voorladen.Lees(dag.Datum) ?? _geslaagdeDagen.GetValueOrDefault(dag);
+        BewaarGeslaagdeDag(dag, kopie);
+        if (andereDag || kopie != null)
+            ToonWedstrijden(kopie);
         _veldbezettingError = null;
-        _veldbezettingBezig = kopie == null && !behoudHuidigeDag;
+        _veldbezettingBezig = kopie == null && !_bevroren && _sportlinkStatus == null && _veldbezetting.Count == 0;
         _veldbezettingVernieuwen = !_veldbezettingBezig;
-        StateHasChanged(); // Laat een vooraf geladen dag zien vóór het netwerkantwoord.
+        StateHasChanged();
         try
         {
-            var result = await _voorladen.LaadZichtbaarAsync(datum);
-            if (_planningDisposed || !IsActueleClubLoad(_veldbezettingLoadGuard, generatie, club)) return;
-            _veldbezetting = result.Success ? result.Data?.Wedstrijden ?? new() : new();
-            _sportlinkStatus = result.Success ? result.Data?.Sportlink : null;
+            var result = await _voorladen.LaadZichtbaarAsync(dag.Datum);
+            if (_planningDisposed || !IsActueleClubLoad(_veldbezettingLoadGuard, generatie, dag.Club)) return;
+
+            if (result.StatusCode is 401 or 403)
+                VerwijderClubkopie(dag.Club);
+
+            _sportlinkStatus = result.Data?.Sportlink;
+            _bevroren = !result.Success || (_sportlinkStatus is { } status
+                && PlanningUitval.BevriestPlanning(status.Geraadpleegd, status.Reden));
+            if (_bevroren) _toonAanmaken = false;
+
+            BewaarGeslaagdeDag(dag, result.Data);
+            ToonWedstrijden(_bevroren ? _geslaagdeDagen.GetValueOrDefault(dag) : result.Data);
             _veldbezettingError = result.Success ? null : result.ErrorMessage ?? "Ophalen veldbezetting mislukt.";
             _veldbezettingBezig = _veldbezettingVernieuwen = false;
             StateHasChanged();
-            if (result.Success && result.Data?.Sportlink?.Geraadpleegd == true)
+            if (_sportlinkStatus?.Geraadpleegd == true)
                 _ = _voorladen.LaadVolgendeZaterdagenAsync(DateOnly.FromDateTime(_datumDt));
         }
         catch (OperationCanceledException) { /* Clubwisseling, mutatie of navigatie. */ }
+    }
+
+    private void BewaarGeslaagdeDag((string? Club, string Datum) dag, VeldbezettingAntwoordDto? antwoord)
+    {
+        if (antwoord?.Sportlink is { Geraadpleegd: true })
+            _geslaagdeDagen[dag] = antwoord;
+    }
+
+    private void VerwijderClubkopie(string? club)
+    {
+        foreach (var sleutel in _geslaagdeDagen.Keys.Where(k => k.Club == club).ToArray())
+            _geslaagdeDagen.Remove(sleutel);
+        _voorladen.Wis();
+    }
+
+    private void ToonWedstrijden(VeldbezettingAntwoordDto? antwoord)
+    {
+        _veldbezetting = antwoord?.Wedstrijden ?? new();
+        _laatstGeslaagdOpUtc = antwoord?.Sportlink?.GeraadpleegdOpUtc;
     }
 
     protected override void Dispose(bool disposing)
@@ -147,7 +193,7 @@ public partial class Planning : ClubSelectorPageBase
     private bool ToonSportlinkWaarschuwing => DagplanningWeergaveHelpers.ToonSportlinkWaarschuwing(_sportlinkStatus);
 
     /// <summary>#1774: tijdstip van de raadpleging in lokale tijd, voor de bronregel.</summary>
-    private string? SportlinkBronTekst => _sportlinkStatus is { Geraadpleegd: true, GeraadpleegdOpUtc: { } utc }
+    private string? SportlinkBronTekst => _laatstGeslaagdOpUtc is { } utc
         ? $"Bron: Sportlink-veldplanner, geraadpleegd om {DateTime.SpecifyKind(utc, DateTimeKind.Utc).ToLocalTime():HH:mm}"
         : null;
 

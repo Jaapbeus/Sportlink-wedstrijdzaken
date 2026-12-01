@@ -51,6 +51,10 @@ public sealed class LerenApiClient
     public async Task<ApiResult<List<TeamKeuzeDto>>> GetTeamKeuzelijstAsync()
         => await _t.GetAsync<List<TeamKeuzeDto>>("api/beheer/teams/keuzelijst");
 
+    /// <summary>De teamkeuze van het teamrooster: zonder teams met een andere speeldag dan de club (#2045).</summary>
+    public async Task<ApiResult<List<TeamKeuzeDto>>> GetTeamKeuzelijstVoorTeamroosterAsync()
+        => await _t.GetAsync<List<TeamKeuzeDto>>("api/beheer/teams/keuzelijst?voor=teamrooster");
+
     /// <summary>Alias aanmaken door een beheerder (#1568 deel C). Een 409 betekent: de schrijfwijze hoort al bij een ander team.</summary>
     public async Task<ApiResult<TeamAliasAanmaakResultaatDto>> MaakTeamAliasAsync(TeamAliasAanmaakDto dto)
         => await _t.PostAsync<TeamAliasAanmaakResultaatDto>("api/beheer/teamaliassen", dto);
