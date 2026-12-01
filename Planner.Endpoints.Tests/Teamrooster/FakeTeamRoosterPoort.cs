@@ -38,6 +38,7 @@ internal sealed class FakeTeamRoosterPoort : ITeamRoosterPoort
     public RoosterClubInstellingen Instellingen { get; set; } = new(DayOfWeek.Saturday, false, "West");
     public bool SnipperdagGebruikt { get; set; }
     public int? Speelschema { get; set; }
+    public List<string> TeamSpeeldagen { get; set; } = [];
     public DateOnly? Horizon { get; set; } = TeamRoosterTestData.Seizoen.TotEnMet;
     public int HorizonVragen { get; private set; }
     public Func<VeldControleVraag, IAntwoordBeschikbaarheid> Veld { get; set; } = _ => FakeAntwoord.MetSlot();
@@ -86,6 +87,9 @@ internal sealed class FakeTeamRoosterPoort : ITeamRoosterPoort
         Aanroepen.Add(nameof(HaalSpeelschemaOpAsync));
         return Task.FromResult(Speelschema);
     }
+
+    public Task<IReadOnlyList<string>> HaalTeamSpeeldagenOpAsync(RoosterTeam team)
+        => Task.FromResult<IReadOnlyList<string>>(TeamSpeeldagen);
 
     public Task<bool> IsSnipperdagGebruiktAsync(int teamId, string seizoen) => Task.FromResult(SnipperdagGebruikt);
 

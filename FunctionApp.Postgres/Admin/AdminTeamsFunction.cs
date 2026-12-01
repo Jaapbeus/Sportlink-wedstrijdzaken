@@ -33,5 +33,5 @@ public static class AdminTeamsFunction
         FunctionContext context) =>
         AdminEndpoint.ExecuteAuthenticatedAsync(req, context.GetLogger("AdminTeamsKeuzelijst"), "teamkeuzelijst ophalen",
             async clubCode => new OkObjectResult(await AdminTeamsRepository.GetKeuzelijstAsync(
-                clubCode, PostgresDatabaseConfig.ConnectionString)));
+                clubCode, PostgresDatabaseConfig.ConnectionString, req.Query["voor"] == "teamrooster")));
 }

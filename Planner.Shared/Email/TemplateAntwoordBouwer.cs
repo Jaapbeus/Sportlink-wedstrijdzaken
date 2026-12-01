@@ -80,7 +80,7 @@ public static class TemplateAntwoordBouwer
         }),
         new(Vlag("roosterGeenVoorstellen"), (j, bron) => MetRoosterWedstrijdAsync(
             bron, j, AntwoordSjabloonSleutels.HerplanGeenVoorstellen,
-            (w, bijlage) => BerichtAntwoordGenerator.RoosterWedstrijdPlaceholders(w, bijlage))),
+            (w, bijlage) => BerichtAntwoordGenerator.RoosterGeenVoorstellenPlaceholders(w, bijlage, j["roosterGeenVoorstellenReden"]?.ToString()))),
         new(Vlag("herplanTeLaat"), (j, bron) =>
         {
             var deadlineDagen = j["deadlineDagen"]?.ToObject<int>() ?? 8;

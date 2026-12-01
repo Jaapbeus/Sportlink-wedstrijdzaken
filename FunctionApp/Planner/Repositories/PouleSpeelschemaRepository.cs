@@ -58,18 +58,8 @@ internal static class PouleSpeelschemaRepository
         await using var conn = new SqlConnection(connectionString);
         await conn.OpenAsync();
         var schrijfwijzen = await PlannerMatchRepository.TeamSchrijfwijzenVoorIdAsync(conn, clubCode, team.TeamId);
-        var teamrijen = new List<(string? Teamnaam, string? Competitiesoort, long? Poulecode)>();
-        await using (var cmd = new SqlCommand($@"
-            SELECT t.[teamnaam], t.[competitiesoort], t.[poulecode]
-            FROM [his].[teams] t
-            WHERE t.[poulecode] IS NOT NULL AND {ClubScope.HisFilter("t")}", conn))
-        {
-            ClubScope.AddHisParams(cmd, clubCode);
-            await using var reader = await cmd.ExecuteReaderAsync();
-            while (await reader.ReadAsync())
-                teamrijen.Add((Tekst(reader, 0), Tekst(reader, 1), reader.GetInt64(2)));
-        }
-
+        var teamrijen = (await TeamSpeeldagRepository.LeesHisTeamRijenAsync(conn, clubCode))
+            .Where(r => r.Poulecode is not null).Select(r => (r.Teamnaam, r.Competitiesoort, r.Poulecode));
         if (PouleSpeelschema.KiesPoulecode(teamrijen, schrijfwijzen) is not { } poulecode)
             return null;
 

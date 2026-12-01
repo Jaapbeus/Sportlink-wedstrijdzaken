@@ -146,10 +146,10 @@ public static class AntwoordSjabloonCatalogus
 
         new(AntwoordSjabloonSleutels.HerplanGeenVoorstellen, "Herplanning",
             "Het herplanverzoek noemt geen nieuwe datum en het teamrooster vond (nog) geen data die automatisch voorgesteld mogen worden.",
-            [.. WedstrijdPlaceholders, "bijlage_zin"],
-            AlleenMetWedstrijd + " {{bijlage_zin}} is alleen gevuld als de KNVB-kalender als bijlage meegaat.",
+            [.. WedstrijdPlaceholders, "bijlage_zin", "reden_zin"],
+            AlleenMetWedstrijd + " {{bijlage_zin}} is alleen gevuld als de KNVB-kalender als bijlage meegaat. {{reden_zin}} is alleen gevuld als het team op een andere dag speelt dan de club (#2045).",
             "",
-            "{{aanhef}} {{voornaam}},\n\nBedankt voor je bericht over de wedstrijd {{wedstrijd}} van {{wedstrijd_datum}}.\n\nOp dit moment kunnen we nog geen datum automatisch voorstellen. We komen hier zo snel mogelijk bij je op terug.\n\n{{bijlage_zin}}"),
+            "{{aanhef}} {{voornaam}},\n\nBedankt voor je bericht over de wedstrijd {{wedstrijd}} van {{wedstrijd_datum}}.\n\nOp dit moment kunnen we nog geen datum automatisch voorstellen.{{reden_zin}} We komen hier zo snel mogelijk bij je op terug.\n\n{{bijlage_zin}}"),
 
         new(AntwoordSjabloonSleutels.TeamContactOpvragen, "Teambegeleiding",
             "Iemand vraagt naar de contactpersoon van een team; de vraag wordt doorgestuurd naar de begeleider.",

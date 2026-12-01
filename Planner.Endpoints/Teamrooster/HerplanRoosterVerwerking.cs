@@ -49,9 +49,15 @@ public static class HerplanRoosterVerwerking
             return teLaat;
 
         var vraag = new TeamRoosterVraag(team.TeamId, null, wedstrijd.Wedstrijdcode);
+        // #2045: een team met een andere speeldag dan de club staat niet in de teamkeuze van het rooster en krijgt
+        // geen voorgestelde datums: het rooster zou de verkeerde dag tonen.
+        var andereDag = TeamSpeeldag.IsAndereDag(
+            await poort.HaalTeamSpeeldagenOpAsync(team), (await poort.HaalClubInstellingenOpAsync()).Speeldag);
+        if (andereDag && string.IsNullOrEmpty(classificatie.GewensteDatum))
+            return RoosterAntwoordJson.GeenVoorstellen(antwoordWedstrijd, RoosterAntwoordJson.RedenAndereSpeeldag);
         return string.IsNullOrEmpty(classificatie.GewensteDatum)
             ? await ZonderDatumAsync(poort, classificatie, opties, tier, vraag, antwoordWedstrijd)
-            : await MetGewensteDatumAsync(poort, classificatie, opties, tier, vraag, antwoordWedstrijd);
+            : await MetGewensteDatumAsync(poort, classificatie, opties, tier, vraag, antwoordWedstrijd, andereDag);
     }
 
     /// <summary>Het antwoord als team of een bruikbare datum ontbreekt, anders <c>null</c>. De tiers roepen dit aan vóór ze een databasepoort openen.</summary>
@@ -105,7 +111,7 @@ public static class HerplanRoosterVerwerking
     /// </summary>
     private static async Task<string> MetGewensteDatumAsync(
         ITeamRoosterPoort poort, BerichtClassificatie classificatie, HerplanRoosterOpties opties, HerplanTierFuncties tier,
-        TeamRoosterVraag vraag, RoosterAntwoordWedstrijd wedstrijd)
+        TeamRoosterVraag vraag, RoosterAntwoordWedstrijd wedstrijd, bool andereSpeeldag)
     {
         var gewenst = classificatie.GewensteDatum!;
         if (!DateOnly.TryParseExact(gewenst, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var gewensteDatum))
@@ -121,21 +127,23 @@ public static class HerplanRoosterVerwerking
         var bevestigd = beoordeling?.IsPositief == true && nietBevestigdReden is null;
         if (!bevestigd || wedstrijd.Uit)
         {
-            var zonderVeld = bevestigd ? [] : await AlternatievenAsync(poort, vraag, opties, gewensteDatum);
+            var zonderVeld = bevestigd ? [] : await AlternatievenAsync(poort, vraag, opties, gewensteDatum, andereSpeeldag);
             return RoosterAntwoordJson.GewensteDatumZonderVeld(
                 wedstrijd, gewenst, RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, wedstrijd.Uit, zonderVeld, nietBevestigdReden));
         }
 
         var beschikbaarheid = await tier.ControleerGewensteDatumAsync(gewenst);
-        var alternatieven = beschikbaarheid.Beschikbaar ? [] : await AlternatievenAsync(poort, vraag, opties, gewensteDatum);
+        var alternatieven = beschikbaarheid.Beschikbaar ? [] : await AlternatievenAsync(poort, vraag, opties, gewensteDatum, andereSpeeldag);
         var aantekening = RoosterAntwoordJson.Aantekening(gewensteDatum, beoordeling, false, alternatieven);
         return RoosterAntwoordJson.MetGewensteDatum(wedstrijd, gewenst, beschikbaarheid, aantekening);
     }
 
-    /// <summary>Hoogstens drie voorstelbare data, zonder de gewenste datum zelf.</summary>
+    /// <summary>Hoogstens drie voorstelbare data, zonder de gewenste datum zelf; geen enkele voor een team met een andere speeldag (#2045).</summary>
     private static async Task<IReadOnlyList<RoosterDag>> AlternatievenAsync(
-        ITeamRoosterPoort poort, TeamRoosterVraag vraag, HerplanRoosterOpties opties, DateOnly gewensteDatum)
+        ITeamRoosterPoort poort, TeamRoosterVraag vraag, HerplanRoosterOpties opties, DateOnly gewensteDatum, bool andereSpeeldag)
     {
+        if (andereSpeeldag)
+            return [];
         var uitkomst = await TeamRoosterOrkestratie.HaalVoorstellenOpAsync(
             poort, vraag, opties.Vandaag, opties.NuUtc, MaxVoorstellen + 1, MaxVeldChecks, opties.RechtstreeksVerzenden);
         return uitkomst.Voorstellen.Where(d => d.Datum != gewensteDatum).Take(MaxVoorstellen).ToList();

@@ -783,6 +783,12 @@ club en de bestaande veldcontrole).
    onbekend, dan blijft het spoor `senioren-a|b` zonder kalender (*kalender ontbreekt*); de poort levert het via
    `ITeamRoosterPoort.HaalSpeelschemaOpAsync`.
 
+**Andere speeldag (#2045).** Een team waarvan de speeldag in Sportlink (`his.teams.speeldag`, reguliere competitie) een
+andere dag is dan de clubinstelling Speeldag (vrijdag, "Week", ...) staat niet in de teamkeuze van de pagina (opt-in
+`GET /beheer/teams/keuzelijst?voor=teamrooster`; andere pagina's houden de volledige lijst) en krijgt in het
+e-mailantwoord geen voorstellen. Een lege of onbekende speeldag verbergt niets. De regel staat in
+`Planner.Shared/Teamrooster/TeamSpeeldag.cs`; de poort levert de teksten via `HaalTeamSpeeldagenOpAsync`.
+
 **Voorstelbaar en rang.** Een dag is voorstelbaar als hij vrij is, het veldoordeel `slot` of `uitwedstrijd` is
 (niet `vol`, `voorlopig` of `niet-gecontroleerd`), het KNVB-oordeel `past` is en de clubs onderling beslissen
 (`wieBeslist` = `clubs`). Met een `concept`-kalender is dus geen enkele dag voorstelbaar. `RoosterVoorstellen.Kies` sorteert op `rang`, laat doordeweekse dagen weg en geeft bij

@@ -87,11 +87,17 @@ public static class RoosterAntwoordJson
             roosterVerwijzing = Verwijzing(wedstrijd.Team, wedstrijd),
         });
 
-    public static string GeenVoorstellen(RoosterAntwoordWedstrijd wedstrijd)
+    /// <summary>Het antwoord zonder datums; <paramref name="reden"/> is een optionele zin in gewone taal (bijvoorbeeld een andere speeldag, #2045).</summary>
+    public static string GeenVoorstellen(RoosterAntwoordWedstrijd wedstrijd, string? reden = null)
         => JsonConvert.SerializeObject(new
         {
-            roosterGeenVoorstellen = true, wedstrijd, roosterVerwijzing = Verwijzing(wedstrijd.Team, wedstrijd),
+            roosterGeenVoorstellen = true, wedstrijd, roosterGeenVoorstellenReden = reden,
+            roosterVerwijzing = Verwijzing(wedstrijd.Team, wedstrijd),
         });
+
+    /// <summary>De reden bij een team met een andere speeldag dan de club (#2045).</summary>
+    public const string RedenAndereSpeeldag =
+        "Dit team speelt op een andere dag dan de gewone speeldag van de club, dus we stellen hiervoor geen datums voor.";
 
     /// <summary>Het bestaande antwoord met gewenste datum, aangevuld met het KNVB-oordeel en eventuele alternatieven.</summary>
     public static string MetGewensteDatum(

@@ -135,6 +135,9 @@ public sealed partial class SqlServerTeamRoosterPoort : ITeamRoosterPoort
     public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team)
         => PouleSpeelschemaRepository.HaalSpeelschemaOpAsync(_connectionString, _clubCode, team);
 
+    public Task<IReadOnlyList<string>> HaalTeamSpeeldagenOpAsync(RoosterTeam team)
+        => TeamSpeeldagRepository.HaalSpeeldagenOpAsync(_connectionString, _clubCode, team);
+
     public async Task<bool> IsSnipperdagGebruiktAsync(int teamId, string seizoen)
     {
         await using var conn = await OpenAsync();

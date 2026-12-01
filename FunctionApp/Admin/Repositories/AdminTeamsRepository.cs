@@ -20,8 +20,14 @@ internal static class AdminTeamsRepository
         return list;
     }
 
-    internal static async Task<List<object>> GetKeuzelijstAsync(string clubCode, string cs)
+    /// <summary>De teamkeuze; met <paramref name="voorTeamrooster"/> zonder teams met een andere speeldag dan de club (#2045).</summary>
+    internal static async Task<List<object>> GetKeuzelijstAsync(string clubCode, string cs, bool voorTeamrooster = false)
     {
+        if (voorTeamrooster)
+        {
+            var club = await new SportlinkFunction.Planner.SqlServerTeamRoosterPoort(cs, clubCode, Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance).HaalClubInstellingenOpAsync();
+            return await SportlinkFunction.Planner.TeamSpeeldagRepository.GetKeuzelijstVoorTeamroosterAsync(clubCode, cs, club.Speeldag);
+        }
         using var conn = await AdminRepositoryHelpers.OpenConnectionAsync(cs);
         using var cmd = new SqlCommand(@"
             SELECT [TeamId], [Teamnaam], [LeeftijdsCategorie]

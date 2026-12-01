@@ -52,12 +52,8 @@ internal static class PouleSpeelschemaRepository
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
         var schrijfwijzen = await PlannerMatchRepository.SchrijfwijzenVanTeamAsync(conn, clubCode, team.TeamId);
-        var teamrijen = await TeamRoosterRepository.LeesAsync(conn, $@"
-            SELECT t.teamnaam, t.competitiesoort, t.poulecode
-              FROM his.teams t
-             WHERE t.poulecode IS NOT NULL AND {PostgresClubScope.HisFilter("t")}",
-            p => BindHis(p, clubCode),
-            r => (Teamnaam: Tekst(r, 0), Competitiesoort: Tekst(r, 1), Poulecode: (long?)r.GetInt64(2)));
+        var teamrijen = (await TeamSpeeldagRepository.LeesHisTeamRijenAsync(conn, clubCode))
+            .Where(r => r.Poulecode is not null).Select(r => (r.Teamnaam, r.Competitiesoort, r.Poulecode));
         if (PouleSpeelschema.KiesPoulecode(teamrijen, schrijfwijzen) is not { } poulecode)
             return null;
 

@@ -98,6 +98,18 @@ public class RoosterAntwoordTests
     }
 
     [Fact]
+    public async Task GeenVoorstellen_MetReden_NoemtDeRedenEnGeenDatums()
+    {
+        var bron = new Bron();
+
+        await Bouw(RoosterAntwoordJson.GeenVoorstellen(Wedstrijd, RoosterAntwoordJson.RedenAndereSpeeldag), bron);
+
+        bron.Standaard.Should().Equal(AntwoordSjabloonSleutels.HerplanGeenVoorstellen);
+        bron.LaatsteBody.Should().Contain("speelt op een andere dag dan de gewone speeldag").And.Contain("bij je op terug");
+        bron.LaatsteBody.Should().NotContain("  ", "zonder reden blijft er geen dubbele spatie staan");
+    }
+
+    [Fact]
     public async Task Verduidelijking_NoemtDeKandidaten()
     {
         var bron = new Bron();

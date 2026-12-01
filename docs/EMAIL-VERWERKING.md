@@ -821,6 +821,10 @@ leveren alleen de poort (`PostgresTeamRoosterPoort` / `SqlServerTeamRoosterPoort
    voorstelbare data in de volgorde van de pagina Teamrooster (`HaalVoorstellenOpAsync`, hoogstens 12 veldchecks; bij
    rechtstreeks verzenden, dus zonder reviewmodus, nooit voor een team met "B (standaard)"). Het venster van 8 weken en het
    zaterdagenfilter van de oude voorzet bestaan niet meer; doordeweekse data worden nooit per e-mail voorgesteld.
+   - **Andere speeldag** (#2045): speelt het team volgens Sportlink (`/teams`, reguliere competitie) op een andere dag dan de
+     clubinstelling Speeldag (bijvoorbeeld vrijdag of "Week"), dan volgt `herplan_geen_voorstellen` met de reden in
+     `{{reden_zin}}`, ook bij een gewenste datum (dan zonder alternatieven): het rooster zou de verkeerde dag tonen. Een lege of
+     onbekende speeldag telt niet als andere dag. Pagina en e-mail volgen dezelfde regel (`TeamSpeeldag`).
    - **De KNVB plant opnieuw in** (`herplan_knvb_plant_opnieuw`): geen data.
    - **Voorstellen gevonden** (`herplan_voorstellen`): per datum veld en starttijd (bij een uitwedstrijd "de thuisclub bevestigt
      veld en tijd"), het benodigde akkoord in gewone taal, "de oefenwedstrijd van het team moet dan wijken" waar dat geldt en de

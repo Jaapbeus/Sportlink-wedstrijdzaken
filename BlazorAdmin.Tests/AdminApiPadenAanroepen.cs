@@ -148,6 +148,7 @@ internal static class AdminApiPadenAanroepen
             ("MaakLeermomentAsync", () => c.Leren.MaakLeermomentAsync(new LeermomentAanmaakDto())),
             ("VerwijderLeermomentAsync", () => c.Leren.VerwijderLeermomentAsync(3)),
             ("GetTeamKeuzelijstAsync", () => c.Leren.GetTeamKeuzelijstAsync()),
+            ("GetTeamKeuzelijstVoorTeamroosterAsync", () => c.Leren.GetTeamKeuzelijstVoorTeamroosterAsync()),
             ("MaakTeamAliasAsync", () => c.Leren.MaakTeamAliasAsync(new TeamAliasAanmaakDto())),
             ("GetOnbekendeTeamTekstenAsync", () => c.Leren.GetOnbekendeTeamTekstenAsync()),
             ("ZetOnbekendeTeamTekstStatusAsync", () => c.Leren.ZetOnbekendeTeamTekstStatusAsync(3, "afgehandeld")),

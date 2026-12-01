@@ -13,6 +13,14 @@ public static partial class BerichtAntwoordGenerator
         return placeholders;
     }
 
+    /// <summary>De wedstrijd, <c>bijlage_zin</c> en <c>reden_zin</c> (een voorafgaande spatie plus de reden, of leeg; #2045).</summary>
+    public static Dictionary<string, string> RoosterGeenVoorstellenPlaceholders(IAntwoordWedstrijd? wedstrijd, bool knvbBijlage, string? reden)
+    {
+        var placeholders = RoosterWedstrijdPlaceholders(wedstrijd, knvbBijlage);
+        placeholders["reden_zin"] = string.IsNullOrWhiteSpace(reden) ? "" : " " + reden.Trim();
+        return placeholders;
+    }
+
     /// <summary>De wedstrijd, <c>bijlage_zin</c> en <c>voorstellen</c>: de data met veld, tijd, benodigd akkoord en de slotzin.</summary>
     public static Dictionary<string, string> RoosterVoorstellenPlaceholders(
         IAntwoordWedstrijd? wedstrijd, IReadOnlyList<RoosterAntwoordVoorstel> voorstellen, bool knvbBijlage)
