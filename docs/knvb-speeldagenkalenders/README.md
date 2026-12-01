@@ -108,13 +108,16 @@ fases. Tabellen: `public.knvbkalenderspoordag` en `public.knvbkalenderversie` (P
 en `dbo.KnvbKalenderVersie` (SQL Server). Seed: `Database.Postgres/migrations/058_knvbkalenderspoor_seed.sql` en
 `Database/Script.PostDeployment1.sql`, aangevuld met `059_knvbkalenderspoor_aanvulling.sql` (en het blok
 "#2032 aanvulling" in hetzelfde SQL Server-script). Voor 2026/2027 is alleen regio West overgenomen, plus de
-startdatums van 2027/2028. Tracks zonder kalender (`senioren-a`, `senioren-b`) tonen *kalender ontbreekt*.
+startdatums van 2027/2028. Tracks zonder kalender (`senioren-a`, `senioren-b` zonder bekend poulespeelschema) tonen *kalender ontbreekt*.
 
 **Een ontbrekende rij is niet altijd veilig.** Voor een zaterdag levert een ontbrekende rij "onbekend" op, maar
 een doordeweekse kandidaat op een KNVB-vrije feestdag zonder rij kreeg met een gecontroleerde kalender een
 positief oordeel (Codex-broncontrole op PR #2042: Hemelvaartsdag 6 mei 2027). Daarom staan alle eenduidige cellen
 erin, ook de vrije feestdagen; 059 voegde de negentien cellen toe die 058 miste (1 mei 2027, 6 mei 2027 en
-10 oktober 2026 voor `junioren-a-divisie`).
+10 oktober 2026 voor `junioren-a-divisie`). Blijft een feestdag op een doordeweekse dag zonder rij over, dan beoordeelt
+`KnvbRegelset2026_2027` hem niet als gewone weekdag maar als `Onbekend` met akkoord van tegenstander en KNVB
+(hulpklasse `NederlandseFeestdagen`; bron: de KNVB-kalenders markeren deze dagen als vrij of voorwaardelijk speelbaar,
+bijvoorbeeld Tweede Paasdag 29 maart 2027 en Hemelvaartsdag 6 mei 2027).
 
 **Bewust niet overgenomen cellen 2026/2027 West** (overige niet-lege posities in de geselecteerde kolommen; de
 eigenaar beoordeelt ze bij de steekproef):
@@ -149,9 +152,18 @@ team in een nieuwe poule nooit een oude waarde erft. Het schema is Sportlink-afg
 
 | Status | Betekenis |
 |---|---|
-| `concept` | Overgenomen, nog niet gecontroleerd door de eigenaar. Telt niet als bruikbaar: elk KNVB-oordeel is `onbekend`. Alle geseede sporen staan hier |
+| `concept` | Overgenomen, nog niet gecontroleerd door de eigenaar. Telt niet als bruikbaar: elk KNVB-oordeel is `onbekend`. Een nieuw geseed seizoen of een nieuwe regio begint hier; West 2026/2027 niet meer (zie hieronder) |
 | `gecontroleerd` | De eigenaar heeft de overname naast de PDF gelegd. Pas dan geeft het teamrooster een KNVB-oordeel |
 | `alleen-startdatum` | Alleen de startdatum van het seizoen is bekend (bijvoorbeeld 2027/2028) |
+
+**Stand West 2026/2027: gecontroleerd (2026-12-01, #2045).** Alle 11 sporen staan op `gecontroleerd` met controledatum
+2026-12-01 (migratie `061_knvbkalender_gecontroleerd.sql` en het blok "#2045 gecontroleerd" in
+`Script.PostDeployment1.sql`). De controle bestond uit twee delen: Codex deed een volledige bronvergelijking van alle
+11 sporen met de PDF (review ronde 4 op PR #2042: 450 cellen correct, 19 ontbrekende cellen, toegevoegd in 059) en de
+eigenaar deed op 2026-12-01 een steekproef van 11 cellen, alle 11 correct. De hierboven genoemde bewust niet
+overgenomen cellen blijven zonder rij; voor een doordeweekse feestdag zonder rij geldt de feestdagenregel van het
+KNVB-regelset (alleen in overleg met de KNVB, `Onbekend`). Het teamrooster geeft nu KNVB-uitkomsten en het
+e-mailantwoord doet ook bij direct verzenden voorstellen voor deze sporen.
 
 **Steekproef door de eigenaar.** Leg per spoor een aantal datums (de dagtypen rond een fasewissel, een feestdag en
 een inhaaldag) naast de PDF in `2026-2027/`. Klopt het, dan zet een **nieuwe migratie** de status op

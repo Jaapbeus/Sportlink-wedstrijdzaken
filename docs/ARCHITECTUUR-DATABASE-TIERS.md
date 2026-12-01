@@ -5123,11 +5123,12 @@ Additief, op beide tiers (zelfde kolommen; Postgres in `public` met kleine lette
 
 **Postgres:** migratie `057_teamrooster.sql` (tabellen, kolommen) en `058_knvbkalenderspoor_seed.sql` (kalender
 2026/2027 regio West plus de startdatums van 2027/2028, idempotent via `ON CONFLICT DO NOTHING`), aangevuld met
-`059_knvbkalenderspoor_aanvulling.sql` (negentien cellen die 058 miste, uit de Codex-broncontrole). De drie nieuwe
+`059_knvbkalenderspoor_aanvulling.sql` (negentien cellen die 058 miste, uit de Codex-broncontrole) en
+`061_knvbkalender_gecontroleerd.sql` (zet West 2026/2027 van `concept` op `gecontroleerd`, controledatum 2026-12-01; #2045). De drie nieuwe
 tabellen krijgen in dezelfde migratie `ENABLE ROW LEVEL SECURITY`, zonder policies (#1198). **SQL Server:** de
 tabellen staan in `Database/dbo/Tables/` en de idempotente seed in `Database/Script.PostDeployment1.sql`.
 
-De geseede kalender heeft status `concept`: een concept telt niet als bruikbaar voor een KNVB-oordeel. Wie hem na
+De geseede kalender had status `concept` (West 2026/2027 is sinds migratie 061 `gecontroleerd`): een concept telt niet als bruikbaar voor een KNVB-oordeel. Wie hem na
 controle als `gecontroleerd` markeert, doet dat als **nieuwe migratie** (en SQL Server-tegenhanger), nooit door
 `058` te wijzigen. Een correctie van een kalender werkt hetzelfde: een nieuwe migratie vervangt in één transactie
 alle rijen van seizoen + regio + spoor en werkt de versierij bij (status, bronversie, `gecontroleerdop`).

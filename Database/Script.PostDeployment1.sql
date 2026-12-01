@@ -4951,6 +4951,15 @@ WHERE NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderSpoorDag] d
                   WHERE d.[Seizoen] = v.[Seizoen] AND d.[Regio] = v.[Regio] AND d.[Spoor] = v.[Spoor] AND d.[Datum] = v.[Datum]);
 GO
 
+-- #2045: de KNVB-speeldagenkalender veld West 2026/2027 is gecontroleerd (Codex volledige bronvergelijking,
+-- review ronde 4 op PR #2042; eigenaar-steekproef 11 van 11 op 2026-12-01). Alleen rijen met status 'concept';
+-- idempotent. Postgres: migratie 061.
+UPDATE [dbo].[KnvbKalenderVersie]
+   SET [Status] = 'gecontroleerd',
+       [GecontroleerdOp] = '2026-12-01'
+ WHERE [Seizoen] = '2026/2027' AND [Regio] = 'West' AND [Status] = 'concept';
+GO
+
 IF NOT EXISTS (SELECT 1 FROM [dbo].[KnvbKalenderVersie] WHERE [Seizoen] = '2027/2028' AND [Regio] = 'West')
 BEGIN
     INSERT INTO [dbo].[KnvbKalenderVersie] ([Seizoen],[Regio],[Spoor],[Status],[Startdatum],[Bronversie],[GecontroleerdOp])
