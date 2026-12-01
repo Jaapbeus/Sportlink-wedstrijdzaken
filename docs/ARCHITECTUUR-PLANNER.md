@@ -777,7 +777,11 @@ club en de bestaande veldcontrole).
    uitgesloten (interne, optionele invoer; het publieke verzoek en de standaardwerking blijven gelijk).
 4. **KNVB**: spoor en categorie (A of B; leeg telt als B, standaard) bepalen de regelset
    (`KnvbRegelsets.VoorSeizoen`). Alleen een kalender met status `gecontroleerd` geeft een oordeel; `concept`,
-   `alleen-startdatum` of geen kalender geeft `onbekend`.
+   `alleen-startdatum` of geen kalender geeft `onbekend`. Voor senioren kiest het speelschema van de poule van de
+   reguliere competitie het spoor (`senioren-a|b-schema12|14`, #2045): de sync haalt per seniorenpoule
+   `/poule-indeling` op en `PouleSpeelschema` neemt het hoogste speelnummer, alleen 12 of 14 telt. Is het schema
+   onbekend, dan blijft het spoor `senioren-a|b` zonder kalender (*kalender ontbreekt*); de poort levert het via
+   `ITeamRoosterPoort.HaalSpeelschemaOpAsync`.
 
 **Voorstelbaar en rang.** Een dag is voorstelbaar als hij vrij is, het veldoordeel `slot` of `uitwedstrijd` is
 (niet `vol`, `voorlopig` of `niet-gecontroleerd`), het KNVB-oordeel `past` is en de clubs onderling beslissen

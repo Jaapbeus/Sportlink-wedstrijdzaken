@@ -126,7 +126,10 @@ public static partial class TeamRoosterOrkestratie
         var instellingen = await poort.HaalClubInstellingenOpAsync();
         var referentie = KiesReferentieWedstrijd(wedstrijden, vraag.Wedstrijdcode, vandaag);
         var (categorie, bron) = KnvbCategorieBepaling.Bepaal(team.HandmatigeCategorie, referentie?.Competitie, referentie?.Klasse);
-        var spoor = KnvbSporen.Bepaal(team.LeeftijdsCategorie, categorie, referentie?.Competitie, referentie?.Klasse);
+        // #2045: alleen senioren hebben het speelschema van de poule nodig voor hun spoor.
+        var speelschema = KnvbSporen.IsSenioren(team.LeeftijdsCategorie, referentie?.Competitie, referentie?.Klasse)
+            ? await poort.HaalSpeelschemaOpAsync(team) : null;
+        var spoor = KnvbSporen.Bepaal(team.LeeftijdsCategorie, categorie, referentie?.Competitie, referentie?.Klasse, speelschema);
         var regio = string.IsNullOrWhiteSpace(instellingen.KnvbRegio) ? null : instellingen.KnvbRegio.Trim();
         var kalender = regio is null || spoor is null ? null : await poort.HaalKalenderOpAsync(seizoen.Naam, regio, spoor);
         var jobs = await poort.HaalDekkingJobsOpAsync(nuUtc - JobTerugblik);

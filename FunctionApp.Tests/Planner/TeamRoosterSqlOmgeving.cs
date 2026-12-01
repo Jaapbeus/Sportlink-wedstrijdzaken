@@ -152,6 +152,7 @@ internal sealed class TeamRoosterSqlOmgeving : IAsyncDisposable
             DELETE FROM his.matches WHERE ClubCode = @club;
             DELETE FROM his.teams WHERE ClubCode = @club;
             DELETE FROM dbo.TeamSnipperdag WHERE ClubCode = @club;
+            DELETE FROM dbo.PouleSpeelschema WHERE ClubCode = @club;
             DELETE FROM dbo.TeamAliassen WHERE ClubCode = @club;
             DELETE FROM dbo.Teams WHERE ClubCode = @club;
             DELETE FROM dbo.VeldBeschikbaarheid WHERE ClubCode = @club;

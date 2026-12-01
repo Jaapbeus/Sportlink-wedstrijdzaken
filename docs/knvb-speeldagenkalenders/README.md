@@ -111,6 +111,16 @@ en `dbo.KnvbKalenderVersie` (SQL Server). Seed: `Database.Postgres/migrations/05
 ontbrekende rij is veilig, een foute niet). Tracks zonder kalender (`senioren-a`, `senioren-b`) tonen
 *kalender ontbreekt*.
 
+**Senioren: schema 12 of 14 uit de poule (#2045).** De kalender onderscheidt `senioren-a|b-schema12` en
+`senioren-a|b-schema14`. Het schema volgt uit de poule van de reguliere competitie van het team: de sync haalt per
+poulecode `/poule-indeling` op (zie [SPORTLINK-DATASERVICE.md](../SPORTLINK-DATASERVICE.md)) en neemt het **hoogste
+`speelnummer`** in de poule (live gemeten op 2026-12-01: een poule van 11 teams heeft 12, 12 teams geeft 12, 14 teams
+geeft 14; poules van 5, 6 of 8 teams hebben hoogstens 5, 6 of 8). Alleen 12 en 14 kiezen een schemaspoor; elke andere
+waarde, een lege respons of een mislukte aanroep geeft geen schema en dus *kalender ontbreekt*. Nooit raden. Opslag per
+club en poulecode in `public.poulespeelschema` (Postgres, migratie 059) en `dbo.PouleSpeelschema` (SQL Server), zodat een
+team in een nieuwe poule nooit een oude waarde erft. Het schema is Sportlink-afgeleid en geen KNVB-bron: zie
+`Planner.Shared/Knvb/PouleSpeelschema.cs`.
+
 **Status per spoor** (in `knvbkalenderversie`):
 
 | Status | Betekenis |

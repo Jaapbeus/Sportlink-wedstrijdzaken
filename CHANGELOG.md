@@ -24,6 +24,8 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 - **Clubinstellingen Speeldag en Doordeweeks toegestaan** (#2032) op de pagina App instellingen: de vaste speeldag (zaterdag of zondag) en of een doordeweekse datum op het rooster mag staan.
 - **Teamkenmerken** (#2032). De pagina *Teamkenmerken* en de endpoints `GET /api/beheer/teams/kenmerken`, `PUT /api/beheer/teams/{teamId}/categorie` en `PUT /api/beheer/teams/{teamId}/snipperdag` leggen per team de KNVB-categorie (A of B; leeg telt als B, standaard) en of de snipperdag is gebruikt vast. Wijzigen kan alleen een beheerder of wedstrijdzaken. Twee nieuwe menusleutels: `menu.teamrooster` en `menu.instellingen.teamkenmerken`.
 
+- **Speelschema van seniorenteams uit de poule** (#2045). De sync haalt per poulecode van de reguliere seniorencompetitie `/poule-indeling` op en bewaart per club en poule het speelschema (het hoogste speelnummer; alleen 12 of 14 telt) in `poulespeelschema` (Postgres, migratie 059) en `PouleSpeelschema` (SQL Server). Het teamrooster kiest daarmee `senioren-a|b-schema12|14` en geeft een seniorenteam een KNVB-oordeel zodra die kalender gecontroleerd is; bij een onbekend schema blijft het *kalender ontbreekt*. Een mislukte aanroep breekt de sync niet af. Op beide databasetiers.
+
 ### Changed
 - De fasecomment van een overdracht heeft nu letterlijke sjablonen in `CONTRIBUTING.md` (reviewaanvraag aan Codex of Claude Code, reviewteruggave, eindtoestand vóór de merge), met de regel dat een kop of samenvattende zin de velden niet vervangt. Een reviewaanvraag als kop plus zin werd door de beurtbewaking niet herkend (#2040).
 - De bewaartermijn van het mutatie-auditlog (365 dagen, per club instelbaar) is door de eigenaar bevestigd als definitief beleid; de DPO-besluiten over de relatiecode-prefill in `docs/SPORTLINK-WEB-EXTENSION.md` §8 zijn daarmee vastgelegd. Alleen documentatie en een commentaarwijziging, geen gedragswijziging (#2033).
@@ -32,6 +34,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 - `GET /api/beheer/teams/keuzelijst` is leesbaar voor elke ingelogde gebruiker, zodat het Teamrooster het teamkeuzeveld kan vullen (#2032).
 
 ### Fixed
+- `docs/SPORTLINK-DATASERVICE.md` noemde een dataservice-endpoint `/standen` dat niet bestaat (404); het document beschrijft nu `/poule-indeling` en `/poulestand` (#2045).
 - `seizoenEinde` van `GET /api/planner/team-schedule` is nu het einde van het seizoen dat de datum van vandaag bevat; eerder was het het laatste einde in de seizoenstabel, waardoor het schema te ver doorliep (#2032).
 
 ## [3.20.1.0] — 2026-11-30

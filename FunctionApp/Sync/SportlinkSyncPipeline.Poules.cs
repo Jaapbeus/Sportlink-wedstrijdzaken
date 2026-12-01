@@ -1,0 +1,36 @@
+using Microsoft.Extensions.Logging;
+using Planner.Shared.Sync;
+using SportlinkFunction.Planner;
+
+namespace SportlinkFunction;
+
+internal static partial class SportlinkSyncPipeline
+{
+    /// <summary>
+    /// Haalt het speelschema van de seniorenpoules op (#2045) nadat <c>his.teams</c> is gemerged. De keuzes en het
+    /// foutgedrag staan in <see cref="PouleSpeelschemaSync"/>: een mislukte poule is een waarschuwing zonder poulecode
+    /// en breekt de sync niet af, en ook een fout in deze afgeleide stap laat de geslaagde run niet alsnog falen.
+    /// Uitgaand verkeer valt onder dezelfde <c>EgressGuard</c>-poort als de rest van de sync (zie de aanroepers van
+    /// <see cref="RunSyncAsync"/>). <paramref name="haalIndeling"/> vervangt in tests de HTTP-aanroep.
+    /// </summary>
+    internal static async Task<PouleSyncUitkomst> HaalPouleSpeelschemasOpAsync(
+        string connectionString, string sportlinkApiUrl, string sportlinkClientId, string clubCode,
+        HerhaalBudget budget, ILogger log, Func<long, Task<string>>? haalIndeling = null)
+    {
+        try
+        {
+            var poulecodes = PouleSpeelschemaSync.SeniorenPoulecodes(
+                await PouleSpeelschemaRepository.LeesTeamrijenAsync(connectionString, clubCode));
+            return await PouleSpeelschemaSync.HaalOpAsync(
+                poulecodes,
+                haalIndeling ?? (poulecode => HaalPouleIndelingAsync(sportlinkApiUrl, sportlinkClientId, poulecode, budget, log)),
+                (poulecode, samenvatting) => PouleSpeelschemaRepository.BewaarAsync(connectionString, clubCode, poulecode, samenvatting),
+                log);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            log.LogWarning("POULES - speelschema niet bijgewerkt ({ErrorType}); de sync gaat door", ex.GetType().Name);
+            return new PouleSyncUitkomst(0, 0);
+        }
+    }
+}

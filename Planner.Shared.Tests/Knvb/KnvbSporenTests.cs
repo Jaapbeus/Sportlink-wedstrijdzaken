@@ -38,4 +38,32 @@ public class KnvbSporenTests
     [InlineData("Onbekend")]
     public void Bepaal_OnbekendeCategorie_GeeftNull(string? leeftijd)
         => KnvbSporen.Bepaal(leeftijd, TeamCategorie.B, null, null).Should().BeNull();
+
+    [Theory]
+    [InlineData("Senioren", TeamCategorie.B, 12, "senioren-b-schema12")]
+    [InlineData("Senioren", TeamCategorie.A, 14, "senioren-a-schema14")]
+    [InlineData("Senioren Vrouwen", TeamCategorie.A, 12, "senioren-a-schema12")]
+    [InlineData("Senioren", TeamCategorie.B, null, "senioren-b")]
+    [InlineData("Senioren", TeamCategorie.B, 8, "senioren-b")]
+    [InlineData("Senioren", TeamCategorie.A, 13, "senioren-a")]
+    public void Bepaal_Senioren_KiestHetSchemaspoorAlleenBijTwaalfOfVeertien(string leeftijd, TeamCategorie categorie, int? speelschema, string verwacht)
+        => KnvbSporen.Bepaal(leeftijd, categorie, null, null, speelschema).Should().Be(verwacht);
+
+    [Theory]
+    [InlineData("JO19", TeamCategorie.B, 12, "junioren-b")]
+    [InlineData("JO11", TeamCategorie.B, 14, "pupillen")]
+    [InlineData("JO23", TeamCategorie.B, 12, "o23-b")]
+    public void Bepaal_NietSenioren_NegeertHetSpeelschema(string leeftijd, TeamCategorie categorie, int? speelschema, string verwacht)
+        => KnvbSporen.Bepaal(leeftijd, categorie, null, null, speelschema).Should().Be(verwacht);
+
+    [Theory]
+    [InlineData("Senioren", null, null, true)]
+    [InlineData("Senioren Vrouwen", null, null, true)]
+    [InlineData("Senioren", "Mannen Zaterdag Reserve", "3e klasse", true)]
+    [InlineData("Senioren", "O23 Divisie", null, false)]
+    [InlineData("JO19", null, null, false)]
+    [InlineData("JO11", "Onder 11", null, false)]
+    [InlineData(null, null, null, false)]
+    public void IsSenioren_HerkentSeniorencompetities(string? leeftijd, string? competitie, string? klasse, bool verwacht)
+        => KnvbSporen.IsSenioren(leeftijd, competitie, klasse).Should().Be(verwacht);
 }

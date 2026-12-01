@@ -132,6 +132,9 @@ public sealed partial class SqlServerTeamRoosterPoort : ITeamRoosterPoort
             speeldag, !reader.IsDBNull(1) && reader.GetBoolean(1), reader.IsDBNull(2) ? null : reader.GetString(2));
     }
 
+    public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team)
+        => PouleSpeelschemaRepository.HaalSpeelschemaOpAsync(_connectionString, _clubCode, team);
+
     public async Task<bool> IsSnipperdagGebruiktAsync(int teamId, string seizoen)
     {
         await using var conn = await OpenAsync();

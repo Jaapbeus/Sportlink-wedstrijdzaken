@@ -63,6 +63,10 @@ internal static partial class PostgresSyncPipeline
         var (teamsFailed, matchesFailed) = await FetchAndMergeAsync(orchestrator, connectionString,
             sportlinkApiUrl, sportlinkClientId, clubCode, fromWeekOffset, toWeekOffset, budget, log, syncLog, uitkomst);
 
+        // #2045: speelschema van de seniorenpoules voor het teamrooster; best-effort, nooit een reden om de sync te laten falen.
+        if (!teamsFailed)
+            await HaalPouleSpeelschemasOpAsync(connectionString, sportlinkApiUrl, sportlinkClientId, clubCode, budget, log);
+
         // Reconciliatie (#1193): "Sportlink is de waarheid altijd" — his-rijen die niet meer in de
         // zojuist geladen stg-snapshot voorkomen worden gemarkeerd als verwijderd (mta_deleted),
         // nooit hard verwijderd. BEST-EFFORT, met opzet, om dezelfde reden als de
@@ -338,6 +342,13 @@ internal static partial class PostgresSyncPipeline
         }
         return global::Planner.Shared.Sync.ReconciliatieOndergrens.IsVolledigeTeamsSnapshot(teams?.Count);
     }
+
+    /// <summary>#2045: <c>/poule-indeling</c> van één poule; zelfde HTTP-pad (herhaalbudget, nooit de URL loggen) als de andere aanroepen.</summary>
+    internal static Task<string> HaalPouleIndelingAsync(
+        string apiUrl, string clientIdQuery, long poulecode, HerhaalBudget budget, ILogger log,
+        HttpClient? httpClient = null, TimeSpan? herhaalWachttijd = null)
+        => SportlinkDataserviceHttp.HaalTekstAsync(
+            httpClient ?? HttpClient, $"{apiUrl}/poule-indeling?{clientIdQuery}&poulecode={poulecode}", budget, "POULES", log, herhaalWachttijd);
 
     /// <summary>
     /// Haalt één <c>/programma</c>-venster op en slaat het op in staging. Raakt het venster Sportlinks plafond van 100

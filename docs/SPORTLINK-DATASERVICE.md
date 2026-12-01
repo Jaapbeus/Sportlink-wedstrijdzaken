@@ -40,9 +40,37 @@ automatische login in [SPORTLINK-AUTOLOGIN.md](SPORTLINK-AUTOLOGIN.md).
 | programma | `/programma?clientId=&weekoffset=` | **Primaire bron** voor alle wedstrijden (competitie, beker, oefenwedstrijden). Bevat scheidsrechter, veld, kleedkamers, logo's, vertrek- en verzameltijd |
 | uitslagen | `/uitslagen?clientId=&weekoffset=` | **Alleen scoreverrijking** voor verleden wedstrijden: voegt uitslag, uitslag-regulier enzovoort toe aan bestaande programma-rijen. Voegt **geen** nieuwe toekomstige wedstrijden toe |
 | wedstrijd-informatie | `/wedstrijd-informatie?clientId=&wedstrijdcode=` | Volledig detail per wedstrijd |
+| poule-indeling | `/poule-indeling?clientId=&poulecode=` | Alle teams van één poule (#2045); de sync leest er het speelschema van seniorenpoules uit (zie hieronder) |
 
-Beschikbaar maar niet in gebruik: `/standen?clientId=` (competitiestanden) en `/spelers?clientId=`
-(spelerslijst).
+Beschikbaar maar niet in gebruik: `/poulestand?clientId=&poulecode=` (de stand van een poule) en
+`/spelers?clientId=` (spelerslijst). Een endpoint `/standen` bestaat **niet** (404, live vastgesteld op 2026-12-01);
+eerdere tekst die het noemde was onjuist.
+
+### Poule-indeling (#2045)
+
+`GET /poule-indeling?clientId=&poulecode=` geeft een JSON-lijst met één object per team in de poule (live gemeten op
+2026-12-01, alleen lezen met de publieke `clientId`):
+
+| Veld | Betekenis |
+|---|---|
+| `teamnaam` | Naam van het team in de poule |
+| `clubrelatiecode` | Relatiecode van de club van het team |
+| `eigenteam` | Of het een team van de eigen club is |
+| `speeldag` | Speeldag in kleine letters (bijvoorbeeld `zaterdag`, `vrijdag`) |
+| `speelnummer` | Nummer van het team in het speelschema; tekst of getal |
+| `starttijd` | Starttijd van de thuiswedstrijden |
+
+De poulecode komt uit `/teams` (`his.teams.poulecode`). Het **speelschema** van een poule is het hoogste `speelnummer`:
+een poule van 11 teams heeft 12, 12 teams geeft 12, 14 teams geeft 14, en poules van 5, 6 of 8 teams hebben hoogstens
+5, 6 of 8. Alleen 12 en 14 hebben een KNVB-kalenderspoor (`senioren-a|b-schema12|14`); alles anders, een lege respons of
+een mislukte aanroep geeft geen schema (`Planner.Shared/Knvb/PouleSpeelschema.cs`).
+
+**Sync.** Na de merge van `his.teams` haalt de sync (beide tiers, alleen als de teamsfase slaagde) per poulecode van de
+reguliere seniorencompetitie van de club `/poule-indeling` op, via `SportlinkDataserviceHttp` (begrensde herhaling,
+nooit de URL loggen) en achter dezelfde `EgressGuard`-poort als de rest van de sync. De uitkomst staat per club en
+poulecode in `public.poulespeelschema` (Postgres) en `dbo.PouleSpeelschema` (SQL Server): speelschema, aantal teams en
+opgehaald-op (UTC). Een mislukte aanroep is een waarschuwing zonder poulecode of naam; de sync gaat door en de rij van
+die poule blijft ongemoeid. Een lege respons wist het schema van die poule.
 
 ## Synchronisatiestrategie: programma versus uitslagen
 

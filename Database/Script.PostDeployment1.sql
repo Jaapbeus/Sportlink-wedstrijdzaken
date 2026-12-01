@@ -4933,3 +4933,19 @@ BEGIN
         ('2027/2028','West','senioren-b','alleen-startdatum','2027-09-25','KNVB-bericht startdata 2027/''28, 12 november 2026',NULL);
 END
 GO
+
+-- #2045: speelschema per poule (hoogste speelnummer uit /poule-indeling, alleen 12 of 14) voor het teamrooster
+-- van seniorenteams. Postgres: migratie 059.
+IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE object_id = OBJECT_ID('dbo.PouleSpeelschema'))
+BEGIN
+    CREATE TABLE [dbo].[PouleSpeelschema] (
+        [ClubCode]    NVARCHAR(20) NOT NULL,
+        [PouleCode]   BIGINT       NOT NULL,
+        [Speelschema] SMALLINT     NULL CONSTRAINT [CK_PouleSpeelschema_Speelschema] CHECK ([Speelschema] IS NULL OR [Speelschema] IN (12, 14)),
+        [AantalTeams] SMALLINT     NOT NULL,
+        [OpgehaaldOp] DATETIME2    NOT NULL CONSTRAINT [DF_PouleSpeelschema_OpgehaaldOp] DEFAULT GETUTCDATE(),
+        CONSTRAINT [PK_PouleSpeelschema] PRIMARY KEY CLUSTERED ([ClubCode] ASC, [PouleCode] ASC)
+    );
+    PRINT 'dbo.PouleSpeelschema aangemaakt.';
+END
+GO

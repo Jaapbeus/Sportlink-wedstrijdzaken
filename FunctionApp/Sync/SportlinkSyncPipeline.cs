@@ -10,7 +10,7 @@ namespace SportlinkFunction;
 /// Orkestreert de volledige Sportlink-sync: API ophalen → staging → merge → timestamp.
 /// Extracted uit Function1.cs (#466).
 /// </summary>
-internal static class SportlinkSyncPipeline
+internal static partial class SportlinkSyncPipeline
 {
     internal static readonly HttpClientHandler DataserviceHandler = new() { AllowAutoRedirect = false };
     private static readonly HttpClient _client = new(DataserviceHandler);
@@ -56,6 +56,10 @@ internal static class SportlinkSyncPipeline
 
         var (teamsFailed, matchesFailed) = await FetchAndMergeAsync(fromWeekOffset, toWeekOffset,
             sportlinkApiUrl, sportlinkClientId, clubCode, budget, log, syncLog, uitkomst);
+
+        // #2045: speelschema van de seniorenpoules voor het teamrooster; best-effort, nooit een reden om de sync te laten falen.
+        if (!teamsFailed)
+            await HaalPouleSpeelschemasOpAsync(SystemUtilities.DatabaseConfig.ConnectionString, sportlinkApiUrl, sportlinkClientId, clubCode, budget, log);
 
         // Reconciliatie (#1558, pariteit met #1193): verdwenen teams/wedstrijden zacht verwijderen.
         // Best-effort; draait vóór de canonicalisatie zodat die met opgeschoonde data werkt.
@@ -299,6 +303,13 @@ internal static class SportlinkSyncPipeline
         }
         return !failed;
     }
+
+    /// <summary>#2045: <c>/poule-indeling</c> van één poule; zelfde HTTP-pad (herhaalbudget, nooit de URL loggen) als de andere aanroepen.</summary>
+    internal static Task<string> HaalPouleIndelingAsync(
+        string apiUrl, string clientIdQuery, long poulecode, HerhaalBudget budget, ILogger log,
+        HttpClient? httpClient = null, TimeSpan? herhaalWachttijd = null)
+        => SportlinkDataserviceHttp.HaalTekstAsync(
+            httpClient ?? _client, $"{apiUrl}/poule-indeling?{clientIdQuery}&poulecode={poulecode}", budget, "POULES", log, herhaalWachttijd);
 
     // #1779: alle dataservice-GET's lopen via SportlinkDataserviceHttp (begrensde herhaling op
     // 5xx/429/time-out, runbreed budget); zonder budget (tests) geldt alleen de grens per aanroep.

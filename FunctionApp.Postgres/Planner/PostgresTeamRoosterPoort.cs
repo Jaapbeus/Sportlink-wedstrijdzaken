@@ -47,6 +47,9 @@ public sealed class PostgresTeamRoosterPoort : ITeamRoosterPoort
     public Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync()
         => TeamKenmerkRepository.HaalClubInstellingenOpAsync(_connectionString, _clubCode);
 
+    public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team)
+        => PouleSpeelschemaRepository.HaalSpeelschemaOpAsync(_connectionString, _clubCode, team);
+
     public Task<bool> IsSnipperdagGebruiktAsync(int teamId, string seizoen)
         => TeamKenmerkRepository.IsSnipperdagGebruiktAsync(_connectionString, _clubCode, teamId, seizoen);
 
