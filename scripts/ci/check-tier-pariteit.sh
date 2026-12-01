@@ -28,9 +28,8 @@
 #
 # UITZONDERINGEN
 # --------------
-# scripts/ci/tier-pariteit-allowlist.txt, per route en met een verplichte reden. Elke regel daar is
-# een openstaande schuld, geen vrijstelling: de bedoeling is dat het bestand leegloopt. Een regel
-# zonder reden laat deze guard falen.
+# scripts/ci/tier-pariteit-allowlist.txt bevat gemotiveerde eenzijdige uitzonderingen en
+# naamparen. Een naampaar telt alleen als pariteit wanneer beide namen op hun eigen tier bestaan.
 #
 # Draagbaarheid (#1155): bash 3.2 én bash 5, POSIX ERE.
 
@@ -42,11 +41,16 @@ cd "$repo_root"
 ALLOWLIST="scripts/ci/tier-pariteit-allowlist.txt"
 [ -f "$ALLOWLIST" ] || { echo "::error::$ALLOWLIST ontbreekt — deze guard bewijst dan niets."; exit 1; }
 
-if awk '!/^[[:space:]]*#/ && NF > 0 && NF < 3 { gevonden = 1; print "  regel " NR ": " $0 }
-        END { exit gevonden ? 1 : 0 }' "$ALLOWLIST"; then
-  :
-else
-  echo "::error file=$ALLOWLIST::Elke uitzondering heeft een reden nodig (<tier> <route> <reden>)."
+if ! awk '
+    /^[[:space:]]*#/ || NF == 0 { next }
+    $1 ~ /^alleen-(postgres|sqlserver)(-timer)?$/ && NF >= 3 { next }
+    $1 ~ /^(route|timer)-paar$/ && NF >= 4 {
+        if (!sql_naam[$1, $2]++ && !pg_naam[$1, $3]++) { next }
+    }
+    { ongeldig = 1; print "  regel " NR ": " $0 }
+    END { exit ongeldig ? 1 : 0 }
+' "$ALLOWLIST"; then
+  echo "::error file=$ALLOWLIST::Gebruik een gemotiveerde uitzondering of een uniek, gemotiveerd naampaar met SQL Server- en Postgres-naam."
   exit 1
 fi
 
@@ -101,6 +105,30 @@ is_toegestaan() {
   ' "$ALLOWLIST"
 }
 
+# Beide namen moeten uitsluitend op hun eigen tier staan. Als een naam intussen op beide tiers
+# voorkomt, moet het paar worden herzien voordat het een eenzijdige afwijking kan verbergen.
+valideer_naamparen() {
+  awk -v soort="$1" -v sql_bestand="$2" -v pg_bestand="$3" -v manifest="$ALLOWLIST" '
+    FILENAME == sql_bestand { sql_namen[$0] = 1; next }
+    FILENAME == pg_bestand { pg_namen[$0] = 1; next }
+    $1 == soort {
+        if (sql_namen[$2] && !pg_namen[$2] && pg_namen[$3] && !sql_namen[$3]) { next }
+        ongeldig = 1
+        printf "::error file=%s,line=%d::Ongeldig of verouderd %s: %s / %s. Beide namen moeten alleen op hun eigen tier bestaan.\n", manifest, FNR, soort, $2, $3
+    }
+    END { exit ongeldig ? 1 : 0 }
+  ' "$2" "$3" "$ALLOWLIST"
+}
+
+is_naampaar() {
+  awk -v soort="$1" -v kolom="$2" -v naam="$3" '
+    $1 == soort && $kolom == naam { gevonden = 1 }
+    END { exit gevonden ? 0 : 1 }
+  ' "$ALLOWLIST"
+}
+
+valideer_naamparen route-paar "$sql" "$pg"
+
 fail=0
 ontbreekt_sql=0
 ontbreekt_pg=0
@@ -110,6 +138,7 @@ echo
 
 while IFS= read -r route; do
   [ -n "$route" ] || continue
+  if is_naampaar route-paar 3 "$route"; then continue; fi
   if ! is_toegestaan alleen-postgres "$route"; then
     echo "::error::Route '$route' bestaat alleen op de Postgres-tier. Beide tiers zijn gelijkwaardig (#1266) — bouw de SQL Server-tegenhanger in FunctionApp/, of zet de route met een reden in $ALLOWLIST."
     fail=1
@@ -119,6 +148,7 @@ done < <(comm -13 "$sql" "$pg")
 
 while IFS= read -r route; do
   [ -n "$route" ] || continue
+  if is_naampaar route-paar 2 "$route"; then continue; fi
   if ! is_toegestaan alleen-sqlserver "$route"; then
     echo "::error::Route '$route' bestaat alleen op de SQL Server-tier. Bouw de Postgres-tegenhanger in FunctionApp.Postgres/, of zet de route met een reden in $ALLOWLIST."
     fail=1
@@ -143,10 +173,13 @@ if [ "$n_sql_t" -eq 0 ] || [ "$n_pg_t" -eq 0 ]; then
   exit 1
 fi
 
+valideer_naamparen timer-paar "$sql_t" "$pg_t"
+
 echo "Timers: SQL Server-tier $n_sql_t, Postgres-tier $n_pg_t."
 
 while IFS= read -r timer; do
   [ -n "$timer" ] || continue
+  if is_naampaar timer-paar 3 "$timer"; then continue; fi
   if ! is_toegestaan alleen-postgres-timer "$timer"; then
     echo "::error::Timer '$timer' draait alleen op de Postgres-tier. Beide tiers zijn gelijkwaardig (#1266) — bouw de SQL Server-tegenhanger, of zet de timer met een reden in $ALLOWLIST."
     fail=1
@@ -155,13 +188,16 @@ done < <(comm -13 "$sql_t" "$pg_t")
 
 while IFS= read -r timer; do
   [ -n "$timer" ] || continue
+  if is_naampaar timer-paar 2 "$timer"; then continue; fi
   if ! is_toegestaan alleen-sqlserver-timer "$timer"; then
     echo "::error::Timer '$timer' draait alleen op de SQL Server-tier. Bouw de Postgres-tegenhanger, of zet de timer met een reden in $ALLOWLIST."
     fail=1
   fi
 done < <(comm -23 "$sql_t" "$pg_t")
 
-openstaand="$(awk '!/^[[:space:]]*#/ && NF >= 3' "$ALLOWLIST" | grep -c '' || true)"
+openstaand="$(awk '$1 ~ /^alleen-(postgres|sqlserver)(-timer)?$/ { aantal++ } END { print aantal+0 }' "$ALLOWLIST")"
+naamparen="$(awk '$1 ~ /^(route|timer)-paar$/ { aantal++ } END { print aantal+0 }' "$ALLOWLIST")"
+echo "Gecontroleerde naamparen: $naamparen."
 echo "Alleen op Postgres: $ontbreekt_sql route(s). Alleen op SQL Server: $ontbreekt_pg route(s)."
 echo "Openstaande, gemotiveerde uitzonderingen in $ALLOWLIST: $openstaand."
 
@@ -170,7 +206,7 @@ if [ "$fail" -ne 0 ]; then
 fi
 
 if [ "$openstaand" -gt 0 ]; then
-  echo "::notice::$openstaand route(s) staan nog als openstaande schuld in $ALLOWLIST. Dat bestand hoort leeg te lopen — haal een regel weg zodra de tegenhanger gebouwd is."
+  echo "::notice::$openstaand route- of timeruitzondering(en) staan nog als openstaande schuld in $ALLOWLIST. Haal de uitzondering weg zodra de tegenhanger gebouwd is."
 fi
 
 echo
