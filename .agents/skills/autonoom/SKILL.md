@@ -11,6 +11,8 @@ Doorloop voor de vooraf toegewezen scope: fase 0 → 0.5 → 1 → 2 ⇄ 2b → 
 
 `AGENTS.md` is leidend en al geladen. Deze skill herhaalt die regels niet, geeft geen extra bevoegdheid
 en geldt voor Codex en Claude Code. Links zijn relatief aan deze `SKILL.md`; open ze als de fase erom vraagt.
+Wie deze skill bewerkt houdt commando's werkend op Windows én macOS (`AGENTS.md`); een regex over een pad
+herkent beide scheidingstekens (`[\\/]`), nooit alleen de backslash.
 
 ## Grenzen
 
