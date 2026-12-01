@@ -346,9 +346,9 @@ internal static partial class PostgresSyncPipeline
     /// <summary>#2045: <c>/poule-indeling</c> van één poule; zelfde HTTP-pad (herhaalbudget, nooit de URL loggen) als de andere aanroepen.</summary>
     internal static Task<string> HaalPouleIndelingAsync(
         string apiUrl, string clientIdQuery, long poulecode, HerhaalBudget budget, ILogger log,
-        HttpClient? httpClient = null, TimeSpan? herhaalWachttijd = null)
+        HttpClient? httpClient = null, TimeSpan? herhaalWachttijd = null, CancellationToken ct = default)
         => SportlinkDataserviceHttp.HaalTekstAsync(
-            httpClient ?? HttpClient, $"{apiUrl}/poule-indeling?{clientIdQuery}&poulecode={poulecode}", budget, "POULES", log, herhaalWachttijd);
+            httpClient ?? HttpClient, $"{apiUrl}/poule-indeling?{clientIdQuery}&poulecode={poulecode}", budget, "POULES", log, herhaalWachttijd, ct);
 
     /// <summary>
     /// Haalt één <c>/programma</c>-venster op en slaat het op in staging. Raakt het venster Sportlinks plafond van 100

@@ -11,7 +11,9 @@ internal static partial class SportlinkSyncPipeline
     /// foutgedrag staan in <see cref="PouleSpeelschemaSync"/>: een mislukte poule is een waarschuwing zonder poulecode
     /// en breekt de sync niet af, en ook een fout in deze afgeleide stap laat de geslaagde run niet alsnog falen.
     /// Uitgaand verkeer valt onder dezelfde <c>EgressGuard</c>-poort als de rest van de sync (zie de aanroepers van
-    /// <see cref="RunSyncAsync"/>). <paramref name="haalIndeling"/> vervangt in tests de HTTP-aanroep.
+    /// <see cref="RunSyncAsync"/>). De stap is begrensd door het runbudget
+    /// (<see cref="PouleSpeelschemaSync.StandaardReserve"/>): is de looptijd op, dan worden poules overgeslagen en gaan
+    /// reconciliatie en eindstatus gewoon door. <paramref name="haalIndeling"/> vervangt in tests de HTTP-aanroep.
     /// </summary>
     internal static async Task<PouleSyncUitkomst> HaalPouleSpeelschemasOpAsync(
         string connectionString, string sportlinkApiUrl, string sportlinkClientId, string clubCode,
@@ -23,9 +25,11 @@ internal static partial class SportlinkSyncPipeline
                 await PouleSpeelschemaRepository.LeesTeamrijenAsync(connectionString, clubCode));
             return await PouleSpeelschemaSync.HaalOpAsync(
                 poulecodes,
-                haalIndeling ?? (poulecode => HaalPouleIndelingAsync(sportlinkApiUrl, sportlinkClientId, poulecode, budget, log)),
+                haalIndeling is null
+                    ? (poulecode, ct) => HaalPouleIndelingAsync(sportlinkApiUrl, sportlinkClientId, poulecode, budget, log, ct: ct)
+                    : (poulecode, _) => haalIndeling(poulecode),
                 (poulecode, samenvatting) => PouleSpeelschemaRepository.BewaarAsync(connectionString, clubCode, poulecode, samenvatting),
-                log);
+                log, budget);
         }
         catch (Exception ex) when (PouleSpeelschemaSync.IsMislukteAanroep(ex))
         {

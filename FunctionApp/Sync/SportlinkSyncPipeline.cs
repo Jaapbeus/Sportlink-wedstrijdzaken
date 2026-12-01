@@ -307,9 +307,9 @@ internal static partial class SportlinkSyncPipeline
     /// <summary>#2045: <c>/poule-indeling</c> van één poule; zelfde HTTP-pad (herhaalbudget, nooit de URL loggen) als de andere aanroepen.</summary>
     internal static Task<string> HaalPouleIndelingAsync(
         string apiUrl, string clientIdQuery, long poulecode, HerhaalBudget budget, ILogger log,
-        HttpClient? httpClient = null, TimeSpan? herhaalWachttijd = null)
+        HttpClient? httpClient = null, TimeSpan? herhaalWachttijd = null, CancellationToken ct = default)
         => SportlinkDataserviceHttp.HaalTekstAsync(
-            httpClient ?? _client, $"{apiUrl}/poule-indeling?{clientIdQuery}&poulecode={poulecode}", budget, "POULES", log, herhaalWachttijd);
+            httpClient ?? _client, $"{apiUrl}/poule-indeling?{clientIdQuery}&poulecode={poulecode}", budget, "POULES", log, herhaalWachttijd, ct);
 
     // #1779: alle dataservice-GET's lopen via SportlinkDataserviceHttp (begrensde herhaling op
     // 5xx/429/time-out, runbreed budget); zonder budget (tests) geldt alleen de grens per aanroep.

@@ -149,4 +149,96 @@ public class PouleSpeelschemaSyncTests
 
         await act.Should().ThrowAsync<OperationCanceledException>();
     }
+
+    private static readonly TimeSpan Ruim = TimeSpan.FromSeconds(10);
+
+    [Fact]
+    public async Task HaalOp_HangendePouleBijBijnaOpBudget_StoptBinnenDeGrens_EnOverslaatDeRest()
+    {
+        // Looptijd 400 ms, reserve 150 ms: de eerste aanroep mag hoogstens ~250 ms duren.
+        var budget = new HerhaalBudget(looptijd: TimeSpan.FromMilliseconds(400));
+        var log = new TellendeLogger();
+        var aanroepen = 0;
+        var klok = System.Diagnostics.Stopwatch.StartNew();
+
+        var uitkomst = await PouleSpeelschemaSync.HaalOpAsync(
+            [111111, 222222, 333333],
+            // negeert het token met opzet: de harde wachtgrens moet het afhandelen
+            (_, _) => { aanroepen++; return new TaskCompletionSource<string>().Task; },
+            (_, _) => Task.CompletedTask, log, budget, TimeSpan.FromMilliseconds(150));
+
+        klok.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(3));
+        aanroepen.Should().Be(1);
+        uitkomst.Should().Be(new PouleSyncUitkomst(0, 1, 2));
+        var waarschuwingen = log.Meldingen.Where(m => m.Niveau == LogLevel.Warning).Select(m => m.Tekst).ToList();
+        waarschuwingen.Should().HaveCount(2);
+        waarschuwingen.Should().OnlyContain(t => !t.Contains("111111") && !t.Contains("222222") && !t.Contains("333333"));
+    }
+
+    [Fact]
+    public async Task HaalOp_TokenWordtGeannuleerdBijDeGrens()
+    {
+        var budget = new HerhaalBudget(looptijd: TimeSpan.FromMilliseconds(400));
+        CancellationToken gezien = default;
+
+        var uitkomst = await PouleSpeelschemaSync.HaalOpAsync(
+            [1],
+            async (_, ct) => { gezien = ct; await Task.Delay(Ruim, ct); return "[]"; },
+            (_, _) => Task.CompletedTask, new TellendeLogger(), budget, TimeSpan.FromMilliseconds(150));
+
+        gezien.IsCancellationRequested.Should().BeTrue();
+        uitkomst.Should().Be(new PouleSyncUitkomst(0, 1, 0));
+    }
+
+    [Fact]
+    public async Task HaalOp_BudgetAlOnderDeReserve_DoetGeenEnkeleAanroep()
+    {
+        var budget = new HerhaalBudget(looptijd: TimeSpan.FromSeconds(30));
+        var log = new TellendeLogger();
+
+        var uitkomst = await PouleSpeelschemaSync.HaalOpAsync(
+            [1, 2, 3], (_, _) => throw new InvalidOperationException("mag niet"),
+            (_, _) => throw new InvalidOperationException("mag niet"), log, budget, TimeSpan.FromSeconds(60));
+
+        uitkomst.Should().Be(new PouleSyncUitkomst(0, 0, 3));
+        log.Meldingen.Should().ContainSingle(m => m.Niveau == LogLevel.Warning).Which.Tekst.Should().Contain("3 van 3");
+    }
+
+    [Fact]
+    public async Task HaalOp_RuimBudget_GedraagtZichAlsZonderBudget()
+    {
+        var bewaard = new List<long>();
+
+        var uitkomst = await PouleSpeelschemaSync.HaalOpAsync(
+            [1, 2], (code, _) => code == 1 ? throw new HttpRequestException("storing") : Task.FromResult(Indeling(14, 14)),
+            (code, _) => { bewaard.Add(code); return Task.CompletedTask; }, new TellendeLogger(), new HerhaalBudget());
+
+        uitkomst.Should().Be(new PouleSyncUitkomst(1, 1, 0));
+        bewaard.Should().Equal(2);
+    }
+
+    [Fact]
+    public async Task HaalTekst_HangendeEersteAanroepMetBegrensdToken_StoptBinnenDeGrens()
+    {
+        using var client = new HttpClient(new HangendeHandler()) { Timeout = TimeSpan.FromSeconds(100) };
+        using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(200));
+        var klok = System.Diagnostics.Stopwatch.StartNew();
+
+        var act = () => SportlinkDataserviceHttp.HaalTekstAsync(
+            client, "https://data.invalid/poule-indeling", new HerhaalBudget(), "POULES", new TellendeLogger(),
+            TimeSpan.Zero, cts.Token);
+
+        await act.Should().ThrowAsync<TaskCanceledException>();
+        klok.Elapsed.Should().BeLessThan(TimeSpan.FromSeconds(5), "de eerste poging volgt het token, niet de HttpClient-time-out van 100 s");
+        PouleSpeelschemaSync.IsMislukteAanroep(new TaskCanceledException()).Should().BeTrue();
+    }
+
+    private sealed class HangendeHandler : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            await Task.Delay(Timeout.Infinite, ct);
+            return new HttpResponseMessage();
+        }
+    }
 }
