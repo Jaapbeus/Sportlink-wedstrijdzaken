@@ -152,6 +152,13 @@ public class TeamRoosterResponseMappingTests
             new TeamKenmerkDto { TeamId = 7, Teamnaam = "ALLSTARS 1", LeeftijdsCategorie = "Senioren", Categorie = null, SnipperdagGebruikt = true },
             new JsonSerializerOptions(JsonSerializerDefaults.Web));
 
-        json.Should().Be("{\"teamId\":7,\"teamnaam\":\"ALLSTARS 1\",\"leeftijdsCategorie\":\"Senioren\",\"categorie\":null,\"snipperdagGebruikt\":true}");
+        using var bericht = JsonDocument.Parse(json);
+        var rij = bericht.RootElement;
+        rij.GetProperty("teamId").GetInt32().Should().Be(7);
+        rij.GetProperty("categorie").ValueKind.Should().Be(JsonValueKind.Null);
+        rij.GetProperty("snipperdagGebruikt").GetBoolean().Should().BeTrue();
+        rij.GetProperty("actieveIndeling").ValueKind.Should().Be(JsonValueKind.Null);
+        rij.GetProperty("historie").GetArrayLength().Should().Be(0);
+        rij.GetProperty("regioKeuze").ValueKind.Should().Be(JsonValueKind.Null);
     }
 }

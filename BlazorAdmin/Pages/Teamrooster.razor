@@ -5,7 +5,10 @@
 
 <PageTitle>Teamrooster — Admin</PageTitle>
 
-<h1>Teamrooster</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+    <h1>Teamrooster</h1>
+    <KnvbKalenderLink Seizoen="@(_antwoord?.Seizoen)" />
+</div>
 <p class="text-muted">
     Kies een team en een wedstrijd om te zien op welke speeldagen een nieuwe datum denkbaar is: eerst de
     bezetting van het team, dan het veld en de KNVB-regels. Dit is een vooranalyse; de beschikbaarheidscheck
@@ -74,6 +77,8 @@ else if (_antwoord != null)
                         <span class="text-muted small ms-2">@hint</span>
                     }
                 </dd>
+                <dt>KNVB-regio</dt>
+                <dd>@(_antwoord.Regio ?? "Niet ingesteld")</dd>
                 <dt>Spoor</dt>
                 <dd>@(string.IsNullOrWhiteSpace(_antwoord.Spoor) ? "Onbekend" : _antwoord.Spoor)</dd>
                 <dt>Fase</dt>

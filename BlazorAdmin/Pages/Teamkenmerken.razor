@@ -1,14 +1,17 @@
 @page "/instellingen/teamkenmerken"
+@using Planner.Shared.Teamrooster
 @inherits ClubSelectorPageBase
 @* Alle logica staat in Teamkenmerken.razor.cs (#2032). *@
 
 <PageTitle>Teamkenmerken — Admin</PageTitle>
 
-<h1>Teamkenmerken</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+    <h1>Teamkenmerken</h1>
+    <KnvbKalenderLink Seizoen="@(_seizoen)" />
+</div>
 <p class="text-muted">
-    De categorie (A of B) bepaalt welke KNVB-regels voor een team gelden. Een leeg veld telt als B en
-    wordt getoond als "B (standaard)". Het vakje "snipperdag gebruikt" geldt per team en seizoen.
-    Wijzigen kan alleen een beheerder of wedstrijdzaken.
+    Kies per seizoen of een team de indeling van Sportlink volgt. Een handmatig gekozen categorie of kalender
+    houdt voorrang. Open de fasehistorie om de competitie, klasse en herkomst te bekijken.
 </p>
 
 @if (_laden)
@@ -25,6 +28,35 @@ else if (_rijen.Count == 0)
 }
 else
 {
+    <div class="d-flex flex-wrap gap-3 align-items-end mb-3">
+        <div>
+            <label for="kalenderSeizoen" class="form-label">Seizoen</label>
+            <select id="kalenderSeizoen" class="form-select" value="@_seizoen"
+                    disabled="@(_bulkBezig || _seizoenen.Count == 0 || BezigMetOpslaan || HeeftWijzigingen)"
+                    @onchange="e => LaadAsync(e.Value?.ToString())">
+                @foreach (var seizoen in _seizoenen)
+                {
+                    <option value="@seizoen">@seizoen</option>
+                }
+            </select>
+        </div>
+        @if (HeeftWijzigingen)
+        {
+            <div>
+                Sla de gewijzigde rijen op voordat u van seizoen wisselt.
+                <button type="button" class="btn btn-link btn-sm" disabled="@(BezigMetOpslaan || _bulkBezig)"
+                        @onclick="VerwerpWijzigingen">Wijzigingen verwerpen</button>
+            </div>
+        }
+        <span>Clubstandaard: @(_clubRegio ?? "Niet ingesteld")</span>
+        <label><input type="checkbox" class="form-check-input" @bind="_alleenAfwijkingen" /> Alleen afwijkende kalender</label>
+        <label><input type="checkbox" class="form-check-input" @bind="_alleenControleren" /> Alleen te controleren</label>
+    </div>
+    @if (_overzicht is not null)
+    {
+        <TeamfaseVolgenBulk Overzicht="_overzicht" Geblokkeerd="@(HeeftWijzigingen || BezigMetOpslaan)"
+                           BezigGewijzigd="waarde => _bulkBezig = waarde" OnOpgeslagen="() => LaadAsync(_seizoen)" />
+    }
     <div class="mb-3 teamkenmerken-zoek">
         <label class="form-label" for="teamZoek">Team zoeken</label>
         <input id="teamZoek" class="form-control" type="search" placeholder="Zoek op teamnaam"
@@ -36,8 +68,9 @@ else
             <thead>
                 <tr>
                     <th>Team</th>
-                    <th>Leeftijdscategorie</th>
+                    <th>Competitie-indeling</th>
                     <th>Categorie</th>
+                    <th>KNVB-kalender</th>
                     <th>Snipperdag gebruikt</th>
                     <th class="teamkenmerken-kolom-acties"></th>
                 </tr>
@@ -46,23 +79,96 @@ else
                 @foreach (var rij in ZichtbareRijen)
                 {
                     <tr @key="rij.Opgeslagen.TeamId">
-                        <td>@rij.Opgeslagen.Teamnaam</td>
-                        <td>@(rij.Opgeslagen.LeeftijdsCategorie ?? "–")</td>
+                        <td>
+                            @rij.Opgeslagen.Teamnaam
+                            @if (rij.Opgeslagen.TeControleren)
+                            {
+                                <span class="d-block text-warning-emphasis small">Te controleren</span>
+                            }
+                        </td>
+                        <td>
+                            @(rij.Opgeslagen.ActieveIndeling?.Klasse ?? "Klasse onbekend")
+                            @if (rij.Opgeslagen.ActieveIndeling is { } actief)
+                            {
+                                <span class="d-block small">@TeamkenmerkRij.FaseTekst(actief)</span>
+                            }
+                            @if (rij.Opgeslagen.Historie.Count > 0)
+                            {
+                                <details>
+                                    <summary>Fasehistorie (@rij.Opgeslagen.Historie.Count)</summary>
+                                    <ul class="ps-3 mb-0">
+                                        @foreach (var fase in rij.Opgeslagen.Historie)
+                                        {
+                                            <li class="mb-1">
+                                                <strong>@TeamkenmerkRij.FaseTekst(fase)</strong> · @(fase.Competitie ?? "Competitie onbekend")
+                                                · @(fase.Klasse ?? "Klasse onbekend") · Poule @(fase.Poule ?? "onbekend")
+                                                <div class="small">Versie @fase.Versie · vastgelegd @fase.GeldigVanafUtc.ToLocalTime().ToString("dd-MM-yyyy")</div>
+                                                <div>Categorie @(fase.Categorie ?? "onbekend") (@TeamkenmerkRij.BronTekst(fase.CategorieBron))</div>
+                                                <div>District @(fase.OrganiserendDistrict ?? "onbekend") · Kalender @(fase.KalenderRegio ?? "onbekend") (@TeamkenmerkRij.BronTekst(fase.RegioBron))</div>
+                                                @if (fase.Wedstrijdcode is { } bewijs)
+                                                {
+                                                    <div class="small">Bronwedstrijd @bewijs</div>
+                                                }
+                                                @if (fase.Vervangen || !fase.Definitief)
+                                                {
+                                                    <span class="small">@(fase.Vervangen ? "Vervangen indeling" : "Voorlopige indeling")</span>
+                                                }
+                                            </li>
+                                        }
+                                    </ul>
+                                </details>
+                            }
+                        </td>
                         <td>
                             <select class="form-select form-select-sm" aria-label="Categorie van @rij.Opgeslagen.Teamnaam"
-                                    disabled="@rij.Bezig" @bind="rij.Categorie">
+                                    disabled="@(_bulkBezig || rij.Bezig || _seizoen is null)" @bind="rij.Categorie">
                                 <option value="">@TeamkenmerkRij.LeegLabel</option>
-                                <option value="A">A</option>
-                                <option value="B">B</option>
+                                <option value="A">A (handmatig)</option>
+                                <option value="B">B (handmatig)</option>
                             </select>
+                            <small>@(rij.Opgeslagen.EffectieveCategorie ?? "B (standaard)") · @TeamkenmerkRij.BronTekst(rij.Opgeslagen.CategorieBron)</small>
+                            @if (rij.KanCategorieVastzetten)
+                            {
+                                <button type="button" class="btn btn-link btn-sm" disabled="@(_bulkBezig || rij.Bezig || _seizoen is null)"
+                                        @onclick="() => rij.CategorieVastzetten = true">Categorie vastzetten</button>
+                            }
+                            @if (rij.Opgeslagen.ActieveIndeling?.Categorie is { } gevonden && gevonden != rij.Opgeslagen.EffectieveCategorie)
+                            {
+                                <small class="d-block">Gevonden @gevonden (@TeamkenmerkRij.BronTekst(rij.Opgeslagen.ActieveIndeling.CategorieBron))</small>
+                            }
+                        </td>
+                        <td>
+                            <select class="form-select form-select-sm" aria-label="Kalender van @rij.Opgeslagen.Teamnaam"
+                                    disabled="@(_bulkBezig || rij.Bezig || _seizoen is null)" @bind="rij.KalenderRegio">
+                                @if (rij.HeeftAutomatischeRegio)
+                                {
+                                    <option value="@TeamkenmerkRij.AutomatischeRegio">Sportlink indien bekend, anders clubstandaard</option>
+                                }
+                                <option value="">Volg Sportlink</option>
+                                <option value="clubstandaard">Volg clubstandaard (@(_clubRegio ?? "niet ingesteld"))</option>
+                                @foreach (var regio in KnvbKalenderRegios.Alle)
+                                {
+                                    <option value="@regio">@regio</option>
+                                }
+                            </select>
+                            <small>@(rij.Opgeslagen.EffectieveRegio ?? "Onbekend") · @TeamkenmerkRij.BronTekst(rij.Opgeslagen.RegioBron)</small>
+                            @if (rij.KanRegioVastzetten)
+                            {
+                                <button type="button" class="btn btn-link btn-sm" disabled="@(_bulkBezig || rij.Bezig || _seizoen is null)"
+                                        @onclick="() => rij.RegioVastzetten = true">Kalender vastzetten</button>
+                            }
+                            @if (rij.Opgeslagen.ActieveIndeling?.KalenderRegio is { } kalender && kalender != rij.Opgeslagen.EffectieveRegio)
+                            {
+                                <small class="d-block">Gevonden @kalender (@TeamkenmerkRij.BronTekst(rij.Opgeslagen.ActieveIndeling.RegioBron))</small>
+                            }
                         </td>
                         <td>
                             <input class="form-check-input" type="checkbox" aria-label="Snipperdag gebruikt voor @rij.Opgeslagen.Teamnaam"
-                                   disabled="@(rij.Bezig || rij.SnipperdagUitgeschakeld)" @bind="rij.SnipperdagGebruikt" />
+                                   disabled="@(_bulkBezig || rij.Bezig || rij.SnipperdagUitgeschakeld || _seizoen is null)" @bind="rij.SnipperdagGebruikt" />
                         </td>
                         <td>
                             <button type="button" class="btn btn-sm btn-primary"
-                                    disabled="@(rij.Bezig || !rij.IsGewijzigd)" @onclick="() => OpslaanAsync(rij)">
+                                    disabled="@(_bulkBezig || rij.Bezig || !rij.IsGewijzigd)" @onclick="() => OpslaanAsync(rij)">
                                 @(rij.Bezig ? "Opslaan…" : "Opslaan")
                             </button>
                             @if (rij.Melding != null)

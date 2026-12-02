@@ -395,12 +395,12 @@ wijziging van die guard.
 `.gitignore` als een mapnaam. Symlinks volgt de guard niet: ze breken op Windows zonder Developer
 Mode en een gevolgde symlink vraagt cyclus- en padgrenzen; weigeren is eenvoudiger en sluitender.
 
-**Omvang (#1580).** Codex leest standaard maximaal 32768 bytes (`project_doc_max_bytes`) aan
-projectinstructies, over de hele keten van de root tot de werkmap samen, en kapt de rest stilzwijgend
-af. `scripts/ci/agent-instructies-plafonds.txt` legt per `AGENTS.md` en per keten een ratchet-plafond
-vast: groei faalt, winst van meer dan 1024 bytes moet in dezelfde PR in het plafond worden vastgezet,
-een bestand zonder plafond of een plafond zonder bestand faalt, en de scheidingstekens tellen mee.
-Verhogen is een diff die de eigenaar goedkeurt, geen tolerantie.
+**Omvang (#1580, #2060).** Codex leest standaard maximaal 32.768 bytes over de projectketen.
+Het werkplafond per bestand en per keten staat in `scripts/ci/agent-instructies-plafonds.txt`.
+Voor de keten tellen twee scheidingsbytes per overgang mee. Tot en met 80% is de meting groen.
+Daarboven verschijnt een waarschuwing. Overschrijding van het vaste plafond, een ontbrekend plafond
+of een plafond zonder bestand geeft een fout. Een besparing blijft beschikbaar als onderhoudsruimte.
+Verhogen van een plafond vraagt goedkeuring van de eigenaar.
 
 *Structurele maxima, niet te verhogen via het plafondbestand.* De guard kent drie absolute grenzen:
 root-`AGENTS.md` 27 KiB, een `AGENTS.md` in een submap 4 KiB en elke keten van root tot werkmap 30 KiB
@@ -417,8 +417,8 @@ te verhogen) en eist dat de laatste regel van elke `AGENTS.md` met `Laadcontrole
 projectmarge (een globaal `~/.codex/AGENTS.md` wordt volgens de broncode afzonderlijk geladen; onbewaakt: een
 bestand op andermans machine is voor de guard onzichtbaar, en de canary bewijst laden hooguit waargenomen, nooit naleving).
 
-*Guards: `scripts/ci/check-agent-instructies.py` (stubs, bron, laadpaden, omvang, leesbaarheid, codeblokken),
-`scripts/ci/check-agent-instructies.test.py` (fixturetests; de verwachtingen over budget, krimpmarge,
+*Guards: `scripts/ci/check-agent-instructies.py` (stubs, bron, laadpaden, omvang, leesbaarheid, codeblokken en lokale skilllinks),
+`scripts/ci/check-agent-instructies.test.py` (fixturetests; de verwachtingen over budget, onderhoudsruimte,
 verplichte skills en verboden sleutels staan daar uitgeschreven en komen niet uit de guard) en
 `scripts/ci/check-agent-instructies.mutaties.py` (geselecteerde mutaties: schakelt per genoemde guardregel
 één mutant uit en eist dat de tests dan falen — dat bewijst regressiedetectie voor die mutanten, niet dat
@@ -606,7 +606,7 @@ endpoint laat hem ook falen. Dezelfde knip als de Layer-5-scan in
 | 3b — geen `<style>`-blok of statische inline style in Blazor-pagina's (#1329) | `scripts/ci/check-blazor-inline-styles.sh` | `build.yml` |
 | 3c — gelinkte bronbestanden in BlazorAdmin: alleen `using System*`, geen `RegexOptions.Compiled` (#1461) | `scripts/ci/check-gelinkte-bronbestanden.sh` | `build.yml` |
 | 4 — platformafhankelijke valkuilen | `scripts/ci/check-codekwaliteit-valkuilen.sh` | `build.yml` |
-| 5 — AGENTS.md enige bron, CLAUDE.md-stubs leeg, skills één bron, codeblokken afgesloten (#1579); geen bekend tweede laadpad (toelatingsmatrix), geen symlinks, ook niet in uitgesloten mappen; omvangplafond per bestand en per keten (#1580); maximale regellengte en canary als laatste regel (#1898) | `scripts/ci/check-agent-instructies.py` | `build.yml` |
+| 5 — AGENTS.md enige bron, CLAUDE.md-stubs leeg, skills één bron, codeblokken afgesloten (#1579), lokale procedurelinks en codeblokken in skillreferenties gecontroleerd (#2060); geen bekend tweede laadpad (toelatingsmatrix), geen symlinks, ook niet in uitgesloten mappen; omvangplafond per bestand en per keten (#1580); maximale regellengte en canary als laatste regel (#1898) | `scripts/ci/check-agent-instructies.py` | `build.yml` |
 | 5 — negatieve/positieve fixturetests van de agentinstructiecontrole | `scripts/ci/check-agent-instructies.test.py` | `build.yml` |
 | 5 — mutatietest: geselecteerde guardregels afzonderlijk uitschakelen maakt de tests rood (#1580) | `scripts/ci/check-agent-instructies.mutaties.py` | `build.yml` |
 | 5 — skillkopieën in `.claude/skills/` identiek aan de bron in `.agents/skills/` (#1579) | `scripts/ci/sync-skills.py` | `build.yml` |
@@ -638,7 +638,8 @@ uit een workflow kan verdwijnen zonder dat iemand het merkt.
 | RLS aan op elke tabel (#1198, #1220) | `scripts/ci/check-rls-enabled.sh` | `build.yml` |
 | Supabase-lints (#1220) | `scripts/ci/check-splinter-lints.sh` | `build.yml` |
 | Thema-CSS-variabelen consistent (#1255, #2039). De guard geeft de zoektekst rechtstreeks aan `grep -q`, zodat een vroege treffer onder `pipefail` geen schrijffout veroorzaakt. | `scripts/ci/check-theme-variables.sh` | `build.yml` |
-| Beide tiers bieden dezelfde routes en timers (#1266, #1268) | `scripts/ci/check-tier-pariteit.sh` | `build.yml` |
+| Beide tiers bieden dezelfde routes en timers. Elk bekend naampaar in `tier-pariteit-allowlist.txt` vereist beide namen uitsluitend op hun eigen tier. Eenzijdige, gemotiveerde uitzonderingen blijven zichtbaar als openstaande schuld (#1266, #1268, #2064) | `scripts/ci/check-tier-pariteit.sh` | `build.yml` |
+| De pariteitsguard accepteert geldige naamparen zonder notice, meldt echte schuld en weigert een ontbrekende route of een verouderd naampaar (#2064) | `scripts/ci/check-tier-pariteit.test.sh` | `build.yml` |
 | Bestanden met uitgaand-verkeertypen of HttpClient-methoden in FunctionApp*, Planner.Shared en Planner.Endpoints controleren EgressGuard of staan met reden op de allowlist (bestandsniveau); de geclaimde syncjob-worker controleert EgressGuard vóór de sync-aanroep (#857, #1676) | `scripts/ci/check-egressguard-dekking.sh` | `build.yml` |
 | De EgressGuard-dekkingsguard kan ook rood worden (#1676) | `scripts/ci/check-egressguard-dekking.test.sh` | `build.yml` |
 | Planning en Veld optimalisatie gescheiden: optimalisatiecode gebruikt geen Sportlink-duur, overlay of Planning-duurregel; Planning-code (ook `VeldbezettingAsync`) geen scheduler, bufferregels of planningsdoel (WZ-ADR-014, #1960) | `scripts/ci/check-planning-optimalisatie-scheiding.sh` | `build.yml` |
@@ -828,13 +829,14 @@ en niet dat Codex het hele bestand ziet: Codex leest standaard maximaal 32 KiB a
 (`project_doc_max_bytes`, zie #1580). De omvangcontrole bewaakt de bytes in de repository; ze bewijst
 niet wat een gebruikersinstelling op een andere machine doet, en een vertrouwd project met een
 projectconfig kan het budget wél verhogen — daarom weigert de guard die sleutels in `.codex/config.toml`:
-het budget moet binnen de standaard passen. **Stand na deel C:** de plafonds staan op de gemeten omvang van de
-compacte kern (27.588 en 29.753 bytes, onder de structurele maxima en onder het budget van Codex); de
-absolute grens zit in de guard. De
-toelatingsmatrix hierboven volgt de documentatie van de clientversies waartegen is getoetst (Claude Code 2.1.x,
+het budget moet binnen de standaard passen. Zie regel 5, *Omvang*, voor het onderhoudsdoel en de vaste werkplafonds.
+De toelatingsmatrix hierboven volgt de documentatie van de clientversies waartegen is getoetst (Claude Code 2.1.x,
 Codex 0.158.0); native Windows, junctions en case-insensitieve bronselectie zijn niet beproefd. De
-fencecheck controleert alleen top-level fences (maximaal drie spaties inspringing) in skills en
-`AGENTS.md`, niet alle Markdown in docs of geneste lijst-/blockquote-fences. Het is geen volledige Markdown-parser of inhoudelijke reviewer.
+fencecheck toetst `AGENTS.md` en alle Markdown in de skillmappen, ook de faseprocedures.
+De guard controleert lokale procedurelinks in de lopende tekst, ook op ingesprongen vervolgregels
+in lijsten. Fixtures onderscheiden die tekst van ingesprongen en afgebakende codevoorbeelden.
+De controle dekt de geteste Markdown-vormen. Ankers, externe URLs, andere samengestelde
+Markdown-constructies en het daadwerkelijk lezen door de agent vallen buiten dit bewijs.
 De guard leest UTF-8 expliciet voor Windows/macOS; zijn tests en registervermelding draaien in CI.
 
 De gedeelde Claude-allowlist geeft geen algemene automatische toestemming meer voor merge,

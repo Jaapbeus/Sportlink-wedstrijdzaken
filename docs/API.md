@@ -112,7 +112,12 @@ verwerking plaats.
 | `GET` | `/beheer/teams` | **Admin** | Teamlijst ophalen |
 | `GET` | `/beheer/teams/keuzelijst` | **Admin/User** | Actieve teams met `teamId` + canonieke naam, voor het koppelen van een teamtekst aan een team (#1568); sinds #2032 voor elke ingelogde gebruiker leesbaar (de Teamrooster-pagina gebruikt hem). Met `?voor=teamrooster` zonder teams met een andere speeldag dan de club (#2045) |
 | `GET` | `/beheer/teams/kenmerken` | **Admin/Wedstrijdzaken** | Per team `teamId`, `teamnaam`, `leeftijdsCategorie`, `categorie` (`A`/`B`/`null`) en `snipperdagGebruikt`, voor het seizoen dat de datum van vandaag bevat (#2032) |
-| `PUT` | `/beheer/teams/{teamId}/categorie` | **Admin/Wedstrijdzaken** | Body `{ "categorie": "A"\|"B"\|null }`; `null` of leeg wist de keuze (telt als B, standaard); iets anders geeft `400` (#2032) |
+| `GET` | `/beheer/teams/kalendergrid` | **Admin/Wedstrijdzaken** | Vergelijkt kalenderdagen per regio en schema voor het gekozen clubseizoen. Zie [kalendergrid](#get-apibeheerteamskalendergrid). |
+| `GET` | `/beheer/teams/kalenderinstellingen` | **Admin/Wedstrijdzaken** | Optioneel `?seizoen=2026/2027`. Geeft `seizoen`, `seizoenen`, `clubRegio` en `teams` met de opgeslagen keuze, effectieve categorie en kalender, actieve klasse, bron per veld en `historie` met eerdere indelingen. Bij een ontbrekende regiokeuze en zonder handmatige regio geeft een bevestigde fase de kalender. Anders geldt de ingestelde clubkalender met bron `clubstandaard` en `teControleren=true`. Een onbekend clubseizoen geeft 400. |
+| `PUT` | `/beheer/teams/{teamId}/fasekeuze` | **Admin/Wedstrijdzaken** | Kies per seizoen en per veld `sportlink` of `handmatig`, en voor de regio ook `clubstandaard`. Geef bij handmatig de waarde mee. Een ontbrekend veld behoudt de bestaande keuze. |
+| `PUT` | `/beheer/teams/faseovername` | **Admin/Wedstrijdzaken** | Bevestig de gekozen categorie of kalender voor maximaal 500 verschillende teams uit de voorvertoning. Elke rij bevat `teamId`, `deelnameSleutel` en `versie`. De transactie controleert de oude waarden en het bronbewijs opnieuw. Bij een gewijzigd team volgt 409. Een identieke herhaling wijzigt nul teams. |
+| `PUT` | `/beheer/teams/{teamId}/kalenderregio` | **Admin/Wedstrijdzaken** | Body `{"seizoen":"2026/2027","regio":"Oost"}`. Met `"regio":null` volgt het team weer de clubstandaard. Een ongeldig seizoen of een ongeldige regio geeft 400, een team buiten de club 404. |
+| `PUT` | `/beheer/teams/{teamId}/categorie` | **Admin/Wedstrijdzaken** | Body `{ "categorie": "A"\|"B"\|null }`; Verandert de globale handmatige waarde. Een expliciete seizoenskeuze heeft voorrang. `null` of leeg wist de globale waarde, een ongeldige categorie geeft `400`. |
 | `PUT` | `/beheer/teams/{teamId}/snipperdag` | **Admin/Wedstrijdzaken** | Body `{ "gebruikt": true\|false, "seizoen": "jjjj/jjjj" }`; `seizoen` is optioneel (leeg = het seizoen dat de datum van vandaag bevat) en moet een seizoen van de club zijn, anders `400`; er wordt geen gebruikersnaam bewaard (#2032) |
 | `GET` | `/beheer/templates` | **Admin** | Alle e-mailtemplates per berichttype ophalen |
 | `PUT` | `/beheer/templates/{key}` | **Admin** | Eén e-mailtemplate opslaan |
@@ -1102,7 +1107,31 @@ Reden-codes (`sportlink.reden`): `Ok` (geraadpleegd), en bij terugval `Democlub`
 
 ---
 
+## GET /api/beheer/teams/kalendergrid
+
+Een beheerder of medewerker Wedstrijdzaken kan de KNVB-kalenders voor een clubseizoen
+opvragen. Bijvoorbeeld `GET /api/beheer/teams/kalendergrid?seizoen=2026%2F2027`.
+Zonder parameter kiest de server het huidige of eerstvolgende seizoen. Als alle seizoenen afgelopen zijn, opent het nieuwste archiefseizoen. Een ongeldige seizoennaam
+of een seizoen dat de geselecteerde club niet kent, geeft HTTP 400.
+
+Het antwoord bevat `seizoen`, de beschikbare clubseizoenen (`seizoenen`), de actieve `teams`
+en de kalenderkolommen (`kolommen`). Koppel een team aan een kolom op **regio én spoor**.
+Voor een team met `regio: Oost` en `spoor: senioren-b-schema12` leest u de datums uit de kolom met diezelfde waarden.
+De teamfilter gebruikt de regiokeuze uit Teamkenmerken voor het gekozen seizoen. Bij **Volg Sportlink** blijft een onbewezen regio leeg. De laatste gepubliceerde indeling bepaalt welke klasse en poule bij het team horen. Het veld `spoor` kan leeg zijn als het bijbehorende competitieschema onbekend is.
+
+Elke kolom bevat de controlestatus, de eventuele startdatum, `pdfUrl` en de overgenomen dagen.
+Los `pdfUrl` op ten opzichte van de **basis-URL van de Admin GUI**. Het relatieve pad onder
+`knvb-speeldagenkalenders/` wijst naar de meegepubliceerde KNVB-PDF. Voor Oost in 2025/2026 krijgt u
+de gezamenlijke kalender van Noord en Oost. Als het archief geen passende PDF bevat, is `pdfUrl` null.
+
+Vergelijk de dagen op `datum`. Voor 19 december 2026 geeft het spoor
+`senioren-b-schema12` in West `Vrij` en in Oost `InhaalOfBeker`. Bij fasevoetbal bevat de dag ook
+het fasenummer. Bij een ontbrekende datum is voor die kolom geen dagwaarde overgenomen.
+De kalender beschrijft het KNVB-programma. Voor de beschikbaarheid van een team gebruikt u het teamrooster.
+
 ## GET /api/planner/team-schedule?weergave=speeldagen — teamrooster (#2032)
+
+Bij tegenstrijdige actieve registraties voor de opgegeven wedstrijdcode of overlappende clubseizoenen op de wedstrijddag geeft de API HTTP 409.
 
 Vooranalyse vóór de beschikbaarheidscheck (`POST /api/planner/check-availability`), die ze nooit vervangt.
 Leesbaar voor elke ingelogde gebruiker. Alle velden hieronder staan ook in `openapi.yaml` (`TeamRoosterResponse`).
@@ -1123,7 +1152,7 @@ Leesbaar voor elke ingelogde gebruiker. Alle velden hieronder staan ook in `open
 ### Antwoord (200)
 
 Kop: `team`, `teamId`, `seizoen` (`2026/2027`), `seizoenEinde`, `speeldag` (`zaterdag`|`zondag`),
-`categorie` (`A`|`B`), `categorieIsStandaard`, `categorieBron` (`standaard`|`handmatig`; een leeg veld is B/standaard), `sportlinkMeldtCategorieA` (hint: Sportlink meldt "A-cat" bij een leeg veld), `spoor`,
+`categorie` (`A`|`B`), `categorieIsStandaard`, `categorieBron` (`standaard`, `handmatig`, `sportlink` of `knvb`), `sportlinkMeldtCategorieA` (hint: Sportlink meldt "A-cat" bij een leeg veld), `spoor`,
 `regio`, `kalenderstatus` (`ontbreekt`|`alleen-startdatum`|`concept`|`gecontroleerd`), `gekozenWedstrijd`,
 `situatie` (`verplaatsen`|`inhalen`|`null`), `fase`, `reeks`, `wieBeslist` (`clubs`|`knvb`|`onbekend`|`null`),
 `melding`, `snipperdag`, `aanvangstijdAanwijzing`, `dekkingBijgewerktOp`. Lijsten: `speeldagen`,

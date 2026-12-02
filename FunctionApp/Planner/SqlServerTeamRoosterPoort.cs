@@ -117,6 +117,19 @@ public sealed partial class SqlServerTeamRoosterPoort : ITeamRoosterPoort
 
     private static DateTimeOffset Utc(DateTime dbWaarde) => new(DateTime.SpecifyKind(dbWaarde, DateTimeKind.Utc));
 
+    public async Task<TeamKenmerkDto?> HaalTeamKenmerkOpAsync(int teamId, string seizoen)
+        => (await SportlinkFunction.Admin.AdminTeamKenmerkenRepository.GetKenmerkenAsync(_clubCode, _connectionString, seizoen, teamId)).SingleOrDefault();
+
+    public async Task<string?> HaalTeamRegioOpAsync(int teamId, string seizoen)
+    {
+        await using var conn = await OpenAsync();
+        await using var cmd = Command(conn, @"SELECT Regio FROM dbo.TeamKalenderRegio
+            WHERE ClubCode = @clubCode AND TeamId = @teamId AND Seizoen = @seizoen");
+        cmd.Parameters.AddWithValue("@teamId", teamId);
+        cmd.Parameters.Add("@seizoen", System.Data.SqlDbType.VarChar, 9).Value = seizoen;
+        return await cmd.ExecuteScalarAsync() as string;
+    }
+
     public async Task<RoosterClubInstellingen> HaalClubInstellingenOpAsync()
     {
         await using var conn = await OpenAsync();
@@ -132,8 +145,8 @@ public sealed partial class SqlServerTeamRoosterPoort : ITeamRoosterPoort
             speeldag, !reader.IsDBNull(1) && reader.GetBoolean(1), reader.IsDBNull(2) ? null : reader.GetString(2));
     }
 
-    public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team)
-        => PouleSpeelschemaRepository.HaalSpeelschemaOpAsync(_connectionString, _clubCode, team);
+    public Task<int?> HaalSpeelschemaOpAsync(RoosterTeam team, long? pouleCode = null)
+        => PouleSpeelschemaRepository.HaalSpeelschemaOpAsync(_connectionString, _clubCode, team, pouleCode);
 
     public Task<IReadOnlyList<string>> HaalTeamSpeeldagenOpAsync(RoosterTeam team)
         => TeamSpeeldagRepository.HaalSpeeldagenOpAsync(_connectionString, _clubCode, team);

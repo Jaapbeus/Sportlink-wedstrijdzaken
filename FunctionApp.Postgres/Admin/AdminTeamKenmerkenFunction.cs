@@ -1,71 +1,109 @@
+using FunctionApp.Postgres.Planner;
 using FunctionApp.Postgres.Planner.Repositories;
+using Microsoft.Extensions.Logging;
 using FunctionApp.Postgres.Sportlink;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
-using Planner.Endpoints.Http;
 using Planner.Endpoints.Teamrooster;
 using Planner.Shared;
-using Planner.Shared.Teamrooster;
 
 namespace FunctionApp.Postgres.Admin;
 
-/// <summary>
-/// Teamkenmerken van het teamrooster (#2032): de KNVB-categorie A/B en de vlag "snipperdag gebruikt" per team.
-/// Alleen beheerder of Wedstrijdzaken mag lezen en wijzigen, via dezelfde tweepoortswrapper als de
-/// Wedstrijdzaken-endpoints (<see cref="SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync"/>: eerst de rol,
-/// daarna <see cref="AdminEndpoint"/>). De snipperdag geldt voor het seizoen uit de body (gevalideerd tegen de seizoenen van de club)
-/// of, zonder seizoen, voor het seizoen waarin vandaag (Nederlandse datum) valt. Er wordt niet bewaard wie een waarde zette. SQL Server-tegenhanger: <c>FunctionApp/Admin/AdminTeamKenmerkenFunction.cs</c>.
-/// </summary>
+/// <summary>Teamkenmerken lezen en beheren voor de gekozen club en het gevraagde seizoen.</summary>
 public static class AdminTeamKenmerkenFunction
 {
+    [Function("AdminTeamKalenderOverzicht")]
+    public static Task<IActionResult> KalenderOverzicht(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalenderinstellingen")] HttpRequest req,
+        FunctionContext context)
+    {
+        var log = FunctieLogger(context);
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkalenders ophalen",
+            club => Beheer(club, log).OverzichtAsync(req));
+    }
+
+    [Function("AdminTeamFaseKeuzePut")]
+    public static Task<IActionResult> ZetFaseKeuze(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/fasekeuze")] HttpRequest req,
+        int teamId, FunctionContext context)
+    {
+        var log = FunctieLogger(context);
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamfasekeuze opslaan",
+            club => Beheer(club, log).FaseKeuzeAsync(req, teamId));
+    }
+
+    [Function("AdminTeamKalenderGrid")]
+    public static Task<IActionResult> KalenderGrid(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kalendergrid")] HttpRequest req,
+        FunctionContext context)
+    {
+        var log = FunctieLogger(context);
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "kalendergrid ophalen",
+            club => LeesGridAsync(req, club, log));
+    }
+
+    private static Task<IActionResult> LeesGridAsync(HttpRequest req, string club, ILogger log)
+    {
+        var cs = PostgresDatabaseConfig.ConnectionString;
+        var poort = new PostgresTeamRoosterPoort(cs, club, log);
+        return KalenderGridEndpointCore.LeesAsync(poort, req.Query["seizoen"].ToString(), NederlandseBedrijfsKlok.Vandaag(),
+            seizoen => TeamKenmerkRepository.HaalKenmerkenOpAsync(cs, club, seizoen),
+            () => TeamRoosterRepository.LeesKalenderGridPoulesAsync(cs, club),
+            seizoen => TeamRoosterRepository.LeesKalenderGridDagenAsync(cs, seizoen));
+    }
+
+    [Function("AdminTeamKalenderRegioPut")]
+    public static Task<IActionResult> ZetKalenderRegio(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/kalenderregio")] HttpRequest req,
+        int teamId, FunctionContext context)
+    {
+        var log = FunctieLogger(context);
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkalender opslaan",
+            club => Beheer(club, log).RegioAsync(req, teamId));
+    }
+
     [Function("AdminTeamKenmerkenGet")]
     public static Task<IActionResult> Get(
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/teams/kenmerken")] HttpRequest req,
-        FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("AdminTeamKenmerkenGet"), "teamkenmerken ophalen",
-            async clubCode =>
-            {
-                var seizoen = await HuidigSeizoenAsync(clubCode);
-                return new OkObjectResult(await TeamKenmerkRepository.HaalKenmerkenOpAsync(
-                    PostgresDatabaseConfig.ConnectionString, clubCode, seizoen ?? ""));
-            });
+        FunctionContext context)
+    {
+        var log = FunctieLogger(context);
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamkenmerken ophalen",
+            club => Beheer(club, log).KenmerkenAsync());
+    }
 
     [Function("AdminTeamCategoriePut")]
     public static Task<IActionResult> PutCategorie(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/categorie")] HttpRequest req,
-        int teamId,
-        FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("AdminTeamCategoriePut"), "teamcategorie opslaan",
-            clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamCategorieAanvraag>(req, async aanvraag =>
-            {
-                if (aanvraag is null)
-                    return new BadRequestObjectResult(new { error = "Lege body" });
-                if (!TeamKenmerkValidatie.TryNormaliseerCategorie(aanvraag.Categorie, out var categorie, out var fout))
-                    return new BadRequestObjectResult(new { error = fout });
-
-                return await TeamKenmerkRepository.ZetCategorieAsync(PostgresDatabaseConfig.ConnectionString, clubCode, teamId, categorie)
-                    ? new OkObjectResult(new { teamId, categorie })
-                    : new NotFoundObjectResult(new { error = $"Team {teamId} niet gevonden." });
-            }));
+        int teamId, FunctionContext context)
+    {
+        var log = FunctieLogger(context);
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "teamcategorie opslaan",
+            club => Beheer(club, log).CategorieAsync(req, teamId));
+    }
 
     [Function("AdminTeamSnipperdagPut")]
     public static Task<IActionResult> PutSnipperdag(
         [HttpTrigger(AuthorizationLevel.Anonymous, "put", Route = "beheer/teams/{teamId:int}/snipperdag")] HttpRequest req,
-        int teamId,
-        FunctionContext context) =>
-        SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, context.GetLogger("AdminTeamSnipperdagPut"), "snipperdag opslaan",
-            clubCode => BoundedRequestBodyReader.ExecuteJsonAsync<TeamSnipperdagAanvraag>(req, aanvraag =>
-                TeamKenmerkEndpointCore.ZetSnipperdagAsync(aanvraag, teamId,
-                    () => TeamRoosterRepository.HaalSeizoenenOpAsync(PostgresDatabaseConfig.ConnectionString, clubCode),
-                    NederlandseBedrijfsKlok.Vandaag(),
-                    (seizoen, gebruikt) => TeamKenmerkRepository.ZetSnipperdagAsync(
-                        PostgresDatabaseConfig.ConnectionString, clubCode, teamId, seizoen, gebruikt))));
-
-    /// <summary>De naam ("2026/2027") van het seizoen waarin vandaag valt, of het eerstvolgende; null als er geen seizoen is.</summary>
-    private static async Task<string?> HuidigSeizoenAsync(string clubCode)
+        int teamId, FunctionContext context)
     {
-        var seizoenen = await TeamRoosterRepository.HaalSeizoenenOpAsync(PostgresDatabaseConfig.ConnectionString, clubCode);
-        return Seizoenskeuze.Kies(seizoenen, NederlandseBedrijfsKlok.Vandaag())?.Naam;
+        var log = FunctieLogger(context);
+        return SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync(req, log, "snipperdag opslaan",
+            club => Beheer(club, log).SnipperdagAsync(req, teamId));
+    }
+
+    private static ILogger FunctieLogger(FunctionContext context) =>
+        context.GetLogger(context.FunctionDefinition?.Name ?? nameof(AdminTeamKenmerkenFunction));
+
+    private static TeamKenmerkHttp Beheer(string club, ILogger log)
+    {
+        var cs = PostgresDatabaseConfig.ConnectionString;
+        return new TeamKenmerkHttp(new PostgresTeamRoosterPoort(cs, club, log),
+            seizoen => TeamKenmerkRepository.HaalKenmerkenOpAsync(cs, club, seizoen ?? ""),
+            (id, keuze) => TeamKenmerkRepository.ZetCategorieAsync(cs, club, id, keuze),
+            (id, seizoen, gebruikt) => TeamKenmerkRepository.ZetSnipperdagAsync(cs, club, id, seizoen, gebruikt),
+            (id, seizoen, regio) => TeamKenmerkRepository.ZetRegioAsync(cs, club, id, seizoen, regio),
+            (id, seizoen, keuze) => TeamKenmerkRepository.ZetFaseKeuzeAsync(cs, club, id, seizoen, keuze));
     }
 }

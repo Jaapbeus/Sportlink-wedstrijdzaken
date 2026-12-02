@@ -166,6 +166,5 @@ Twee praktische punten:
 
 - [`../SETUP-NIEUWE-CLUB.md`](../SETUP-NIEUWE-CLUB.md) — volledige installatie voor een nieuwe club
   (staat in de repo-root, niet in `docs/`)
-- [`ENTRA-AUTH-BEHEER.md`](ENTRA-AUTH-BEHEER.md) — Entra-configuratie en de verplichte
-  gebruikersrollentest (in `AGENTS.md` de "3-user-test")
+- [`ENTRA-AUTH-BEHEER.md`](ENTRA-AUTH-BEHEER.md) — Entra-configuratie en de volledige gebruikersrollentest na een auth-wijziging
 - [`ARCHITECTUUR.md`](ARCHITECTUUR.md) — architectuuroverzicht, inclusief de auth-lagen (§8.2)

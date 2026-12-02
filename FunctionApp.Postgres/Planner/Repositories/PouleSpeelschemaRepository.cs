@@ -47,15 +47,18 @@ internal static class PouleSpeelschemaRepository
     /// Het speelschema (12 of 14) van de poule van de reguliere competitie van het team, of null als de poule niet
     /// eenduidig is, nog niet is opgehaald of geen bekend schema heeft.
     /// </summary>
-    internal static async Task<int?> HaalSpeelschemaOpAsync(string connectionString, string clubCode, RoosterTeam team)
+    internal static async Task<int?> HaalSpeelschemaOpAsync(string connectionString, string clubCode, RoosterTeam team, long? pouleCode = null)
     {
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
-        var schrijfwijzen = await PlannerMatchRepository.SchrijfwijzenVanTeamAsync(conn, clubCode, team.TeamId);
-        var teamrijen = (await TeamSpeeldagRepository.LeesHisTeamRijenAsync(conn, clubCode))
-            .Where(r => r.Poulecode is not null).Select(r => (r.Teamnaam, r.Competitiesoort, r.Poulecode));
-        if (PouleSpeelschema.KiesPoulecode(teamrijen, schrijfwijzen) is not { } poulecode)
-            return null;
+        if (pouleCode is null)
+        {
+            var schrijfwijzen = await PlannerMatchRepository.SchrijfwijzenVanTeamAsync(conn, clubCode, team.TeamId);
+            var teamrijen = (await TeamSpeeldagRepository.LeesHisTeamRijenAsync(conn, clubCode))
+                .Where(r => r.Poulecode is not null).Select(r => (r.Teamnaam, r.Competitiesoort, r.Poulecode));
+            pouleCode = PouleSpeelschema.KiesPoulecode(teamrijen, schrijfwijzen);
+        }
+        if (pouleCode is not { } poulecode) return null;
 
         var schemas = await TeamRoosterRepository.LeesAsync(conn,
             "SELECT speelschema FROM public.poulespeelschema WHERE clubcode = @clubcode AND poulecode = @poulecode",

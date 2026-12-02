@@ -1391,10 +1391,36 @@ Het vakje *Snipperdag gebruikt dit seizoen* in de kop mag alleen een beheerder o
 
 ### Teamkenmerken (`/instellingen/teamkenmerken`)
 
-In de groep WZ Instellingen (`menu.instellingen.teamkenmerken`). Per team stelt u de **categorie** (A of B) in; leeg
-telt als B en staat als *B (standaard)*. Een handmatige keuze wint van de categorie die uit de Sportlink-
-competitietekst volgt. Daarnaast het vakje *Snipperdag gebruikt* (per team en seizoen). Kies **Opslaan** per rij.
-Wijzigen kan alleen een beheerder of wedstrijdzaken; anderen krijgen een melding.
+Kies het seizoen bij **WZ Instellingen → Teamkenmerken**. Per bondsteam ziet u de laatste gepubliceerde reguliere indeling, met fase of reeks, klasse, categorie en KNVB-kalender. Open de historie om een vorige fase of een gecorrigeerde versie te bekijken. **Te controleren** toont onder meer ontbrekend bewijs, conflicterende categorieën en een verschil tussen uw keuze en Sportlink.
+
+U kiest per seizoen of categorie en kalender met Sportlink meeveranderen. Eerder handmatig ingevulde waarden blijven gelden. Bij **Sportlink indien bekend, anders clubstandaard** gebruikt het team de kalender van de geselecteerde fase zodra de regio is bevestigd. Tot die tijd gebruikt het team de ingestelde clubkalender en ziet u **Te controleren**. Met **Volg Sportlink** blijft een onbewezen regio leeg. Met **Volg clubstandaard** geldt altijd de kalender uit de clubinstellingen. Sla de gewijzigde rij op. Het vakje **Snipperdag gebruikt** geldt afzonderlijk per team en seizoen.
+
+Open **Dekking van de teamindelingen** voor de aantallen per veld. U ziet hoeveel waarden bekend zijn, welke overeenkomen met een handmatige keuze en waar een verschil of ontbrekende bron zit.
+
+Als eerder al waarden zijn ingevoerd, open dan **Bestaande waarden uit Sportlink laten volgen**. Controleer de teamnamen en de overeenkomende waarden, selecteer de gewenste velden en bevestig de selectie. Een afwijkende of later vastgezette keuze blijft buiten deze overname. Bij een inmiddels gewijzigde fase vraagt het scherm u de selectie opnieuw te bekijken.
+
+Het teamrooster gebruikt de indeling die bij de gekozen wedstrijd hoort. Als een veld nog geen bewijs heeft, kunt u de historie raadplegen of voor dat seizoen zelf een waarde vastleggen. De nachtelijke synchronisatie controleert een nieuwe fase ook wanneer er nog geen eerste duel is gespeeld. Het organiserende district kan later beschikbaar komen.
+
+### KNVB-speeldagenkalender (`/knvb-kalender`)
+
+Kies **KNVB-kalenders vergelijken** in **Teamkenmerken** of **Teamrooster**. Beheerders en
+medewerkers Wedstrijdzaken kunnen de kalender bekijken. De link neemt het getoonde seizoen mee.
+
+1. Kies **Seizoen**, laat **Team** op **Alle teams** staan en kies een **Competitieschema**.
+   West en Oost staan naast elkaar, met één rij per speeldatum. Voor **Senioren B · schema 12**
+   staat op **19 december 2026** in West **Vrij** en in Oost **Inhaal / beker**. De markering
+   **Verschil** geeft aan dat er een verschil in dagtype of fase is voor hetzelfde schema.
+2. Kies bij **Competitieschema** voor **Gebruikte teamschema’s** om de combinaties van regio en
+   schema van de club te zien. Teams met dezelfde combinatie delen een kolom. Kies bij **Team**
+   één team om zijn kalender te zien. De regio volgt de keuze in **Teamkenmerken**. Bij senioren volgt schema 12 of 14 uit de poule van de actuele indeling.
+   Bij pupillen volstaat de leeftijdscategorie.
+   Voor eerdere of komende seizoenen kunt u de regio’s vergelijken via **Competitieschema**.
+3. Kies **PDF West** of **PDF Oost** in de kolomkop. De app opent de meegeleverde KNVB-kalender
+   voor die regio en dat seizoen. Bij **PDF Oost** in 2025/2026 opent de gezamenlijke kalender
+   van Noord en Oost. De kolomkop toont ook de controlestatus.
+   **Geen dagtype bekend** betekent dat de invulling van die datum onbekend is. **Vrij** is een
+   expliciete aanduiding in de bronkalender. De bezetting van het team en het veld controleert u
+   in het teamrooster.
 
 ### Clubspeeldag en doordeweekse data (`/instellingen`, App instellingen)
 
@@ -1424,27 +1450,20 @@ begeleiding van het eigen team afgestemd te worden. In plaats daarvan verstuurt 
 automatisch een antwoord naar de tegenstander met:
 
 - de begeleiding van het eigen team in **BCC**, zodat beide teams het onderling kunnen afstemmen;
-- de KNVB-speeldagenkalender-PDF van het huidige seizoen als **bijlage**;
+- de beschikbare KNVB-speeldagenkalender van het team voor het wedstrijdseizoen als **bijlage**;
 - een paar concrete zaterdagen in de tekst waarop het eigen team volgens het huidige programma nog
   geen wedstrijd heeft, als voorzet voor het overleg.
 
 | Instelling | Gedrag |
 |---|---|
-| **KNVB-kalender bij verzet-verzoek van tegenstander** (schakelaar, standaard **aan**) | Uit: geen bijlage/BCC/datumvoorstel — de bestaande herplan-afhandeling (alternatieve speeltijden op basis van veldbeschikbaarheid) blijft ongewijzigd van kracht. |
-| **KNVB-regio** (dropdown, standaard **niet ingesteld**) | Bepaalt welke van de zes KNVB-speeldagenkalenders wordt meegestuurd. **Staat deze op "niet ingesteld", dan wordt de hele nieuwe flow overgeslagen** — er is bewust geen standaardregio in code, elke club vult de eigen regio hier zelf in. |
+| **KNVB-kalender bij verzet-verzoek van tegenstander** (schakelaar, standaard **aan**) | Schakel de kalenderbijlage en de bijbehorende BCC aan de begeleiding in of uit. Het teamrooster bepaalt welke datums kunnen worden voorgesteld. |
+| **KNVB-regio** (dropdown, standaard **niet ingesteld**) | Deze kalender geldt bij **Volg clubstandaard** en als terugval bij **Sportlink indien bekend, anders clubstandaard**. Bij **Volg Sportlink** heeft de wedstrijd een bevestigde regio nodig voor de kalenderbijlage. |
 
 ### Wanneer instellen?
 
 Vul de KNVB-regio in zodra bekend is in welk KNVB-district de club uitkomt (West, Noord, Oost,
-Zuid, Landelijk of LandelijkJeugd voor landelijke jeugdteams). Zonder deze instelling verandert er
-niets aan het bestaande gedrag bij herplanverzoeken.
-
-### Beperking huidige versie
-
-De regio geldt voor de hele club (één instelling, geen per-team-regio). Clubs met teams in
-meerdere districten (bijv. een landelijk seniorenteam naast jeugd in een regionaal district)
-krijgen dus voor alle teams dezelfde kalender mee. Per-team-regio is een toekomstige uitbreiding
-zodra teamregio automatisch uit Sportlink-data kan worden afgeleid.
+Zuid, Landelijk of LandelijkJeugd voor landelijke jeugdteams). Speelt een team in een ander district,
+kies dan in **Teamkenmerken** voor dat seizoen de eigen KNVB-kalender.
 
 ---
 

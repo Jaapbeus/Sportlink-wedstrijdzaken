@@ -25,7 +25,7 @@ public partial class HerplanRoosterGewensteDatumTests
         public HerplanTierFuncties Funcs => new(
             datum => { VeldChecks.Add(datum); return Task.FromResult(Beschikbaarheid()); },
             _ => Task.FromResult<object?>(new { alternatieven = 0 }),
-            () => Task.FromResult<string?>(null));
+            false);
     }
 
     /// <summary>Bron die de catalogustekst met de echte placeholders invult: de mailtekst zonder databasetier.</summary>
@@ -163,6 +163,19 @@ public partial class HerplanRoosterGewensteDatumTests
             MagGeenVeldsuggestieBevatten(mail);
         }
         tier.VeldChecks.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task OefenwedstrijdMetBekendeCategorie_HoudtHetBestaandeOverlegZonderCompetitiekalender()
+    {
+        var poort = Poort();
+        poort.Wedstrijden = poort.Wedstrijden.Select(w => w.Wedstrijdcode == GekozenCode
+            ? w with { Soort = WedstrijdSoort.Oefenwedstrijd } : w).ToList();
+        poort.TeamKenmerk = (_, _) => new() { Categorie = "B", RegioKeuze = "sportlink" };
+        var tier = new Tier();
+        var (_, mail) = await Verwerk(poort, tier, rechtstreeks: true);
+        mail.Should().Contain("Veld 1 beschikbaar om 10:00");
+        tier.VeldChecks.Should().Equal(GewensteZaterdag);
     }
 
     [Fact]

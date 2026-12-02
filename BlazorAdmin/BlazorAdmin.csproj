@@ -14,9 +14,9 @@
          Wie dit terugzet naar true moet óók de CSP oplossen — en nonce/SRI kan niet op statische
          hosting. Zie index.html voor de volledige afweging. -->
     <OverrideHtmlAssetPlaceholders>false</OverrideHtmlAssetPlaceholders>
-    <Version>3.21.0.0</Version>
-    <AssemblyVersion>3.21.0.0</AssemblyVersion>
-    <FileVersion>3.21.0.0</FileVersion>
+    <Version>3.22.0.0</Version>
+    <AssemblyVersion>3.22.0.0</AssemblyVersion>
+    <FileVersion>3.22.0.0</FileVersion>
     <!-- Azure Static Web Apps doet content negotiation op .wasm en serveert de pre-compressed
          .wasm.br data ZONDER 'Content-Encoding: br' header te zetten. Chrome (vooral Incognito)
          interpreteert de Brotli-bytes dan als raw wasm → SRI integrity check faalt → app crasht.
@@ -43,6 +43,12 @@
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="../docs/knvb-speeldagenkalenders/**/*.pdf"
+             ContentRoot="$(MSBuildProjectDirectory)/../docs/"
+             Link="wwwroot/knvb-speeldagenkalenders/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <!-- #1430: de conflictregels van de veldplanning zijn één bron van waarheid voor de automatische
        planner (FieldScheduler) én de handmatige controle na het verslepen. Gelinkt als bronbestand,
        geen projectreferentie: Planner.Shared trekt Azure.Identity/AngleSharp/Newtonsoft.Json mee,
@@ -61,7 +67,9 @@
          dezelfde bron als de e-mailverwerker die ze gebruikt. Alleen BCL. -->
     <Compile Include="../Planner.Shared/Email/AntwoordSjabloonCatalogus.cs" Link="Gedeeld/AntwoordSjabloonCatalogus.cs" />
     <!-- #2032: de responsklassen van het teamrooster; dezelfde bron als de server (Planner.Endpoints). Alleen BCL. -->
+    <Compile Include="../Planner.Shared/Teamrooster/TeamFaseOvername.cs" Link="Gedeeld/TeamFaseOvername.cs" />
     <Compile Include="../Planner.Shared/Teamrooster/TeamRoosterContract.cs" Link="Gedeeld/TeamRoosterContract.cs" />
+    <Compile Include="../Planner.Shared/Teamrooster/KalenderGridContract.cs" Link="Gedeeld/KalenderGridContract.cs" />
   </ItemGroup>
 
   <!-- #764: redactie van persoonsgegevens in de technische context van een feedbackmelding. Eén bron

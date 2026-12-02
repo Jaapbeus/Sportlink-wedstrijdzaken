@@ -21,6 +21,7 @@ public sealed record RoosterDatumBeoordeling(RoosterDag Dag, WieBeslist? WieBesl
 
     /// <summary>Het KNVB-categorieveld van het team is leeg (geldt als B, standaard).</summary>
     public bool CategorieIsStandaard { get; init; }
+    public bool KalenderRegioOntbreekt { get; init; }
 
     /// <summary>De veldbezetting van de club is voor deze datum nog voorlopig: geen of verouderde dekking, of de datum ligt na de clubhorizon (zoals <see cref="VeldOordeel.Voorlopig"/> in het raster).</summary>
     public bool ClubVeldVoorlopig { get; init; }
@@ -36,6 +37,8 @@ public sealed record RoosterDatumBeoordeling(RoosterDag Dag, WieBeslist? WieBesl
             return null;
         if (rechtstreeksVerzenden && CategorieIsStandaard)
             return "De KNVB-categorie van het team is nog niet ingesteld.";
+        if (rechtstreeksVerzenden && KalenderRegioOntbreekt)
+            return "De KNVB-kalenderregio van het team is nog onbekend.";
         if (!uit && ClubVeldVoorlopig)
             return "De veldbezetting van de club is voor deze datum nog voorlopig.";
         return null;

@@ -96,6 +96,24 @@ internal static class SportlinkClubHttp
         }
     }
 
+    /// <summary>Een bruikbare 429-wachttijd geldt maximaal 30 dagen vanaf ontvangst.
+    /// Bij een ontbrekende, onleesbare of verstreken termijn proberen we het de volgende dag opnieuw.</summary>
+    internal static DateTimeOffset? LeesRetryAfterUtc(HttpResponseMessage response, DateTimeOffset? ontvangenOpUtc = null)
+    {
+        if (response.StatusCode != System.Net.HttpStatusCode.TooManyRequests) return null;
+        var ontvangen = ontvangenOpUtc ?? DateTimeOffset.UtcNow;
+        var retry = response.Headers.RetryAfter;
+        return BegrensRetryAfterUtc(ontvangen, retry?.Delta ?? (retry?.Date - ontvangen));
+    }
+
+    internal static DateTimeOffset BegrensRetryAfterUtc(DateTimeOffset ontvangenOpUtc, TimeSpan? advies)
+    {
+        var ontvangen = ontvangenOpUtc.ToUniversalTime();
+        var wachttijd = advies > TimeSpan.Zero ? advies.Value : TimeSpan.FromDays(1);
+        if (wachttijd > TimeSpan.FromDays(30)) wachttijd = TimeSpan.FromDays(30);
+        return wachttijd <= DateTimeOffset.MaxValue - ontvangen ? ontvangen + wachttijd : DateTimeOffset.MaxValue;
+    }
+
     /// <summary>De drie Navajo-headers + Bearer-token die élke Sportlink Club-aanroep draagt
     /// (docs/SPORTLINK-WEB-EXTENSION.md §6.2) — één plek in plaats van acht kopieën (#1122).</summary>
     internal static void ZetSportlinkHeaders(HttpRequestMessage request, string entityName, string token)

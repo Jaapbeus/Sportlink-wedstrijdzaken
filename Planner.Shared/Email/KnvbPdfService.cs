@@ -54,7 +54,8 @@ public static class KnvbPdfService
     internal static async Task<EmailBijlage?> GetKalenderPdfAsync(
         string regio, string seizoen, ILogger log, string basisMap)
     {
-        if (string.IsNullOrWhiteSpace(regio) || string.IsNullOrWhiteSpace(seizoen))
+        if (string.IsNullOrWhiteSpace(regio) || string.IsNullOrEmpty(seizoen) || seizoen.Length != 9 || seizoen[4] != '/'
+            || seizoen.AsSpan(0, 4).IndexOfAnyExceptInRange('0', '9') >= 0 || seizoen.AsSpan(5).IndexOfAnyExceptInRange('0', '9') >= 0)
         {
             log.LogWarning("KNVB-PDF - regio of seizoen ontbreekt, geen bijlage toegevoegd");
             return null;

@@ -13,7 +13,7 @@ namespace Planner.Shared.Tests.Integrations.SportlinkClub;
 /// Tests voor SportlinkClubClient. Alle HTTP-aanroepen gaan tegen gemockte HttpMessageHandler.
 /// Geen echte Sportlink-tokens of endpoints.
 /// </summary>
-public class SportlinkClubClientTests
+public partial class SportlinkClubClientTests
 {
     private const string TestFunctioneleRol = "test-planner";
     private const string TestPublicMatchId = "M000000001";
@@ -28,10 +28,10 @@ public class SportlinkClubClientTests
     {
         private readonly Dictionary<string, string> _tokens = new(StringComparer.OrdinalIgnoreCase);
 
-        public FakeSportlinkClubTokenStore(string? initialToken = null)
+        public FakeSportlinkClubTokenStore(string? initialToken = null, string functioneleRol = TestFunctioneleRol)
         {
             if (initialToken != null)
-                _tokens[TestFunctioneleRol] = initialToken;
+                _tokens[functioneleRol] = initialToken;
         }
 
         public string? LeesRefreshToken(string functioneleRol) =>
@@ -2772,7 +2772,7 @@ internal sealed class TestLogger : Microsoft.Extensions.Logging.ILogger<Sportlin
 {
     public List<string> AllLogs { get; } = new();
 
-    public IDisposable? BeginScope<TState>(TState state) => null;
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
     public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
 
     public void Log<TState>(

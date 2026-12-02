@@ -12,7 +12,7 @@ namespace Planner.Shared.Integrations.SportlinkClub;
 /// <see cref="ISportlinkClubClient"/>; guardrails/audit horen bij de aanroeper, zie
 /// <see cref="SportlinkMutationGuard"/>.
 /// </summary>
-public class SportlinkClubClient : ISportlinkClubClient
+public partial class SportlinkClubClient : ISportlinkClubClient, ISportlinkDistrictBron
 {
     /// <summary>Keycloak-tokenendpoint van Sportlink — publiek zodat de tokenregistratie
     /// (<c>SportlinkExtensieRollenFunction</c>) dezelfde constante gebruikt in plaats van een kopie (#1122).</summary>

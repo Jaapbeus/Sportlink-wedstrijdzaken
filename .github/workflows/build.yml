@@ -147,6 +147,9 @@ jobs:
       - name: Tier-pariteit — zelfde routes op beide tiers
         run: bash scripts/ci/check-tier-pariteit.sh
 
+      - name: Tier-pariteit — naamparen en echte afwijkingen getest
+        run: bash scripts/ci/check-tier-pariteit.test.sh
+
       # #1474: Verify-AzureAuthSetup.ps1 mag niet alle tenant-gebruikers dumpen wanneer de
       # admin-parameter leeg is. Deze guard controleert of de IsNullOrWhiteSpace()-guard er staat,
       # en of Layer 4 van het script de werkelijke AuthGate-implementatie volgt.
@@ -956,7 +959,7 @@ jobs:
           CONN="Server=localhost,1433;Database=SportlinkFresh;User Id=sa;Password=${SA_PW};TrustServerCertificate=True;Pooling=false"
           SQLSERVER_TEST_CONNECTION_STRING="$CONN" SqlConnectionString="$CONN" \
             dotnet test FunctionApp.Tests/FunctionApp.Tests.csproj --configuration Release --verbosity normal \
-              --filter "FullyQualifiedName~SqlServerSeizoenIntegrationTests|FullyQualifiedName~SqlServerHisRetentieIntegrationTests|FullyQualifiedName~SqlFeedbackStoreIntegrationTests|FullyQualifiedName~SqlTeambegeleidingInzageStoreIntegrationTests|FullyQualifiedName~AdminSettingsFieldContractTests|FullyQualifiedName~AdminVeldBeschikbaarheidConflictIntegrationTests|FullyQualifiedName~AdminEmailLogStatusCountsIntegrationTests|FullyQualifiedName~AutoPlanExactApplyIntegrationTests|FullyQualifiedName~TeamCanonicalisatieAliasStateIntegrationTests|FullyQualifiedName~SqlServerLeeftijdNormalisatieSqlIntegrationTests|FullyQualifiedName~SqlServerSyncStagingLeaseIntegrationTests|FullyQualifiedName~SqlServerSyncJobsRepositoryIntegrationTests|FullyQualifiedName~SqlServerSyncSeasonRolloverIntegrationTests|FullyQualifiedName~SqlServerPlannerViewIntegrationTests|FullyQualifiedName~SqlSportlinkPublicMatchIdRepositoryIntegrationTests|FullyQualifiedName~TeamContactDoorstuurPersistentieIntegrationTests|FullyQualifiedName~SqlAfzenderTeamBronIntegrationTests|FullyQualifiedName~PlannerSpeeltijdenLeesPadIntegrationTests|FullyQualifiedName~SqlServerProgrammaPlafondSyncIntegrationTests|FullyQualifiedName~SqlServerVeldplannerBlokStoreIntegrationTests|FullyQualifiedName~SqlServerTeamRoosterPoortIntegrationTests|FullyQualifiedName~SqlServerTeamKenmerkenIntegrationTests|FullyQualifiedName~BerichtPipelineTeamroosterSqlIntegrationTests|FullyQualifiedName~TeambegeleidingImportRequestLimitTests|FullyQualifiedName~SqlServerPouleSpeelschemaIntegrationTests|FullyQualifiedName~SqlServerTeamSpeeldagIntegrationTests"
+              --filter "FullyQualifiedName~SqlServerSeizoenIntegrationTests|FullyQualifiedName~SqlServerHisRetentieIntegrationTests|FullyQualifiedName~SqlFeedbackStoreIntegrationTests|FullyQualifiedName~SqlTeambegeleidingInzageStoreIntegrationTests|FullyQualifiedName~AdminSettingsFieldContractTests|FullyQualifiedName~AdminVeldBeschikbaarheidConflictIntegrationTests|FullyQualifiedName~AdminEmailLogStatusCountsIntegrationTests|FullyQualifiedName~AutoPlanExactApplyIntegrationTests|FullyQualifiedName~TeamCanonicalisatieAliasStateIntegrationTests|FullyQualifiedName~SqlServerLeeftijdNormalisatieSqlIntegrationTests|FullyQualifiedName~SqlServerSyncStagingLeaseIntegrationTests|FullyQualifiedName~SqlServerSyncJobsRepositoryIntegrationTests|FullyQualifiedName~SqlServerSyncSeasonRolloverIntegrationTests|FullyQualifiedName~SqlServerPlannerViewIntegrationTests|FullyQualifiedName~SqlSportlinkPublicMatchIdRepositoryIntegrationTests|FullyQualifiedName~TeamContactDoorstuurPersistentieIntegrationTests|FullyQualifiedName~SqlAfzenderTeamBronIntegrationTests|FullyQualifiedName~PlannerSpeeltijdenLeesPadIntegrationTests|FullyQualifiedName~SqlServerProgrammaPlafondSyncIntegrationTests|FullyQualifiedName~SqlServerVeldplannerBlokStoreIntegrationTests|FullyQualifiedName~SqlServerTeamRoosterPoortIntegrationTests|FullyQualifiedName~SqlServerTeamKenmerkenIntegrationTests|FullyQualifiedName~SqlServerTeamFaseKetenTests|FullyQualifiedName~TeamFaseSyncRepositoryTests|FullyQualifiedName~BerichtPipelineTeamroosterSqlIntegrationTests|FullyQualifiedName~TeambegeleidingImportRequestLimitTests|FullyQualifiedName~SqlServerPouleSpeelschemaIntegrationTests|FullyQualifiedName~SqlServerTeamSpeeldagIntegrationTests"
 
       - name: Container opruimen
         if: always()
@@ -1472,11 +1475,21 @@ jobs:
           ./scripts/ci/check-rls-enabled.sh
 
           psql -v ON_ERROR_STOP=1 -c "ALTER TABLE his.matches DISABLE ROW LEVEL SECURITY;"
-          if ./scripts/ci/check-rls-enabled.sh; then
+          rls_status=0
+          rls_uitvoer=$(./scripts/ci/check-rls-enabled.sh 2>&1) || rls_status=$?
+          if [ "$rls_status" -eq 0 ]; then
             echo "::error::check-rls-enabled.sh bleef groen terwijl his.matches geen RLS had (#1698): de guard bewaakt his niet."
             exit 1
           fi
-          echo "Negatieve controle geslaagd: de guard wordt rood op een his-tabel zonder RLS."
+
+          verwachte_fout='::error::Tabellen zonder Row-Level Security (AGENTS.md, Supabase #1198): his.matches'
+          guard_fouten=$(printf '%s\n' "$rls_uitvoer" | grep '^::error::' || true)
+          if [ "$rls_status" -ne 1 ] || [ "$guard_fouten" != "$verwachte_fout" ]; then
+            printf '%s\n' "$rls_uitvoer" | sed 's/^/RLS-guard | /'
+            echo "::error::Onverwachte uitkomst van de negatieve RLS-controle (#1698), exitcode $rls_status."
+            exit 1
+          fi
+          echo "Negatieve controle geslaagd: de RLS-guard wees precies his.matches af."
 
           POSTGRES_CONNECTION_STRING="$CONN" dotnet run --project Database.Postgres.Cli/Database.Postgres.Cli.csproj --configuration Release -- --ensure-his-tables
           ./scripts/ci/check-rls-enabled.sh

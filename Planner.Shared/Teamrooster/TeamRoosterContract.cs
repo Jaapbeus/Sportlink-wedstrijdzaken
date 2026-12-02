@@ -22,7 +22,7 @@ public sealed class TeamRoosterResponse
     public string? Categorie { get; set; }
     public bool CategorieIsStandaard { get; set; }
 
-    /// <summary>standaard | handmatig. Een leeg veld is B (standaard), ook als Sportlink "A-cat" meldt (eigenaarsbesluit).</summary>
+    /// <summary>standaard | handmatig | sportlink | knvb. Standaard B is een terugval bij ontbrekend bewijs.</summary>
     public string? CategorieBron { get; set; }
 
     /// <summary>
@@ -139,11 +139,69 @@ public sealed class TeamRoosterSnipperdagDto
 /// <summary>Eén rij van <c>GET api/beheer/teams/kenmerken</c>: categorie en snipperdagvlag per team.</summary>
 public sealed class TeamKenmerkDto
 {
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? KalenderRegio { get; set; }
     public int TeamId { get; set; }
     public string Teamnaam { get; set; } = "";
     public string? LeeftijdsCategorie { get; set; }
 
-    /// <summary>A | B | null (null telt als B, standaard).</summary>
+    /// <summary>De opgeslagen handmatige keuze voor het seizoen of de bestaande algemene A/B-keuze.</summary>
     public string? Categorie { get; set; }
+    public string? CategorieKeuze { get; set; }
+    public string? RegioKeuze { get; set; }
+    public string? EffectieveCategorie { get; set; }
+    public string? CategorieBron { get; set; }
+    public string? EffectieveRegio { get; set; }
+    public string? RegioBron { get; set; }
+    public bool TeControleren { get; set; }
+    public TeamFaseIndelingDto? ActieveIndeling { get; set; }
+    public List<TeamFaseIndelingDto> Historie { get; set; } = [];
     public bool SnipperdagGebruikt { get; set; }
+}
+
+public sealed class TeamFaseIndelingDto
+{
+    public string DeelnameSleutel { get; set; } = "";
+    public int Versie { get; set; }
+    public long? PouleCode { get; set; }
+    public string? Competitie { get; set; }
+    public string? Klasse { get; set; }
+    public string? Poule { get; set; }
+    public int? Fase { get; set; }
+    public string? Reeks { get; set; }
+    public string? Categorie { get; set; }
+    public string? CategorieBron { get; set; }
+    public string? OrganiserendDistrict { get; set; }
+    public string? KalenderRegio { get; set; }
+    public string? RegioBron { get; set; }
+    public bool Definitief { get; set; }
+    public DateOnly? EersteDuel { get; set; }
+    public DateOnly? LaatsteDuel { get; set; }
+    public long? Wedstrijdcode { get; set; }
+    public DateTimeOffset GeldigVanafUtc { get; set; }
+    public DateTimeOffset? GeldigTotUtc { get; set; }
+    public bool Vervangen { get; set; }
+}
+
+public sealed class TeamFaseKeuzeAanvraag
+{
+    public string? Seizoen { get; set; }
+    public string? CategorieKeuze { get; set; }
+    public string? Categorie { get; set; }
+    public string? RegioKeuze { get; set; }
+    public string? KalenderRegio { get; set; }
+}
+
+public sealed class TeamKenmerkenOverzicht
+{
+    public string? Seizoen { get; set; }
+    public string? ClubRegio { get; set; }
+    public List<string> Seizoenen { get; set; } = [];
+    public List<TeamKenmerkDto> Teams { get; set; } = [];
+}
+
+public static class KnvbKalenderRegios
+{
+    public static readonly IReadOnlyList<string> Alle =
+        ["West", "Noord", "Oost", "Zuid", "Landelijk", "LandelijkJeugd"];
 }

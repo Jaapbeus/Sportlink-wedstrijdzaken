@@ -100,6 +100,10 @@ public static class TeamRoosterEndpointCore
         {
             error = vraag.TeamId is { } id && vraag.TeamNaam is null ? $"Team met id {id} niet gevonden." : $"Team '{vraag.TeamNaam}' niet gevonden.",
         }),
+        TeamRoosterUitkomstSoort.WedstrijdNietEenduidig => new ConflictObjectResult(new
+        {
+            error = "De gekozen wedstrijd hoort niet eenduidig bij een seizoen of competitie-indeling."
+        }),
         TeamRoosterUitkomstSoort.GeenSeizoen => new NotFoundObjectResult(new { error = GeenSeizoenMelding }),
         _ => new OkObjectResult(TeamRoosterResponseMapping.Van(uitkomst.Resultaat!)),
     };

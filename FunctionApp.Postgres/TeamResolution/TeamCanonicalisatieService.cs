@@ -56,7 +56,10 @@ internal static class TeamCanonicalisatieService
     /// </para>
     /// </summary>
     internal readonly record struct CanonicalisatieResultaat(
-        int Teams, int SleutelsBijgewerkt, int DubbelenOpgeruimd);
+        int Teams, int SleutelsBijgewerkt, int DubbelenOpgeruimd)
+    {
+        public int Fouten { get; init; }
+    }
 
     internal static async Task<CanonicalisatieResultaat> RefreshAsync(
         string connectionString, string clubCode, ILogger log)
@@ -71,54 +74,15 @@ internal static class TeamCanonicalisatieService
             return default;
         }
 
-        // Groepeer op genormaliseerde sleutel: dit is de ontdubbelingsstap.
-        var groepen = new Dictionary<string, List<HisTeamRow>>(StringComparer.Ordinal);
-        foreach (var rij in rijen)
-        {
-            var sleutel = TeamNaamNormalisatie.NormaliseerVoorVergelijking(rij.Teamnaam, clubCode);
-            if (sleutel.Length == 0) continue;
-
-            if (!groepen.TryGetValue(sleutel, out var lijst))
-                groepen[sleutel] = lijst = [];
-            lijst.Add(rij);
-        }
-
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
 
-        // Eerst de opgeslagen sleutels in lijn brengen met de huidige normalisatieregels — zie
-        // MigreerSleuteldriftAsync voor waarom dit vóór de upserts moet.
-        var (sleutelsBijgewerkt, dubbelenOpgeruimd) = await MigreerSleuteldriftAsync(conn, clubCode, log);
-
-        int teams = 0, fouten = 0;
-
-        foreach (var (sleutel, groep) in groepen)
-        {
-            try
-            {
-                await UpsertTeamAsync(conn, clubCode, sleutel, groep);
-                teams++;
-            }
-            catch (Exception ex)
-            {
-                // Eén onverwachte teamnaam mag nooit de hele canonicalisatie stilzetten.
-                fouten++;
-                log.LogError(ex, "TEAMS CANONICALISATIE - team met sleutel {Sleutel} overgeslagen", sleutel);
-            }
-        }
-
-        var gedeactiveerd = await DeactiveerOntbrekendeTeamsAsync(conn, clubCode, groepen.Keys);
-        var (aliassen, onbekend) = await RegistreerBronSchrijfwijzenAsync(conn, clubCode, log);
-
-        log.LogInformation(
-            "TEAMS CANONICALISATIE - {Teams} canonieke teams uit {Rijen} his.teams-rijen, "
-            + "{Aliassen} bronschrijfwijzen gekoppeld, {Onbekend} niet herleidbaar "
-            + "({Gedeactiveerd} gedeactiveerd, {Fouten} overgeslagen, {SleutelsBijgewerkt} sleutels "
-            + "gemigreerd, {DubbelenOpgeruimd} dubbele schrijfwijzen samengevoegd) voor club {ClubCode}",
-            teams, rijen.Count, aliassen, onbekend, gedeactiveerd, fouten,
-            sleutelsBijgewerkt, dubbelenOpgeruimd, clubCode);
-
-        return new CanonicalisatieResultaat(teams, sleutelsBijgewerkt, dubbelenOpgeruimd);
+        var resultaat = await TeamCanonicalisatieRun.VerwerkAsync(rijen, clubCode, log,
+            () => MigreerSleuteldriftAsync(conn, clubCode, log),
+            (sleutel, groep) => UpsertTeamAsync(conn, clubCode, sleutel, groep),
+            sleutels => DeactiveerOntbrekendeTeamsAsync(conn, clubCode, sleutels),
+            () => RegistreerBronSchrijfwijzenAsync(conn, clubCode, log));
+        return new(resultaat.Teams, resultaat.SleutelsBijgewerkt, resultaat.DubbelenOpgeruimd) { Fouten = resultaat.Fouten };
     }
 
     /// <summary>
@@ -147,28 +111,10 @@ internal static class TeamCanonicalisatieService
         NpgsqlConnection conn, string clubCode, ILogger log)
     {
         var rijen = await LoadTeamRowsAsync(conn, clubCode);
-        var doelen = BerekenSleutelMigratieDoelen(rijen, clubCode);
-
-        if (doelen.All(IsOngewijzigd))
-            return (0, 0);
-
-        int bijgewerkt = 0, opgeruimd = 0;
-
-        foreach (var groep in doelen.GroupBy(r => r.NieuweSleutel, StringComparer.Ordinal))
-        {
-            var (groepBijgewerkt, groepOpgeruimd) = await VerwerkSleutelGroepAsync(conn, clubCode, groep, log);
-            bijgewerkt += groepBijgewerkt;
-            opgeruimd += groepOpgeruimd;
-        }
-
-        // Aliassen met bron='Sync' worden verderop toch bijgewerkt, maar geleerde en handmatig
-        // toegevoegde aliassen niet. Zonder deze stap blijft hun genormaliseerde kolom naar de oude
-        // regels verwijzen en vindt de resolver ze alleen nog op de exacte ruwe tekst.
-        var aliasBijgewerkt = await MigreerAliasSleutelsAsync(conn, clubCode);
-        if (aliasBijgewerkt > 0)
-            log.LogInformation("TEAMS CANONICALISATIE - {Aantal} aliassleutels gemigreerd", aliasBijgewerkt);
-
-        return (bijgewerkt, opgeruimd);
+        return await TeamSleutelMigratie.VerwerkAsync(rijen, clubCode, log,
+            (van, naar) => VoegTeamsSamenAsync(conn, clubCode, van, naar),
+            winnaar => WerkTeamsleutelBijAsync(conn, winnaar),
+            () => MigreerAliasSleutelsAsync(conn, clubCode));
     }
 
     private static async Task<List<(int TeamId, string Teamnaam, string OudeSleutel, int? OudeLeeftijd, int? OudTeamNummer)>> LoadTeamRowsAsync(
@@ -187,61 +133,20 @@ internal static class TeamCanonicalisatieService
         return rijen;
     }
 
-    // LeeftijdNummer/TeamNummer worden hier meegenomen omdat ze uit dezelfde normalisatie komen:
-    // een sleutel zonder streepje leverde geen ontleding op, dus stonden ze op NULL — en dan geeft
-    // FindKandidatenAsync nul kandidaten en valt het hele kandidaten-/disambiguatiepad stil.
-    private static List<SleutelMigratieDoel> BerekenSleutelMigratieDoelen(
-        List<(int TeamId, string Teamnaam, string OudeSleutel, int? OudeLeeftijd, int? OudTeamNummer)> rijen,
-        string clubCode)
+    private static async Task VoegTeamsSamenAsync(NpgsqlConnection conn, string clubCode, int van, int naar)
     {
-        return rijen
-            .Select(r =>
-            {
-                var componenten = TeamNaamNormalisatie.Parse(r.Teamnaam, clubCode);
-                return new SleutelMigratieDoel(r.TeamId, r.Teamnaam, r.OudeSleutel, r.OudeLeeftijd, r.OudTeamNummer,
-                    TeamNaamNormalisatie.NormaliseerVoorVergelijking(r.Teamnaam, clubCode),
-                    componenten?.LeeftijdNummer,
-                    componenten?.TeamNummer);
-            })
-            .Where(r => r.NieuweSleutel.Length > 0)
-            .ToList();
+        await using var transactie = await conn.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        await Sync.TeamFaseSyncRepository.VerplaatsTeamAsync(conn, transactie, clubCode, van, naar);
+        await HangAliassenOmAsync(conn, transactie, clubCode, van, naar);
+        await using var deleteCmd = new NpgsqlCommand(
+            "DELETE FROM public.teams WHERE teamid = @teamid", conn, transactie);
+        deleteCmd.Parameters.AddWithValue("teamid", van);
+        await deleteCmd.ExecuteNonQueryAsync();
+        await transactie.CommitAsync();
     }
 
-    private static bool IsOngewijzigd(SleutelMigratieDoel r)
-        => r.OudeSleutel == r.NieuweSleutel
-           && r.OudeLeeftijd == r.NieuweLeeftijd
-           && r.OudTeamNummer == r.NieuwTeamNummer;
-
-    private static async Task<(int Bijgewerkt, int Opgeruimd)> VerwerkSleutelGroepAsync(
-        NpgsqlConnection conn, string clubCode,
-        IGrouping<string, SleutelMigratieDoel> groep,
-        ILogger log)
+    private static async Task WerkTeamsleutelBijAsync(NpgsqlConnection conn, SleutelMigratieDoel winnaar)
     {
-        // De rij die deze sleutel al heeft is de winnaar: dan hoeft er niets te verschuiven.
-        // Anders de oudste rij, zodat de uitkomst deterministisch is.
-        var kandidaten = groep.ToList();
-        var winnaar = kandidaten.FirstOrDefault(
-            r => r.OudeSleutel == r.NieuweSleutel,
-            kandidaten.OrderBy(r => r.TeamId).First());
-
-        int opgeruimd = 0;
-        foreach (var verliezer in kandidaten.Where(r => r.TeamId != winnaar.TeamId))
-        {
-            await HangAliassenOmAsync(conn, clubCode, verliezer.TeamId, winnaar.TeamId);
-            await using var deleteCmd = new NpgsqlCommand(
-                "DELETE FROM public.teams WHERE teamid = @teamid", conn);
-            deleteCmd.Parameters.AddWithValue("teamid", verliezer.TeamId);
-            await deleteCmd.ExecuteNonQueryAsync();
-            opgeruimd++;
-
-            log.LogInformation(
-                "TEAMS CANONICALISATIE - dubbele schrijfwijze '{Dubbel}' samengevoegd met '{Winnaar}' "
-                + "(sleutel {Sleutel})", verliezer.Teamnaam, winnaar.Teamnaam, winnaar.NieuweSleutel);
-        }
-
-        if (IsOngewijzigd(winnaar))
-            return (0, opgeruimd);
-
         await using var updateCmd = new NpgsqlCommand(@"
             UPDATE public.teams
                SET teamnaamgenormaliseerd = @nieuwesleutel,
@@ -254,14 +159,6 @@ internal static class TeamCanonicalisatieService
         updateCmd.Parameters.AddWithValue("teamnummer", (object?)winnaar.NieuwTeamNummer ?? DBNull.Value);
         updateCmd.Parameters.AddWithValue("teamid", winnaar.TeamId);
         await updateCmd.ExecuteNonQueryAsync();
-
-        log.LogInformation(
-            "TEAMS CANONICALISATIE - sleutel gemigreerd voor '{Teamnaam}': {Oud} → {Nieuw} "
-            + "(leeftijd={Leeftijd}, teamnummer={TeamNummer})",
-            winnaar.Teamnaam, winnaar.OudeSleutel, winnaar.NieuweSleutel,
-            winnaar.NieuweLeeftijd, winnaar.NieuwTeamNummer);
-
-        return (1, opgeruimd);
     }
 
     /// <summary>
@@ -270,7 +167,7 @@ internal static class TeamCanonicalisatieService
     /// twee losse commando's in dezelfde volgorde — functioneel identiek.
     /// </summary>
     private static async Task HangAliassenOmAsync(
-        NpgsqlConnection conn, string clubCode, int vanTeamId, int naarTeamId)
+        NpgsqlConnection conn, NpgsqlTransaction transactie, string clubCode, int vanTeamId, int naarTeamId)
     {
         // Een alias die al naar de winnaar wijst zou de unique index op (clubcode, upper(ruwetekst))
         // schenden; die kan weg, want hij is dan letterlijk dubbel.
@@ -279,7 +176,7 @@ internal static class TeamCanonicalisatieService
              WHERE a.clubcode = @clubcode AND a.teamid = @vanteamid
                AND EXISTS (SELECT 1 FROM public.teamaliassen b
                             WHERE b.clubcode = @clubcode AND b.teamid = @naarteamid
-                              AND UPPER(b.ruwetekst) = UPPER(a.ruwetekst))", conn))
+                              AND UPPER(b.ruwetekst) = UPPER(a.ruwetekst))", conn, transactie))
         {
             deleteCmd.Parameters.AddWithValue("clubcode", clubCode);
             deleteCmd.Parameters.AddWithValue("vanteamid", vanTeamId);
@@ -290,7 +187,7 @@ internal static class TeamCanonicalisatieService
         await using var updateCmd = new NpgsqlCommand(@"
             UPDATE public.teamaliassen
                SET teamid = @naarteamid, mta_modified = NOW()
-             WHERE clubcode = @clubcode AND teamid = @vanteamid", conn);
+             WHERE clubcode = @clubcode AND teamid = @vanteamid", conn, transactie);
         updateCmd.Parameters.AddWithValue("clubcode", clubCode);
         updateCmd.Parameters.AddWithValue("vanteamid", vanTeamId);
         updateCmd.Parameters.AddWithValue("naarteamid", naarTeamId);
@@ -343,7 +240,7 @@ internal static class TeamCanonicalisatieService
     /// worden alleen geteld.
     /// </para>
     /// </summary>
-    private static async Task<(int Gekoppeld, int Onbekend)> RegistreerBronSchrijfwijzenAsync(
+    private static async Task<(int Gekoppeld, int Onbekend, int Fouten)> RegistreerBronSchrijfwijzenAsync(
         NpgsqlConnection conn, string clubCode, ILogger log)
     {
         var schrijfwijzen = new List<string>();
@@ -364,38 +261,8 @@ internal static class TeamCanonicalisatieService
                 schrijfwijzen.Add(reader.GetString(0).Trim());
         }
 
-        int gekoppeld = 0;
-        var onbekend = new List<string>();
-
-        foreach (var ruweTekst in schrijfwijzen)
-        {
-            var sleutel = TeamNaamNormalisatie.NormaliseerVoorVergelijking(ruweTekst, clubCode);
-            if (sleutel.Length == 0) continue;
-
-            try
-            {
-                if (await UpsertBronAliasAsync(conn, clubCode, ruweTekst, sleutel))
-                    gekoppeld++;
-                else
-                    onbekend.Add(ruweTekst);
-            }
-            catch (Exception ex)
-            {
-                onbekend.Add(ruweTekst);
-                log.LogError(ex, "TEAMS CANONICALISATIE - bronschrijfwijze overgeslagen (sleutel {Sleutel})", sleutel);
-            }
-        }
-
-        if (onbekend.Count > 0)
-        {
-            // Teamnamen zijn geen persoonsgegevens, maar de lijst wordt begrensd zodat een
-            // onverwacht grote bronset de logs niet volloopt.
-            log.LogInformation(
-                "TEAMS CANONICALISATIE - {Aantal} schrijfwijzen niet herleidbaar tot een clubteam: {Voorbeelden}",
-                onbekend.Count, string.Join(", ", onbekend.Take(15)));
-        }
-
-        return (gekoppeld, onbekend.Count);
+        return await TeamCanonicalisatieRun.RegistreerSchrijfwijzenAsync(schrijfwijzen, clubCode,
+            (tekst, sleutel) => UpsertBronAliasAsync(conn, clubCode, tekst, sleutel), log);
     }
 
     /// <summary>
@@ -459,10 +326,10 @@ internal static class TeamCanonicalisatieService
         return await cmd.ExecuteScalarAsync() is not null;
     }
 
-    private static async Task<List<HisTeamRow>> LoadHisTeamsAsync(string connectionString, string clubCode)
+    private static async Task<List<CanoniekeTeamBron>> LoadHisTeamsAsync(string connectionString, string clubCode)
     {
         // Gegroepeerd per (teamnaam, teamsoort) in plaats van MAX(teamsoort) — #1785, zie TeamSoortBeleid.
-        var resultaten = new List<HisTeamRow>();
+        var resultaten = new List<CanoniekeTeamBron>();
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(@"
@@ -482,7 +349,7 @@ internal static class TeamCanonicalisatieService
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
-            resultaten.Add(new HisTeamRow(
+            resultaten.Add(new CanoniekeTeamBron(
                 reader.GetString(0).Trim(),
                 reader.IsDBNull(1) ? null : reader.GetString(1),
                 reader.IsDBNull(2) ? null : reader.GetString(2),
@@ -492,7 +359,7 @@ internal static class TeamCanonicalisatieService
     }
 
     private static async Task UpsertTeamAsync(
-        NpgsqlConnection conn, string clubCode, string sleutel, List<HisTeamRow> groep)
+        NpgsqlConnection conn, string clubCode, string sleutel, List<CanoniekeTeamBron> groep)
     {
         // Alleen-lokaal ⇒ inactief, ook bij ON CONFLICT DO UPDATE (#1785).
         var (gekozen, isActief) = TeamSoortBeleid.KiesCanoniek(groep, r => r.Teamsoort);
@@ -561,10 +428,4 @@ internal static class TeamCanonicalisatieService
 
         return teDeactiveren.Count;
     }
-
-    private sealed record HisTeamRow(string Teamnaam, string? BkTeams, string? LeeftijdsCategorie, string? Teamsoort);
-
-    private readonly record struct SleutelMigratieDoel(
-        int TeamId, string Teamnaam, string OudeSleutel, int? OudeLeeftijd, int? OudTeamNummer,
-        string NieuweSleutel, int? NieuweLeeftijd, int? NieuwTeamNummer);
 }

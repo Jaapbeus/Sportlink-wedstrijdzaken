@@ -1,0 +1,54 @@
+@using Planner.Shared.Teamrooster
+
+@if (Overzicht is not null)
+{
+    <details class="mb-3">
+        <summary>Dekking van de teamindelingen (@Overzicht.Teams.Count)</summary>
+        <table class="table table-sm">
+            <thead><tr><th>Kenmerk</th><th>Bepaald uit bron</th><th>Handmatig gelijk</th><th>Handmatig afwijkend</th><th>Bron ontbreekt</th></tr></thead>
+            <tbody>
+                @foreach (var veld in _dekking)
+                {
+                    <tr><th scope="row">@veld.Naam</th><td>@veld.Bekend</td><td>@veld.HandmatigGelijk</td><td>@veld.HandmatigAfwijkend</td><td>@veld.Onbekend</td></tr>
+                }
+            </tbody>
+        </table>
+    </details>
+}
+@if (_voorstellen.Count > 0)
+{
+    <details class="mb-3">
+        <summary>Bestaande waarden uit Sportlink laten volgen (@_voorstellen.Count teams)</summary>
+        <p>Deze opgeslagen waarden komen overeen met de gepubliceerde indeling. Kies welke waarden bij een volgende fase mogen meeveranderen.</p>
+        <div class="d-flex gap-2 mb-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@GeblokkeerdeInvoer" @onclick="SelecteerAlle">Alles selecteren</button>
+            <button type="button" class="btn btn-outline-secondary btn-sm" disabled="@GeblokkeerdeInvoer" @onclick="WisSelectie">Selectie wissen</button>
+        </div>
+        <table class="table table-sm">
+            <thead><tr><th>Team</th><th>Categorie volgen</th><th>Kalender volgen</th></tr></thead>
+            <tbody>
+            @foreach (var (team, rij) in _voorstellen)
+            {
+                <tr @key="rij.TeamId">
+                    <td>@team</td>
+                    <td>@if (rij.Categorie is not null)
+                    {
+                        <label><input type="checkbox" aria-label="Categorie volgen voor @team" disabled="@GeblokkeerdeInvoer" checked="@_categorie.Contains(rij.TeamId)" @onchange="e => Kies(_categorie, rij.TeamId, e)" /> @rij.Categorie</label>
+                    }</td>
+                    <td>@if (rij.KalenderRegio is not null)
+                    {
+                        <label><input type="checkbox" aria-label="Kalender volgen voor @team" disabled="@GeblokkeerdeInvoer" checked="@_regio.Contains(rij.TeamId)" @onchange="e => Kies(_regio, rij.TeamId, e)" /> @rij.KalenderRegio</label>
+                    }</td>
+                </tr>
+            }
+            </tbody>
+        </table>
+        <button type="button" class="btn btn-primary" disabled="@(GeblokkeerdeInvoer || _categorie.Count + _regio.Count == 0)" @onclick="OpslaanAsync">
+            Sportlink volgen voor selectie (@(_categorie.Count + _regio.Count) waarden)
+        </button>
+    </details>
+}
+@if (_melding is not null)
+{
+    <p role="status">@_melding</p>
+}

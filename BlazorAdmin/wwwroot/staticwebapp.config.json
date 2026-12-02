@@ -25,6 +25,7 @@
       "/api/*",
       "/_framework/*",
       "/_content/*",
+      "/knvb-speeldagenkalenders/*",
       "/css/*",
       "/js/*",
       "/lib/*",

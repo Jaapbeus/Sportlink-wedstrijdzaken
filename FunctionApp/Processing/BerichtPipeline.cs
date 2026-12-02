@@ -90,26 +90,11 @@ public static partial class BerichtPipeline
 
     // ── Private helpers ──
 
-    /// <summary>
-    /// De KNVB-regio als de KNVB-kalender als bijlage meegaat (#561/#2032): alleen met een ingestelde
-    /// <c>knvbStandaardRegio</c>, de PDF-bijlage-instelling aan en een (toekomstig) seizoen in <c>dbo.ClubSeason</c>;
-    /// anders <c>null</c>. Nooit een regio gokken of hardcoden.
-    /// </summary>
-    private static async Task<string?> KnvbBijlageRegioAsync(ClubAppSettingsSnapshot? clubSettings, string? clubCode, ILogger log)
+    private static bool KnvbBijlageIngeschakeld(ClubAppSettingsSnapshot? clubSettings)
     {
-        var regio = clubSettings != null ? clubSettings.KnvbStandaardRegio : SystemUtilities.AppSettings.GetSetting("knvbStandaardRegio");
-        var raw = clubSettings == null ? SystemUtilities.AppSettings.GetSetting("knvbPdfBijlageIngeschakeld") : null;
-        var bijlageAan = clubSettings != null
-            ? clubSettings.KnvbPdfBijlageIngeschakeld ?? false
-            : !(string.IsNullOrWhiteSpace(raw) || raw == "0" || string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase));
-        if (string.IsNullOrWhiteSpace(regio) || !bijlageAan)
-        {
-            log.LogInformation("VERZET-ZONDER-DATUM - geen knvbStandaardRegio ingesteld of KNVB-PDF-bijlage staat uit; geen bijlage");
-            return null;
-        }
-
-        var seizoen = await SystemUtilities.SeasonHelper.GetCurrentKnvbSeizoenAsync(log, clubCode);
-        return string.IsNullOrWhiteSpace(seizoen) ? null : regio;
+        if (clubSettings is not null) return clubSettings.KnvbPdfBijlageIngeschakeld ?? false;
+        var raw = SystemUtilities.AppSettings.GetSetting("knvbPdfBijlageIngeschakeld");
+        return !(string.IsNullOrWhiteSpace(raw) || raw == "0" || string.Equals(raw, "false", StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>

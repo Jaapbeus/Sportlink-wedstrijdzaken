@@ -46,7 +46,9 @@ public static class ModelDatum
     /// zo'n lijst niet meer voor; de invariant blijft hier staan). Leeg betekent "datum onbekend".
     /// </summary>
     public static List<string> VoorBeschikbaarheid(IReadOnlyList<string> alleDatums, string? modelDatum)
-        => Normaliseer(alleDatums.Count > 0 ? alleDatums : new[] { modelDatum });
+        => alleDatums.Count > 0
+            ? Normaliseer(alleDatums)
+            : Normaliseer(new[] { modelDatum });
 }
 
 /// <summary>De door <see cref="ModelDatum.Grens"/> gevalideerde datumvelden van een classificatie.</summary>

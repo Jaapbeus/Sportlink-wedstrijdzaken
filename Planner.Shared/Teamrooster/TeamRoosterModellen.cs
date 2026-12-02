@@ -21,7 +21,10 @@ public enum WedstrijdStatus { Gepland, Afgelast, Gestaakt, Gespeeld }
 public sealed record RoosterWedstrijd(
     long? Wedstrijdcode, DateOnly Datum, TimeOnly? Aanvang, ThuisUit ThuisUit, string Tegenstander,
     WedstrijdSoort Soort, WedstrijdStatus Status, string? Competitie, string? Klasse, string? Poule,
-    string? Veld, string? Accommodatie, string? Omschrijving, bool ZelfGepland);
+    string? Veld, string? Accommodatie, string? Omschrijving, bool ZelfGepland)
+{
+    public long? PouleCode { get; init; }
+}
 
 /// <summary>Een seizoen van de club; <paramref name="Naam"/> in de vorm "2026/2027".</summary>
 public sealed record SeizoenPeriode(string Naam, DateOnly Van, DateOnly TotEnMet);
@@ -102,6 +105,9 @@ public sealed record TeamRoosterInvoer
 
     /// <summary>De wedstrijd waarvoor een nieuwe datum wordt gezocht; null = alleen bezetting tonen.</summary>
     public long? GekozenWedstrijdcode { get; init; }
+    public CompetitieFase? GekozenIndeling { get; init; }
+    public string? GekozenCompetitie { get; init; }
+    public string? GekozenKlasse { get; init; }
 
     /// <summary>Uitkomsten van de bestaande beschikbaarheidscheck, per datum, door de tier aangeleverd.</summary>
     public IReadOnlyDictionary<DateOnly, VeldUitkomst> VeldUitkomsten { get; init; } = new Dictionary<DateOnly, VeldUitkomst>();

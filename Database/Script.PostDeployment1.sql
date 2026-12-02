@@ -5010,3 +5010,159 @@ BEGIN
     PRINT 'dbo.PouleSpeelschema aangemaakt.';
 END
 GO
+
+-- #2052: teamregio per seizoen en brongegevens voor Oost, senioren B schema 12.
+IF OBJECT_ID('dbo.TeamKalenderRegio', 'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[TeamKalenderRegio] (
+        [ClubCode] NVARCHAR(20) NOT NULL,
+        [TeamId] INT NOT NULL,
+        [Seizoen] VARCHAR(9) NOT NULL,
+        [Regio] VARCHAR(20) NOT NULL,
+        CONSTRAINT [PK_TeamKalenderRegio] PRIMARY KEY ([ClubCode], [TeamId], [Seizoen]),
+        CONSTRAINT [FK_TeamKalenderRegio_Teams] FOREIGN KEY ([TeamId]) REFERENCES [dbo].[Teams] ([TeamId]) ON DELETE CASCADE,
+        CONSTRAINT [CK_TeamKalenderRegio_Regio] CHECK ([Regio] IN ('West','Oost','Noord','Zuid','Landelijk','LandelijkJeugd'))
+    );
+END
+GO
+
+INSERT INTO dbo.KnvbKalenderSpoorDag (Seizoen,Regio,Spoor,Datum,Dagtype,Fase)
+SELECT v.Seizoen,v.Regio,v.Spoor,v.Datum,v.Dagtype,NULL
+FROM (VALUES
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-08-15', 'Vrij'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-08-22', 'Vrij'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-08-29', 'Beker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-09-05', 'Beker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-09-12', 'Beker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-09-19', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-09-26', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-03', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-10', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-17', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-24', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-10-31', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-11-07', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-11-14', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-11-21', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-11-28', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-12-05', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-12-12', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2026-12-19', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-01-09', 'Vrij'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-01-16', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-01-23', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-01-30', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-02-06', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-02-13', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-02-20', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-02-27', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-06', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-13', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-20', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-27', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-03-29', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-04-03', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-04-10', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-04-17', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-04-24', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-01', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-08', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-15', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-17', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-22', 'Competitie'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-05-29', 'InhaalOfBeker'),
+    ('2026/2027', 'Oost', 'senioren-b-schema12', '2027-06-05', 'InhaalOfBeker')
+) v(Seizoen,Regio,Spoor,Datum,Dagtype)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.KnvbKalenderSpoorDag d WHERE d.Seizoen=v.Seizoen AND d.Regio=v.Regio AND d.Spoor=v.Spoor AND d.Datum=v.Datum);
+GO
+
+IF NOT EXISTS (SELECT 1 FROM dbo.KnvbKalenderVersie WHERE Seizoen='2026/2027' AND Regio='Oost' AND Spoor='senioren-b-schema12')
+    INSERT INTO dbo.KnvbKalenderVersie (Seizoen,Regio,Spoor,Status,Startdatum,Bronversie) VALUES
+    ('2026/2027','Oost','senioren-b-schema12','concept','2026-09-19','KNVB Oost 2026/2027, senioren categorie B schema 12');
+GO
+
+-- #2052: volledige bronvergelijking (43 datums) en eigenaarssteekproef op 1 december 2026:
+-- 19 dec. inhaal/beker, 9 jan. vrij, 24 apr. competitie en pinkstermaandag 17 mei inhaal/beker.
+UPDATE dbo.KnvbKalenderVersie
+SET status='gecontroleerd', gecontroleerdop='2026-12-01'
+WHERE seizoen='2026/2027' AND regio='Oost' AND spoor='senioren-b-schema12' AND status='concept';
+GO
+
+-- #2063: competitie-indeling en bronkeuze per seizoen.
+IF OBJECT_ID('dbo.TeamFaseIndeling', 'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[TeamFaseIndeling] (
+        [ClubCode] NVARCHAR(20) NOT NULL,
+        [TeamId] INT NOT NULL,
+        [Seizoen] VARCHAR(9) NOT NULL,
+        [DeelnameSleutel] VARCHAR(64) NOT NULL,
+        [Versie] INT NOT NULL,
+        [TeamCode] BIGINT NOT NULL,
+        [PouleCode] BIGINT NULL,
+        [Competitie] NVARCHAR(200) NULL,
+        [Klasse] NVARCHAR(200) NULL,
+        [Poule] NVARCHAR(50) NULL,
+        [Fase] INT NULL,
+        [Reeks] VARCHAR(16) NULL,
+        [Categorie] VARCHAR(1) NULL,
+        [CategorieBron] VARCHAR(16) NOT NULL,
+        [OrganiserendDistrict] NVARCHAR(100) NULL,
+        [KalenderRegio] VARCHAR(20) NULL,
+        [RegioBron] VARCHAR(16) NOT NULL,
+        [Definitief] BIT NOT NULL,
+        [EersteDuel] DATE NULL,
+        [LaatsteDuel] DATE NULL,
+        [Wedstrijdcode] BIGINT NULL,
+        [Wedstrijdnummer] BIGINT NULL,
+        [GeldigVanafUtc] DATETIME2 NOT NULL,
+        [GeldigTotUtc] DATETIME2 NULL,
+        [Signatuur] VARCHAR(64) NOT NULL,
+        CONSTRAINT [PK_TeamFaseIndeling] PRIMARY KEY ([ClubCode], [TeamId], [Seizoen], [DeelnameSleutel], [Versie]),
+        CONSTRAINT [FK_TeamFaseIndeling_Teams] FOREIGN KEY ([TeamId]) REFERENCES [dbo].[Teams]([TeamId]) ON DELETE CASCADE,
+        CONSTRAINT [CK_TeamFaseIndeling_Categorie] CHECK ([Categorie] IN ('A','B')),
+        CONSTRAINT [CK_TeamFaseIndeling_CategorieBron] CHECK ([CategorieBron] IN ('sportlink','knvb','onbekend','conflict')),
+        CONSTRAINT [CK_TeamFaseIndeling_RegioBron] CHECK ([RegioBron] IN ('sportlink','knvb','onbekend'))
+    );
+END
+GO
+
+IF OBJECT_ID('dbo.TeamFaseKeuze', 'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[TeamFaseKeuze] (
+        [ClubCode] NVARCHAR(20) NOT NULL,
+        [TeamId] INT NOT NULL,
+        [Seizoen] VARCHAR(9) NOT NULL,
+        [CategorieKeuze] VARCHAR(16) NULL,
+        [RegioKeuze] VARCHAR(16) NULL,
+        [HandmatigeCategorie] VARCHAR(1) NULL,
+        CONSTRAINT [PK_TeamFaseKeuze] PRIMARY KEY ([ClubCode], [TeamId], [Seizoen]),
+        CONSTRAINT [FK_TeamFaseKeuze_Teams] FOREIGN KEY ([TeamId]) REFERENCES [dbo].[Teams]([TeamId]) ON DELETE CASCADE,
+        CONSTRAINT [CK_TeamFaseKeuze_CategorieKeuze] CHECK ([CategorieKeuze] IN ('sportlink','handmatig')),
+        CONSTRAINT [CK_TeamFaseKeuze_RegioKeuze] CHECK ([RegioKeuze] IN ('sportlink','handmatig','clubstandaard')),
+        CONSTRAINT [CK_TeamFaseKeuze_HandmatigeCategorie] CHECK ([HandmatigeCategorie] IN ('A','B'))
+    );
+END
+GO
+
+IF OBJECT_ID('dbo.TeamFaseDistrictCache', 'U') IS NULL
+BEGIN
+    CREATE TABLE [dbo].[TeamFaseDistrictCache] (
+        [ClubCode] NVARCHAR(20) NOT NULL,
+        [Seizoen] VARCHAR(9) NOT NULL,
+        [PouleCode] BIGINT NOT NULL,
+        [BronSleutel] VARCHAR(64) NOT NULL,
+        [District] NVARCHAR(100) NULL,
+        [Status] VARCHAR(32) NOT NULL,
+        [GecontroleerdOpUtc] DATETIME2 NOT NULL,
+        [OpnieuwVanafUtc] DATETIME2 NULL,
+        [BewijsWedstrijdcode] BIGINT NULL,
+        [BewijsWedstrijdnummer] BIGINT NULL,
+        [BewijsDatum] DATE NULL,
+        CONSTRAINT [PK_TeamFaseDistrictCache] PRIMARY KEY ([ClubCode], [Seizoen], [PouleCode], [BronSleutel])
+    );
+END
+GO
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id=OBJECT_ID('dbo.TeamFaseIndeling') AND name='UX_TeamFaseIndeling_Open')
+    CREATE UNIQUE INDEX [UX_TeamFaseIndeling_Open] ON [dbo].[TeamFaseIndeling] ([ClubCode],[TeamId],[Seizoen],[DeelnameSleutel]) WHERE [GeldigTotUtc] IS NULL;
+GO

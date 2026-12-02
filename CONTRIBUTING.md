@@ -84,9 +84,22 @@ develop  ←── feature/#<issue>-<slug>  (via PR: nieuwe features en bugfixes
 - Hangt branch B af van branch A? Maak B vanuit A, merge A naar `develop`, en rebase daarna B op
   `develop` (`git rebase develop`)
 - Feature-branches starten vanuit `develop` (niet vanuit `main`)
-- Branch-naam altijd beginnen met `feature/` of `hotfix/`
-- Na merge wordt de feature-branch verwijderd
+- Gebruik voor Claude Code en externe bijdragen `feature/` of `hotfix/`. Codex gebruikt de namen uit de S0-tabel hieronder.
+- Na bevestigde merge kan de eigenaar van de worktree zijn afgeronde feature-branch verwijderen zodra alle lokale wijzigingen zijn verwerkt en de sessie is gestopt.
 - External contributors: fork → branch in je fork → PR naar `develop` van de upstream
+
+### Sessie-isolatie (S0)
+
+Leg issue, implementer, reviewer, sessie, scope en worktree vast. Controleer met `git worktree list --porcelain` de unieke sessie, branch en het absolute pad. Voer `git fetch origin develop main` uit. Open een nieuwe worktree met expliciete basis, bijvoorbeeld `git worktree add -b "<branch>" "<pad>" origin/develop`; quote `#`. Schrijf alleen binnen het absolute pad (Claude Code: `EnterWorktree({ path })`). Bij naambotsing krijgt een nieuwe branch een sessiesuffix. Een bestaande PR houdt de vastgelegde branch. Voor een afhankelijke B: start op A, merge A en rebase B op develop.
+
+| Werk | Codex | Claude Code | Basis en PR |
+|---|---|---|---|
+| Worktree | `.codex/worktrees/<nr>-<sessie>` | `.claude/worktrees/<nr>-<sessie>` | Eigen geverifieerd pad |
+| Feature, fix, docs of chore | `codex/<nr>-<slug>` | `feature/#<nr>-<slug>` | Vanaf en naar develop |
+| Hotfix | `codex/hotfix-<nr>-<slug>` | `hotfix/#<nr>-<slug>` | Vanaf en naar main |
+| Releasevoorbereiding | `codex/<nr>-release-<versie>` | `feature/#<nr>-release-<versie>` | Vanaf en naar develop |
+
+De release-PR `develop` → `main` komt uit de gereserveerde acceptatieomgeving. Houd de worktree bij sessie-einde (Claude Code: `ExitWorktree({ action: "keep" })`). Hervatten mag na vastgelegde overdracht en alleen wanneer de vorige sessie klaar is met schrijven.
 
 ### Voorbeeld
 

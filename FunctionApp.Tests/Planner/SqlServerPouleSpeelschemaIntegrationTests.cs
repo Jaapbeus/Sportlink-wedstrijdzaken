@@ -33,6 +33,29 @@ public class SqlServerPouleSpeelschemaIntegrationTests
             ("@leeftijd", leeftijd), ("@competitie", competitie), ("@klasse", klasse));
 
     [SqlServerFact]
+    public async Task KalenderGrid_KoppeltDeActievePouleViaEenGevalideerdeAlias()
+    {
+        await using var db = await TeamRoosterSqlOmgeving.OpenAsync();
+        await db.ExecAsync("""
+            INSERT INTO dbo.TeamAliassen (ClubCode, TeamId, RuweTekst, RuweTekstGenormaliseerd, Bron, Status)
+            VALUES (@club, @team, N'Kalender 6', N'KALENDER 6', N'Sync', N'validated'),
+                   (@club, @team, N'Kalender 2', N'KALENDER 2', N'Sync', N'pending')
+            """, ("@team", db.TeamId1));
+        await HisTeamAsync(db, "Kalender 6", 9921);
+        await HisTeamAsync(db, "Kalender 2", 9922);
+        await HisTeamAsync(db, TeamRoosterSqlOmgeving.Team1, 9923);
+        await db.ExecAsync("UPDATE his.teams SET mta_deleted = GETUTCDATE() WHERE ClubCode = @club AND poulecode = 9923");
+        await PouleSpeelschemaRepository.BewaarAsync(Cs, Club, 9921, new PouleSamenvatting(11, 12));
+
+        var rijen = await Poort().LeesKalenderGridPoulesAsync();
+
+        var poule = rijen.Should().ContainSingle().Which;
+        poule.TeamId.Should().Be(db.TeamId1);
+        poule.Poulecode.Should().Be(9921L);
+        poule.Speelschema.Should().Be(12);
+    }
+
+    [SqlServerFact]
     public async Task Speelschema_VanDeReguliereRijVanHetTeam_WordtTerugGegeven()
     {
         await using var db = await TeamRoosterSqlOmgeving.OpenAsync();

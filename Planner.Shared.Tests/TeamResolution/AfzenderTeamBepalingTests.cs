@@ -298,14 +298,15 @@ public class AfzenderTeamBepalingTests
     }
 
     [Fact]
-    public void ReplyToUitHeaders_OnleesbareHeader_TeltAlsAfwijkendAdres()
+    public async Task ReplyToUitHeaders_OnleesbareHeader_TeltAlsAfwijkendAdres()
     {
         var adressen = AfzenderTeamBepaling.ReplyToUitHeaders([new("Reply-To", "geen adres <<>")]);
 
         adressen.Should().ContainSingle();
         var opzoeking = new AfzenderOpzoeking(new FakeBron(Begeleidingswaarde), Adres, adressen);
-        EigenTeamBepaling.BereidPlannerVoorAsync(Zonder(), Resolver(), Club, NullLogger.Instance, null, afzender: opzoeking)
-            .GetAwaiter().GetResult().Should().BeFalse();
+        var voorbereid = await EigenTeamBepaling.BereidPlannerVoorAsync(
+            Zonder(), Resolver(), Club, NullLogger.Instance, null, afzender: opzoeking);
+        voorbereid.Should().BeFalse();
     }
 
     [Fact]

@@ -280,11 +280,14 @@ public class TeamRoosterOrkestratieTests
         poort.JobVragen.Should().Equal(Nu.AddDays(-14));
     }
 
-    [Fact]
-    public async Task GeenRegio_GeenKalenderopvraag()
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("  ")]
+    public async Task GeenRegio_GeenKalenderopvraag(string? clubRegio)
     {
         var poort = Poort();
-        poort.Instellingen = new RoosterClubInstellingen(DayOfWeek.Saturday, false, null);
+        poort.Instellingen = new RoosterClubInstellingen(DayOfWeek.Saturday, false, clubRegio);
 
         var u = await Haal(poort);
 

@@ -29,6 +29,8 @@ public static class TeamroosterWeergave
         return bron switch
         {
             "handmatig" => $"{letter} (handmatig)",
+            "sportlink" => $"{letter} (Sportlink)",
+            "knvb" => $"{letter} (KNVB-regel)",
             "standaard" => $"{letter} (standaard)",
             _ => isStandaard ? $"{letter} (standaard)" : letter,
         };
@@ -38,7 +40,7 @@ public static class TeamroosterWeergave
     /// Hint naast "B (standaard)" als Sportlink een A-categorie meldt terwijl de categorie niet handmatig is gezet.
     /// </summary>
     public static string? CategorieHint(bool sportlinkMeldtCategorieA, string? bron) =>
-        sportlinkMeldtCategorieA && bron != "handmatig"
+        sportlinkMeldtCategorieA && bron is null or "standaard"
             ? "Sportlink meldt A-cat; stel de categorie in bij Teamkenmerken."
             : null;
 

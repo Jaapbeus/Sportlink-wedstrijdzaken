@@ -110,6 +110,18 @@ De sync gaat hier als volgt mee om (`Planner.Shared/Sync/ProgrammaAfkapping.cs`,
 
 Gemeten op 2026-11-13: met deze aanpak kwamen alle wedstrijden van de komende vier weken binnen (361), identiek aan een onafhankelijke ophaling per team. De oude aanpak (28-daagse vensters, alleen de eerste 100) miste de wedstrijden na de 100e van elke drukke zaterdag.
 
+## Reguliere teamindelingen per seizoen
+
+De sync vraagt `/teams` op met `competitieperiode=ALLES`. Een bondsteam kan meerdere reguliere indelingen hebben. `TeamFaseIndeling` bewaart de klasse, poule, fase of reeks en de herkomst van de categorie en kalender. Bij een inhoudelijke correctie sluit de oude versie. De categorie komt bij voorkeur uit `wedstrijd-informatie` van dezelfde club, hetzelfde team, seizoen en dezelfde poule. Bij een eenduidige combinatie kan de gedocumenteerde KNVB-jaarregel het veld al vóór het eerste duel vullen. [KNVB-categorieën veldvoetbal](https://www.knvb.nl/assist-wedstrijdsecretarissen/veldvoetbal/regelgeving/categorie-a-en-b)
+
+Verschijnt een volgende fase al in de teamindeling terwijl de poule nog geen wedstrijd heeft, dan kan de sync het seizoen vaststellen via de direct voorafgaande fase. Dat vereist een unieke, definitieve en gedateerde voorganger bij hetzelfde team en dezelfde leeftijd in het lopende clubseizoen. Dit geldt ook voor een voorjaarsreeks na de najaarsreeks. Categorie en district van de nieuwe fase krijgen hun eigen bronbewijs.
+
+Voor het organiserende district gebruikt de bestaande bevoegde Club-client `competition/match/MatchCompetitionData`. Hij leest alleen `CompetitionData.OrganizingDistrictName` bij een geverifieerde wedstrijd of een eenduidig herkend wedstrijdnummer op de bijpassende wedstrijddag. Dezelfde poule profiteert van eerder bevestigd bewijs. Per run tellen alle opzoek-, detail- en herhaalverzoeken naar Club-entiteiten mee bij de grens van tien GET-verzoeken. Een eventueel benodigde tokenverversing loopt via de bestaande authenticatievoorziening. Bij een 429 geldt de wachttijd voor de hele club. Een geldige wachttijd wordt tot maximaal dertig dagen na ontvangst gerespecteerd. Bij een onbruikbare of verstreken termijn wacht de sync één dag. De bestaande dagelijkse timer en de gewone handmatige synchronisatie gebruiken dezelfde selectie. Lokale brongegevens volstaan voor categorie en klasse wanneer toegang tot Sportlink Club ontbreekt.
+
+De logregel voor teamfasen meet de duur vanaf het lezen tot en met het opslaan, het aantal Club-GET-pogingen, het aantal unieke poules bediend uit de cache en het aantal poules dat door het verzoekbudget is uitgesteld. Vergelijk een gewone week en een herindelingsweek om de frequentie van de aanvullende districtcontrole te beoordelen.
+
+De vertaling van een landelijke competitie naar de juiste kalender is gebonden aan doelgroep, divisie en seizoen. De O23 in de landelijke eerste en tweede divisie gebruikt in 2026/2027 de seniorenkalender. Bewaar veldregio, organiserend district en kalender als afzonderlijke begrippen. [Landelijke kalender](https://www.knvb.nl/downloads/sites/bestand/knvb/29859/speeldagenkalender-veld-landelijk-2026-2027) · [Landelijke jeugdkalender](https://www.knvb.nl/downloads/sites/bestand/knvb/29860/speeldagenkalender-veld-landelijk-jeugd-2026-2027)
+
 ## Programma-endpoint — alle beschikbare velden
 
 Live opgehaald uit `/programma`. De voorbeeldwaarden zijn placeholders.

@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using SportlinkFunction.Admin;
 using SportlinkFunction.Infrastructure;
 using SportlinkFunction.Sync;
+using SportlinkFunction.Sportlink;
 using static SportlinkFunction.SystemUtilities;
 
 namespace SportlinkFunction
@@ -44,7 +45,7 @@ namespace SportlinkFunction
                     var toWeekOffset = await SeasonHelper.GetSeasonEndWeekOffsetAsync(log);
                     log.LogInformation("Sync range: weekOffset -1 to {ToWeekOffset} (end of season)", toWeekOffset);
                     return (-1, toWeekOffset);
-                }, log, clubCode);
+                }, log, clubCode, context);
                 // #1779 (pariteit met de Postgres-tier, #1081): een run met mislukte fases (ook een
                 // ongeldige sportlinkApiUrl) mag niet als Success eindigen en meldt zich als
                 // getypeerde fout met faseoverzicht.
@@ -117,7 +118,7 @@ namespace SportlinkFunction
                             }
                             venster = (fromWeekOffset, toWeekOffset);
                             return venster;
-                        }, log);
+                        }, log, context: context);
                         // #1779: pariteit met PostgresSyncMatchesHttp (#1081): 207 i.p.v. 200 bij mislukte
                         // fases, ook bij een ongeldige sportlinkApiUrl (fase "configuratie").
                         return SyncMatchesAntwoordCore.Bepaal(uitkomst, venster.From, venster.To,
@@ -147,10 +148,10 @@ namespace SportlinkFunction
         /// </summary>
         internal static async Task<SyncUitkomst> RunConfiguredSyncAsync(
             Func<Task<(int FromWeekOffset, int ToWeekOffset)>> buildWindow, ILogger log,
-            SyncLogWriter? syncLog = null, SqlServerSyncStagingLease? acquiredLease = null)
+            SyncLogWriter? syncLog = null, SqlServerSyncStagingLease? acquiredLease = null, FunctionContext? context = null)
         {
             if (syncLog is null)
-                return await RunTrackedSyncAsync(buildWindow, log);
+                return await RunTrackedSyncAsync(buildWindow, log, context: context);
 
             await SyncLogReporting.BeginPhaseAsync(syncLog, "configuratie");
             if (!SportlinkDataserviceBasisUrl.TryGetCanonical(
@@ -164,12 +165,14 @@ namespace SportlinkFunction
             string sportlinkClientId = $"clientId={AppSettings.GetSetting("sportlinkClientId")}";
             await SyncLogReporting.CompletePhaseAsync(syncLog, "configuratie", "succeeded");
             return await SportlinkSyncPipeline.RunSyncWithSeasonWindowAsync(buildWindow, sportlinkApiUrl,
-                sportlinkClientId, log, syncLog: syncLog, acquiredLease: acquiredLease);
+                sportlinkClientId, log, syncLog: syncLog, acquiredLease: acquiredLease,
+                teamFaseClubClient: context is null || string.Equals(AppSettings.GetSetting("clubCode"), "ALLSTARS", StringComparison.OrdinalIgnoreCase)
+                    ? null : SportlinkEndpointSupport.ClientVoorTimer(context, log, "teamfasen"));
         }
 
         internal static async Task<SyncUitkomst> RunTrackedSyncAsync(
             Func<Task<(int FromWeekOffset, int ToWeekOffset)>> buildWindow, ILogger log,
-            string? loadedClubCode = null)
+            string? loadedClubCode = null, FunctionContext? context = null)
         {
             if (loadedClubCode is null)
                 await AppSettings.LoadSettingsAsync(log);
@@ -187,12 +190,12 @@ namespace SportlinkFunction
                 async () => { await SyncLogRepository.CleanupAllAsync(DateTime.UtcNow); },
                 (id, outcome, attempt, incomplete) => SyncJobsRepository.MarkOutcomeAsync(id, outcome, attempt, incomplete),
                 (id, succeeded, error, attempt) => SyncJobsRepository.MarkCompletedAsync(id, succeeded, error, attempt),
-                writer => RunConfiguredSyncAsync(() => Task.FromResult((from, to)), log, writer, stagingLease),
+                writer => RunConfiguredSyncAsync(() => Task.FromResult((from, to)), log, writer, stagingLease, context),
                 global::Planner.Endpoints.Sync.SyncQueuedJobCore.SafeFailureMessage));
         }
 
         /// <summary>Opgeslagen venster van een job (#1138): zelfde pad, vaste offsets.</summary>
-        internal static Task<SyncUitkomst> RunConfiguredSyncAsync(int fromWeekOffset, int toWeekOffset, ILogger log, SyncLogWriter? syncLog = null)
-            => RunConfiguredSyncAsync(() => Task.FromResult((fromWeekOffset, toWeekOffset)), log, syncLog);
+        internal static Task<SyncUitkomst> RunConfiguredSyncAsync(int fromWeekOffset, int toWeekOffset, ILogger log, SyncLogWriter? syncLog = null, FunctionContext? context = null)
+            => RunConfiguredSyncAsync(() => Task.FromResult((fromWeekOffset, toWeekOffset)), log, syncLog, context: context);
     }
 }

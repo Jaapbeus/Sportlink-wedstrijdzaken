@@ -57,6 +57,8 @@
              Link="Shared\SportlinkFixtureServer.cs" />
     <Compile Include="..\FunctionApp.Tests\Sync\SportlinkFixtures.cs"
              Link="Shared\SportlinkFixtures.cs" />
+    <Compile Include="..\FunctionApp.Tests\Sync\TeamFaseKetenFixtureTests.cs"
+             Link="Shared\TeamFaseKetenFixtureTests.cs" />
     <!-- #1915: nagebootste /programma met het plafond van 100 rijen en de filters thuis/uit. -->
     <Compile Include="..\FunctionApp.Tests\Sync\PlafondDataservice.cs"
              Link="Shared\PlafondDataservice.cs" />

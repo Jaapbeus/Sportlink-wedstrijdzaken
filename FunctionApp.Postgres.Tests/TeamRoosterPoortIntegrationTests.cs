@@ -36,6 +36,79 @@ public class TeamRoosterPoortIntegrationTests : IDisposable
         => new(ConnectionString, club, NullLogger.Instance);
 
     [PostgresFact]
+    public async Task Teamfase_LeestBronEnBewaartBeideKeuzesOnafhankelijkPerSeizoen()
+    {
+        await using var conn = await OpenSchoonAsync(Club, regio: "West");
+        var teamId = await TeamAsync(conn, Club, Team, "JO13", "A");
+        Task<bool> Zet(TeamFaseKeuzeAanvraag keuze) =>
+            TeamKenmerkRepository.ZetFaseKeuzeAsync(ConnectionString, Club, teamId, Seizoen, keuze);
+        Task<TeamKenmerkDto?> Lees(string seizoen) => Poort().HaalTeamKenmerkOpAsync(teamId, seizoen);
+        (await Lees(Seizoen))!.EffectieveRegio.Should().Be("West", "de bestaande clubkalender geldt vóór de eerste fase-import");
+        await ExecAsync(conn, """
+            INSERT INTO public.teamfaseindeling
+                (clubcode,teamid,seizoen,deelnamesleutel,versie,teamcode,poulecode,competitie,klasse,fase,categorie,
+                 categoriebron,kalenderregio,regiobron,definitief,eersteduel,geldigvanafutc,signatuur)
+            VALUES (@club,@id,@seizoen,@fase,1,5,11,'Onder 13 (2e fase)','1e klasse',2,'B',
+                    'sportlink','Oost','sportlink',true,'2098-09-10','2098-09-01T04:00:00Z','test')
+            """, ("club", Club), ("id", teamId), ("seizoen", Seizoen), ("fase", new string('A', 64)));
+
+        var anderId = await TeamAsync(conn, Club, "ALLSTARS 8");
+        var ander = (await Poort().HaalTeamKenmerkOpAsync(anderId, Seizoen))!;
+        ander.EffectieveRegio.Should().Be("West");
+        ander.RegioBron.Should().Be("clubstandaard");
+        ander.TeControleren.Should().BeTrue();
+        (await Lees("2100/2101"))!.EffectieveRegio.Should().Be("West");
+        var oud = (await Lees(Seizoen))!;
+        oud.EffectieveCategorie.Should().Be("A");
+        oud.EffectieveRegio.Should().Be("Oost");
+        oud.ActieveIndeling!.Klasse.Should().Be("1e klasse");
+        oud.Historie.Should().ContainSingle().Which.Categorie.Should().Be("B");
+        oud.ActieveIndeling!.GeldigVanafUtc.Offset.Should().Be(TimeSpan.Zero);
+        // Een oude, reeds passende waarde mag pas na bevestiging de volgende fase volgen.
+        Task ZetOudeWaarde(string waarde) => ExecAsync(conn, "UPDATE public.teams SET categorie=@cat WHERE teamid=@id AND clubcode=@club", ("cat", waarde), ("id", teamId), ("club", Club));
+        Task<int?> Volg(TeamFaseOvernameAanvraag aanvraag) =>
+            AdminTeamFaseOvernameFunction.NeemOverAsync(ConnectionString, Club, aanvraag);
+        await ZetOudeWaarde("B");
+        var voorstel = TeamFaseOvername.Voorstel((await Lees(Seizoen))!)!;
+        var aanvraag = new TeamFaseOvernameAanvraag(Seizoen, [voorstel]);
+        (await Volg(aanvraag with { Teams = [voorstel, voorstel with { TeamId = int.MaxValue }] })).Should().BeNull();
+        (await Lees(Seizoen))!.CategorieKeuze.Should().BeNull();
+        (await Volg(aanvraag)).Should().Be(1);
+        (await Volg(aanvraag)).Should().Be(0);
+        (await Lees(Seizoen))!.CategorieKeuze.Should().Be("sportlink");
+        await ZetOudeWaarde("A");
+        (await Zet(new() { CategorieKeuze = "sportlink", RegioKeuze = "handmatig", KalenderRegio = "West" })).Should().BeTrue();
+        var gewijzigd = (await Lees(Seizoen))!;
+        gewijzigd.EffectieveCategorie.Should().Be("B");
+        gewijzigd.CategorieBron.Should().Be("sportlink");
+        gewijzigd.EffectieveRegio.Should().Be("West");
+        (await Zet(new() { RegioKeuze = "sportlink" })).Should().BeTrue();
+        (await Lees(Seizoen))!.EffectieveRegio.Should().Be("Oost");
+        (await Zet(new() { CategorieKeuze = "handmatig", Categorie = "B" })).Should().BeTrue();
+        (await Lees(Seizoen))!.CategorieBron.Should().Be("handmatig");
+        (await Lees("2100/2101"))!.EffectieveCategorie.Should().Be("A");
+    }
+
+    [PostgresFact]
+    public async Task KalenderRegio_GeldtVoorEenTeamEnSeizoen_EnIsTeWissen()
+    {
+        await using var conn = await OpenSchoonAsync(Club);
+        var id = await TeamAsync(conn, Club, Team);
+        var anderId = await TeamAsync(conn, Club, "ALLSTARS 7");
+        Task<bool> Zet(string? regio) => TeamKenmerkRepository.ZetRegioAsync(ConnectionString, Club, id, Seizoen, regio);
+        (await TeamKenmerkRepository.ZetRegioAsync(ConnectionString, Andere, id, Seizoen, "Oost")).Should().BeFalse();
+
+        (await Zet("Oost")).Should().BeTrue();
+        (await Zet("Oost")).Should().BeTrue();
+        (await Poort().HaalTeamRegioOpAsync(id, Seizoen)).Should().Be("Oost");
+        (await Poort().HaalTeamRegioOpAsync(anderId, Seizoen)).Should().BeNull();
+        (await Poort().HaalTeamRegioOpAsync(id, "2101/2102")).Should().BeNull();
+        (await Zet(null)).Should().BeTrue();
+        (await Zet(null)).Should().BeTrue();
+        (await Poort().HaalTeamRegioOpAsync(id, Seizoen)).Should().BeNull();
+    }
+
+    [PostgresFact]
     public async Task ZoekTeam_OpIdOpNaamEnOpGevalideerdeAlias_VindtHetTeamMetHandmatigeCategorie()
     {
         await using var conn = await OpenSchoonAsync(Club);

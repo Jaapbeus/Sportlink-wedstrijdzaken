@@ -32,11 +32,9 @@ namespace FunctionApp.Postgres.Tests;
 /// </para>
 ///
 /// <para>
-/// <b>Seizoen "1901/9998" domineert bewust</b> — zelfde truc als
-/// <see cref="PostgresSeasonHelperKnvbSeizoenIntegrationTests"/>: een <c>datefrom</c> ver in het
-/// verleden met een <c>dateuntil</c> ver in de toekomst wint altijd van de echte (migratie-008-
-/// geseede) seizoensrijen bij <c>ORDER BY datefrom ASC LIMIT 1</c>, dus deze test hoeft
-/// <c>public.clubseason</c> niet leeg te maken (de rij hoort bij de testclub: seizoenen zijn per club, #1715).
+/// Voor de PDF-proeven staat de klok vast in seizoen 2026/2027 en worden de echte meegeleverde kalenders gelezen.
+/// De proef zonder clubkalender gebruikt een ruim testseizoen rond de actuele datum.
+/// Alle teams, wedstrijden en seizoenen horen bij de eigen testclub.
 /// </para>
 ///
 /// <para>Zie <see cref="PostgresSyncFixtureIntegrationTests"/> voor de lokale containeropzet.</para>
@@ -49,6 +47,7 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
     private const string Regio = "West";
     private const string SeizoenNaam = "1901-9998";
     private const int DeadlineDagen = 8;
+    private Func<DateTimeOffset>? _origineleKlok;
 
     private static string ConnectionString => PostgresTestEnvironment.ConnectionStringOrNull
         ?? throw new InvalidOperationException(
@@ -56,7 +55,7 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        await HisTabelVorm.ZorgVoorProductievormAsync(ConnectionString, KnownEntities.Teams, KnownEntities.Matches);
+        await HisTabelVorm.ZorgVoorProductievormAsync(ConnectionString, KnownEntities.Teams, KnownEntities.Matches, KnownEntities.MatchDetails);
         PostgresAppSettings.SetForTests("clubCode", Club);
 
         await using var conn = new NpgsqlConnection(ConnectionString);
@@ -70,9 +69,9 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
             "DELETE FROM public.appsettings WHERE clubcode = @club",
             "DELETE FROM public.speeltijden WHERE clubcode = @club",
             "DELETE FROM public.knvbkalenderdag WHERE seizoen = @seizoen",
-            "DELETE FROM public.clubseason WHERE clubcode = @club AND name = @seizoennaam",
+            "DELETE FROM public.clubseason WHERE clubcode = @club",
         })
-            await ExecAsync(conn, sql, ("club", Club), ("seizoen", $"{1901}/{9998}"), ("seizoennaam", SeizoenNaam));
+            await ExecAsync(conn, sql, ("club", Club), ("seizoen", $"{1901}/{9998}"));
 
         await ExecAsync(conn,
             "INSERT INTO public.appsettings (clubcode, syncenabled, accommodatie) VALUES (@club, true, @acc)",
@@ -97,6 +96,7 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
 
     public async Task DisposeAsync()
     {
+        if (_origineleKlok is not null) BerichtPipeline.HerplanKlok = _origineleKlok;
         PostgresAppSettings.ResetForTests();
 
         await using var conn = new NpgsqlConnection(ConnectionString);
@@ -109,17 +109,29 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
             "DELETE FROM public.appsettings WHERE clubcode = @club",
             "DELETE FROM public.speeltijden WHERE clubcode = @club",
             "DELETE FROM public.knvbkalenderdag WHERE seizoen = @seizoen",
-            "DELETE FROM public.clubseason WHERE clubcode = @club AND name = @seizoennaam",
+            "DELETE FROM public.clubseason WHERE clubcode = @club",
         })
-            await ExecAsync(conn, sql, ("club", Club), ("seizoen", $"{1901}/{9998}"), ("seizoennaam", SeizoenNaam));
+            await ExecAsync(conn, sql, ("club", Club), ("seizoen", $"{1901}/{9998}"));
     }
 
-    [PostgresFact]
-    public async Task TegenstanderZonderGewensteDatum_MarkeertBijlageEnGeeftHetRoosterAntwoord()
+    [PostgresTheory]
+    [InlineData(null, null, "West")]
+    [InlineData("Oost", null, "Oost")]
+    [InlineData(null, "sportlink", null)]
+    [InlineData("Oost", "clubstandaard", "West")]
+    public async Task TegenstanderZonderGewensteDatum_MarkeertBijlageEnGeeftHetRoosterAntwoord(
+        string? wedstrijdRegio, string? regioKeuze, string? verwachteBijlage)
     {
-        var vandaag = NederlandseBedrijfsKlok.Vandaag();
-        var wedstrijdDatum = vandaag.AddDays(60);
+        await using var instellingenConn = new NpgsqlConnection(ConnectionString);
+        await instellingenConn.OpenAsync();
+        await ExecAsync(instellingenConn, "UPDATE public.appsettings SET knvbstandaardregio=@regio WHERE clubcode=@club",
+            ("regio", Regio), ("club", Club));
+        _origineleKlok = BerichtPipeline.HerplanKlok;
+        BerichtPipeline.HerplanKlok = () => new DateTimeOffset(2026, 11, 30, 12, 0, 0, TimeSpan.Zero);
+        var wedstrijdDatum = new DateOnly(2027, 1, 23);
         await ZetMatchAsync(wedstrijdDatum, "10:00");
+
+        await ZetFasenVoorHerplanmailAsync(instellingenConn, wedstrijdRegio, regioKeuze);
 
         var classificatie = new BerichtClassificatie
         {
@@ -141,20 +153,30 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
         var responseJson = await BerichtPipeline.VerwerkMetPlannerAsync(
             classificatie, bericht, NullLogger.Instance, new FakeTeamResolver(), Club, clubSettings);
 
-        // #2032: de data komen uit het teamrooster; dit seizoen heeft geen KNVB-regelset, dus er is niets voorstelbaar.
+        // Zonder verder gepubliceerd programma kan de planner geen alternatieve datum bevestigen.
         var response = JObject.Parse(responseJson);
         response["roosterGeenVoorstellen"]?.ToObject<bool>().Should().BeTrue(
             "een tegenstander zonder concrete gewenste datum krijgt het antwoord uit het teamrooster, niet meer het #561-voorzetpad");
 
-        classificatie.VoegKnvbPdfBijlageToe.Should().BeTrue(
-            "de pipeline moet de classificatie markeren zodat EmailReplyPolicyService de KNVB-PDF als bijlage toevoegt");
-        classificatie.KnvbBijlageRegio.Should().Be(Regio);
+        classificatie.VoegKnvbPdfBijlageToe.Should().Be(verwachteBijlage is not null);
+        classificatie.KnvbBijlageRegio.Should().Be(verwachteBijlage);
+        classificatie.KnvbBijlageSeizoen.Should().Be(verwachteBijlage is null ? null : "2026/2027");
+        if (classificatie.VoegKnvbPdfBijlageToe)
+        {
+            var pdf = await KnvbPdfService.GetKalenderPdfAsync(classificatie.KnvbBijlageRegio!,
+                classificatie.KnvbBijlageSeizoen!, NullLogger.Instance);
+            pdf.Should().NotBeNull();
+            pdf!.Bestandsnaam.Should().Be($"speeldagenkalender-veld-{verwachteBijlage!.ToLowerInvariant()}-2026-2027.pdf");
+            pdf.Inhoud.AsSpan().StartsWith("%PDF-"u8).Should().BeTrue();
+        }
 
         var (_, body) = await BerichtPipeline.BouwTemplateAntwoord(
             classificatie, responseJson, bericht, NullLogger.Instance, clubSettings, Club);
 
-        body.Should().Contain("KNVB-speeldagenkalender",
-            "het antwoord moet vermelden dat de kalender als bijlage is toegevoegd");
+        if (verwachteBijlage is not null)
+            body.Should().Contain("KNVB-speeldagenkalender");
+        else
+            body.Should().NotContain("KNVB-speeldagenkalender");
         body.Should().Contain("nog geen datum automatisch voorstellen");
     }
 
@@ -194,6 +216,31 @@ public class BerichtPipelineVerzetZonderDatumIntegrationTests : IAsyncLifetime
     }
 
     // ── opstelling ─────────────────────────────────────────────────────────
+
+    private static async Task ZetFasenVoorHerplanmailAsync(NpgsqlConnection conn, string? wedstrijdRegio, string? keuze)
+    {
+        const string ander = "JO13-2";
+        await ExecAsync(conn, """
+            UPDATE public.clubseason SET name='2026-2027',datefrom='2026-07-01',dateuntil='2027-06-30' WHERE clubcode=@club;
+            UPDATE his.matches SET competitie='Onder 13 (2e fase)', klasse='1e klasse'
+             WHERE clubcode=@club AND wedstrijdcode=9500001;
+            INSERT INTO public.teams (clubcode,teamnaam,teamnaamgenormaliseerd) VALUES (@club,@ander,@ander);
+            INSERT INTO public.teamfaseindeling
+                (clubcode,teamid,seizoen,deelnamesleutel,versie,teamcode,competitie,klasse,fase,categorie,
+                 categoriebron,kalenderregio,regiobron,definitief,geldigvanafutc,signatuur)
+            SELECT @club,t.teamid,f.seizoen,'fase-' || f.nr,1,t.teamid,'Onder 13 (' || f.nr || 'e fase)',
+                   '1e klasse',f.nr,'B','sportlink',NULLIF(f.regio,''),CASE WHEN f.regio='' THEN 'onbekend' ELSE 'sportlink' END,
+                   true,'2020-01-01T04:00:00Z','test'
+              FROM (VALUES (@team,'2026/2027',2,@regio), (@team,'2026/2027',3,'Noord'),
+                           (@team,'2025/2026',2,'Zuid'), (@ander,'2026/2027',2,'Zuid')) AS f(naam,seizoen,nr,regio)
+              JOIN public.teams t ON t.clubcode=@club AND t.teamnaam=f.naam
+            """, ("club", Club), ("team", Team), ("ander", ander), ("regio", wedstrijdRegio ?? ""));
+        if (keuze is not null)
+            await ExecAsync(conn, """
+                INSERT INTO public.teamfasekeuze (clubcode,teamid,seizoen,regiokeuze)
+                SELECT @club,teamid,'2026/2027',@keuze FROM public.teams WHERE clubcode=@club AND teamnaam=@team
+                """, ("club", Club), ("team", Team), ("keuze", keuze));
+    }
 
     private async Task ZetMatchAsync(DateOnly datum, string aanvang)
     {
