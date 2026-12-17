@@ -1067,13 +1067,14 @@ Vereist een lege SQL Server-database met het volledige schema (zelfde bron als d
 "PostDeployment op verse database"):
 
 ```powershell
-docker run -d --name sqlfixture -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Wegwerpwachtwoord-niet-geheim1! -e MSSQL_PID=Developer -p 1434:1433 mcr.microsoft.com/mssql/server:2022-latest
+$env:SQLCMDPASSWORD = "Wegwerpwachtwoord-niet-geheim1!"
+docker run -d --name sqlfixture -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=$env:SQLCMDPASSWORD -e MSSQL_PID=Developer -p 1434:1433 mcr.microsoft.com/mssql/server:2022-latest
 # wacht tot de container klaar is, dan:
-docker exec sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Wegwerpwachtwoord-niet-geheim1! -C -Q "CREATE DATABASE SportlinkFixture"
+docker exec -e SQLCMDPASSWORD sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q "CREATE DATABASE SportlinkFixture"
 docker cp Database/Script.PostDeployment1.sql sqlfixture:/tmp/postdeployment.sql
-docker exec sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Wegwerpwachtwoord-niet-geheim1! -C -d SportlinkFixture -b -V 11 -i /tmp/postdeployment.sql
+docker exec -e SQLCMDPASSWORD sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -d SportlinkFixture -b -V 11 -i /tmp/postdeployment.sql
 
-$env:SqlConnectionString = "Server=localhost,1434;Database=SportlinkFixture;User Id=sa;Password=Wegwerpwachtwoord-niet-geheim1!;TrustServerCertificate=True;"
+$env:SqlConnectionString = "Server=localhost,1434;Database=SportlinkFixture;User Id=sa;Password=$env:SQLCMDPASSWORD;TrustServerCertificate=True;"
 dotnet test FunctionApp.Tests --filter FullyQualifiedName~SportlinkFixtureSyncIntegrationTests
 
 docker rm -f sqlfixture

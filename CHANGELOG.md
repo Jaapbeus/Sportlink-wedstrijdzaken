@@ -23,6 +23,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ### Security
 - Pakketten uit .NET 10 bijgewerkt naar 10.0.16, ook waar ze alleen indirect meekomen (#2079).
+- Het commentaar in drie testbestanden bevat geen wachtwoord van een lokale wegwerpcontainer meer en verwijst naar de documentatie. De voorbeelden daar gebruiken één herkenbare wegwerpwaarde en geven die niet mee op de opdrachtregel van `sqlcmd` (#2076).
 
 ## [3.22.0.0] — 2026-12-02
 

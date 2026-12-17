@@ -700,8 +700,8 @@ zonder enige codewijziging.
 **Lokaal, tegen een eigen wegwerpcontainer:**
 
 ```powershell
-docker run -d --name pg866 -e POSTGRES_PASSWORD=devonly -e POSTGRES_DB=sportlink_test -p 5432:5432 postgres:17
-$env:POSTGRES_TEST_CONNECTION_STRING = "Host=localhost;Port=5432;Username=postgres;Password=devonly;Database=sportlink_test"
+docker run -d --name pg866 -e POSTGRES_PASSWORD=wegwerpwachtwoord-niet-geheim -e POSTGRES_DB=sportlink_test -p 5432:5432 postgres:17
+$env:POSTGRES_TEST_CONNECTION_STRING = "Host=localhost;Port=5432;Username=postgres;Password=wegwerpwachtwoord-niet-geheim;Database=sportlink_test"
 dotnet test Database.Postgres.Tests --filter FullyQualifiedName~IntegrationTests
 docker rm -f pg866
 ```
