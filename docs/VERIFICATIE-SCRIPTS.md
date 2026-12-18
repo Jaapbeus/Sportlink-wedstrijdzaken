@@ -700,8 +700,9 @@ zonder enige codewijziging.
 **Lokaal, tegen een eigen wegwerpcontainer:**
 
 ```powershell
-docker run -d --name pg866 -e POSTGRES_PASSWORD=wegwerpwachtwoord-niet-geheim -e POSTGRES_DB=sportlink_test -p 5432:5432 postgres:17
-$env:POSTGRES_TEST_CONNECTION_STRING = "Host=localhost;Port=5432;Username=postgres;Password=wegwerpwachtwoord-niet-geheim;Database=sportlink_test"
+$pgWachtwoord = [guid]::NewGuid().ToString("N")  # willekeurig per run, nergens opgeslagen
+docker run -d --name pg866 -e POSTGRES_PASSWORD=$pgWachtwoord -e POSTGRES_DB=sportlink_test -p 5432:5432 postgres:17
+$env:POSTGRES_TEST_CONNECTION_STRING = "Host=localhost;Port=5432;Username=postgres;Password=$pgWachtwoord;Database=sportlink_test"
 dotnet test Database.Postgres.Tests --filter FullyQualifiedName~IntegrationTests
 docker rm -f pg866
 ```
@@ -1000,9 +1001,10 @@ Staat `ensure_rls` in die lijst, gebruik dan een **verse** container om te bewij
 werkt — exact wat CI doet:
 
 ```bash
+PG_WACHTWOORD="$(openssl rand -hex 16)"  # willekeurig per run, nergens opgeslagen
 docker run -d --name rlsguardtest -e POSTGRES_USER=citest \
-  -e POSTGRES_PASSWORD=ci-wegwerpwachtwoord-niet-geheim -e POSTGRES_DB=citest -p 55432:5432 postgres:17
-POSTGRES_CONNECTION_STRING="Host=localhost;Port=55432;Username=citest;Password=ci-wegwerpwachtwoord-niet-geheim;Database=citest" \
+  -e POSTGRES_PASSWORD="$PG_WACHTWOORD" -e POSTGRES_DB=citest -p 55432:5432 postgres:17
+POSTGRES_CONNECTION_STRING="Host=localhost;Port=55432;Username=citest;Password=$PG_WACHTWOORD;Database=citest" \
   dotnet run --project Database.Postgres.Cli/Database.Postgres.Cli.csproj -c Release -- Database.Postgres/migrations
 # ... guards draaien ...
 docker rm -f rlsguardtest

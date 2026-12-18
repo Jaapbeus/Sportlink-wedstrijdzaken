@@ -1067,7 +1067,8 @@ Vereist een lege SQL Server-database met het volledige schema (zelfde bron als d
 "PostDeployment op verse database"):
 
 ```powershell
-$env:SQLCMDPASSWORD = "Wegwerpwachtwoord-niet-geheim1!"
+# willekeurig per run, nergens opgeslagen; voorvoegsel voor de SQL Server-wachtwoordeisen
+$env:SQLCMDPASSWORD = "Aa1!" + [guid]::NewGuid().ToString("N")
 docker run -d --name sqlfixture -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=$env:SQLCMDPASSWORD -e MSSQL_PID=Developer -p 1434:1433 mcr.microsoft.com/mssql/server:2022-latest
 # wacht tot de container klaar is, dan:
 docker exec -e SQLCMDPASSWORD sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q "CREATE DATABASE SportlinkFixture"
@@ -1110,8 +1111,9 @@ Drie verschillen met de SQL Server-suite hierboven, alle drie in het voordeel va
 Lokaal draaien tegen een wegwerpcontainer — dezelfde opzet als de CI-job:
 
 ```powershell
-docker run -d --name pgfixture -e POSTGRES_PASSWORD=wegwerpwachtwoord-niet-geheim -e POSTGRES_DB=sportlink -p 55432:5432 postgres:17
-$env:POSTGRES_CONNECTION_STRING = "Host=localhost;Port=55432;Database=sportlink;Username=postgres;Password=wegwerpwachtwoord-niet-geheim"
+$pgWachtwoord = [guid]::NewGuid().ToString("N")  # willekeurig per run, nergens opgeslagen
+docker run -d --name pgfixture -e POSTGRES_PASSWORD=$pgWachtwoord -e POSTGRES_DB=sportlink -p 55432:5432 postgres:17
+$env:POSTGRES_CONNECTION_STRING = "Host=localhost;Port=55432;Database=sportlink;Username=postgres;Password=$pgWachtwoord"
 dotnet run --project Database.Postgres.Cli
 $env:POSTGRES_TEST_CONNECTION_STRING = $env:POSTGRES_CONNECTION_STRING
 dotnet test FunctionApp.Postgres.Tests
