@@ -18,6 +18,12 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Fixed
+- De beschikbaarheidscheck in een herplanantwoord rekent met dezelfde datum als het teamrooster, op beide databasetiers. Een datumafhankelijke test blokkeert CI daardoor niet meer (#2079).
+
+### Security
+- Pakketten uit .NET 10 bijgewerkt naar 10.0.16, ook waar ze alleen indirect meekomen (#2079).
+
 ## [3.22.0.0] — 2026-12-02
 
 
