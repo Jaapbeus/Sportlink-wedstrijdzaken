@@ -54,7 +54,10 @@ public class BerichtPipelinePlannerTakkenIntegrationTests : IAsyncLifetime
 
     public async Task InitializeAsync()
     {
-        await HisTabelVorm.ZorgVoorProductievormAsync(ConnectionString, KnownEntities.Teams, KnownEntities.Matches);
+        // #2083: het herplanpad leest via het teamrooster (#2032) ook his.matchdetails. Zonder die tabel
+        // hangt de uitkomst af van een andere klasse die hem eerder in dezelfde database aanmaakt.
+        await HisTabelVorm.ZorgVoorProductievormAsync(
+            ConnectionString, KnownEntities.Teams, KnownEntities.Matches, KnownEntities.MatchDetails);
         PostgresAppSettings.SetForTests("clubCode", Club);
 
         await using var conn = new NpgsqlConnection(ConnectionString);
