@@ -434,6 +434,54 @@ Een interactieve implementer zet tijdens de implementatie geen `turn:`-label op 
 `turn: claude-code`, `source: claude-code` en nog zonder open PR start de CI-bot een verse implementatie
 (zie "Beurtlabels en de CI-bot (#1692)"). De beurt wisselt pas met de reviewaanvraag.
 
+### CLI-review (#2086)
+
+Een reviewronde mag lopen via de CLI van de reviewer. De implementer start de reviewer dan zelf,
+headless en read-only. Dat geldt in beide richtingen (Claude Code start Codex, Codex start Claude
+Code) en voor elk ander harnas met een headless modus waarin de reviewer alleen kan lezen. Het is de
+uitvoering van één bewuste reviewaanvraag, geen extra of automatische dispatch. Alle andere
+reviewregels uit `AGENTS.md` blijven gelden.
+
+1. **Eerst de aanvraag.** Plaats de reviewaanvraag (sjabloon a of b) op het issue en de PR en bevries
+   de head. Zet het `turn:`-label van de reviewer alleen als dat label geen bot start. `turn: claude-code`
+   start `claude-issue-turn.yml`, dus een CLI-review door Claude Code krijgt dat label niet. Schrijf in de
+   toelichting `Route: CLI`. `beurt-invariant.yml` kan tijdens de run één signaalcomment plaatsen; dat
+   is verwacht.
+2. **Read-only starten.** De reviewer krijgt geen schrijfrechten en geen GitHub-schrijfacties. Het
+   prompt bevat geen geheimen. Geef mee: de letterlijke aanvraag, de opdracht om `AGENTS.md` en het
+   teruggavesjabloon (c1 of c2) te volgen, de basis- en head-SHA (`git diff <basis> <head>`) en regel 4a.
+   Vraag om twee delen: de teruggave volgens het sjabloon en de PR-comment met de bevindingen.
+3. **Letterlijk plaatsen.** De implementer plaatst de teruggave op het issue en de PR-comment op de PR,
+   ongewijzigd en met herkomst, bijvoorbeeld "Codex-review ronde 1 (via de Codex-CLI, read-only)".
+   Niets weglaten of herschrijven. Bevat de uitvoer onveilige inhoud (regel 4a), publiceer dan niets en
+   meld het alleen aan de eigenaar.
+4. **Daarna de beurt.** Haal het `turn:`-label van de reviewer weg. Zet geen eigen `turn:`-label als dat
+   een bot start. Bij een schone review volgt sjabloon d1 of d2 en de zelfmerge-regel. Bij bevindingen
+   verantwoord je elke bevinding. Een herreview is een nieuwe aanvraag op een nieuwe SHA.
+5. **Mislukt de run** (inlogfout, model niet beschikbaar, onbruikbare uitvoer), dan is er geen review.
+   Meld dat op de PR en val terug op de gewone route. Eén geslaagde run per SHA is één ronde; de
+   rondelimiet blijft gelden.
+
+Voorbeelden (prompt in `<prompt>`, uitvoer naar `<uitvoer>`, beide buiten de checkout):
+
+```bash
+# Claude Code (of een ander harnas) start Codex:
+codex exec -s read-only --ephemeral --color never -C <worktree> -o <uitvoer> - < <prompt>
+# Codex (of een ander harnas) start Claude Code:
+claude -p --permission-mode dontAsk --no-session-persistence \
+  --allowedTools "Read,Grep,Glob,Bash(git diff *),Bash(git log *),Bash(git show *),Bash(git status *)" \
+  < <prompt> > <uitvoer>
+```
+
+`codex exec -s read-only` heeft geen netwerk en kan niets schrijven. `claude -p --permission-mode
+dontAsk` weigert elke tool die niet in `--allowedTools` staat. Kies het model met `-m`/`--model` als
+de standaardinstelling headless niet beschikbaar is (`codex debug models` toont de keuze). Controleer
+na de run dat de werkboom ongewijzigd is (`git status --short`) en dat de head nog gelijk is.
+
+Onbewaakt: dat de run read-only was, dat de uitvoer letterlijk is geplaatst en dat er per SHA maar één
+ronde is gedraaid. Dat controleert alleen de implementer, de reviewer van een volgende ronde of de
+eigenaar.
+
 ### Parallelle agentorkestratie (#1860)
 
 De bestaande review- en mergevoorwaarden in `AGENTS.md` blijven leidend. Het nieuwe protocol v1
