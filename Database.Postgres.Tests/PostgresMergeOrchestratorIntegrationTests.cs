@@ -13,12 +13,8 @@ namespace Database.Postgres.Tests;
 /// (<c>.github/workflows/build.yml</c>), die de variabele zet en deze suite na de migratiestap
 /// daadwerkelijk draait.
 ///
-/// Lokaal uitvoeren tegen een wegwerpcontainer:
-///
-///   docker run -d --name pg818 -e POSTGRES_PASSWORD=devonly -e POSTGRES_DB=sportlink_test -p 5432:5432 postgres:16
-///   $env:POSTGRES_TEST_CONNECTION_STRING = "Host=localhost;Port=5432;Username=postgres;Password=devonly;Database=sportlink_test"
-///   dotnet test Database.Postgres.Tests --filter FullyQualifiedName~IntegrationTests
-///   docker rm -f pg818
+/// Lokaal uitvoeren tegen een wegwerpcontainer: de commando's staan in <c>docs/VERIFICATIE-SCRIPTS.md</c>,
+/// "Lokaal, tegen een eigen wegwerpcontainer".
 /// </summary>
 public class PostgresMergeOrchestratorIntegrationTests : IAsyncLifetime
 {
