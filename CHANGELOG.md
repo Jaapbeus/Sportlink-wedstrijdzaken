@@ -25,6 +25,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ### Security
 - Pakketten uit .NET 10 bijgewerkt naar 10.0.16, ook waar ze alleen indirect meekomen (#2079).
 - Het commentaar in drie testbestanden bevat geen wachtwoord van een lokale wegwerpcontainer meer en verwijst naar de documentatie. De voorbeelden daar maken het wachtwoord van de wegwerpcontainer per run willekeurig aan, slaan het nergens op en geven het niet mee op de opdrachtregel van `sqlcmd` (#2076).
+- De pre-commit- en pre-push-hook laten de oude, vaste wachtwoorden van de lokale wegwerpcontainer niet meer door als "bekend en niet geheim". Zo valt ook een later echt gebruik van die waarden op. `scripts/ci/test-git-hooks.sh` bewaakt dat (#2084).
 
 ## [3.22.0.0] — 2026-12-02
 
