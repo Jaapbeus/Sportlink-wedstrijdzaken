@@ -1,6 +1,6 @@
 # Samenwerking tussen agents
 
-**Protocol v1 staat standaard in SHADOW.** De registratie geeft geen review-, merge-, release- of deploybevoegdheid en verandert de bestaande exacte-head-review en verplichte CI-gates niet. De bestaande overdrachtsroute blijft gelden zolang de eigenaar de activering niet afzonderlijk heeft goedgekeurd. Een expliciet via dit protocol gerouteerde aanvraag wordt door CI geweigerd; gebruik de registratie dus alleen voor de toegewezen lokale shadowproef. Er is geen automatische dispatch.
+**Protocol v1 staat standaard in SHADOW.** De registratie geeft geen review-, merge-, release- of deploybevoegdheid en verandert de bestaande exacte-head-review en verplichte CI-gates niet. De bestaande overdrachtsroute blijft gelden zolang de eigenaar de activering niet afzonderlijk heeft goedgekeurd. Een expliciet via dit protocol gerouteerde aanvraag wordt door CI geweigerd; gebruik de registratie dus alleen voor de toegewezen lokale shadowproef. Er is geen automatische dispatch. Een CLI-review (`CONTRIBUTING.md`, *CLI-review*) hoort bij de bestaande overdrachtsroute: de implementer start de reviewer zelf, na een bewuste aanvraag, en dat is geen dispatch.
 
 Deze uitleg werkt `AGENTS.md` uit. `AGENTS.md` blijft de enige normatieve bron; bij verschil geldt die bron. De CLI, scripts en configuratie kunnen een deel van deze procesregels afdwingen, niet de volledige menselijke of GitHub-autorisatie.
 

@@ -434,6 +434,64 @@ Een interactieve implementer zet tijdens de implementatie geen `turn:`-label op 
 `turn: claude-code`, `source: claude-code` en nog zonder open PR start de CI-bot een verse implementatie
 (zie "Beurtlabels en de CI-bot (#1692)"). De beurt wisselt pas met de reviewaanvraag.
 
+### CLI-review (#2086)
+
+Een reviewronde mag lopen via de CLI van de reviewer. De implementer start de reviewer dan zelf,
+headless en read-only. Dat geldt in beide richtingen (Claude Code start Codex, Codex start Claude
+Code) en voor elk ander harnas met een headless modus waarin de reviewer alleen kan lezen. Het is de
+uitvoering van één bewuste reviewaanvraag, geen extra of automatische dispatch. Alle andere
+reviewregels uit `AGENTS.md` blijven gelden.
+
+1. **Eerst de aanvraag.** Plaats de reviewaanvraag (sjabloon a of b) op het issue en de PR en bevries
+   de head. Zet het `turn:`-label van de reviewer alleen als dat label geen bot start. `turn: claude-code`
+   start `claude-issue-turn.yml`, dus een CLI-review door Claude Code krijgt dat label niet. Schrijf in de
+   toelichting `Route: CLI`. `beurt-invariant.yml` kan tijdens de run één signaalcomment plaatsen; dat
+   is verwacht.
+2. **Read-only starten.** Het harnas moet schrijven technisch onmogelijk maken: met een read-only
+   sandbox, of door de reviewer alleen leestools te geven, zonder shell, schrijftools, MCP-servers of
+   instellingenbestanden. Een toolallowlist met shellopdrachten is niet genoeg: ook leesopdrachten als
+   `git diff` kunnen schrijven (`--output`). Het prompt bevat geen geheimen. Geef mee: de letterlijke
+   aanvraag, de opdracht om `AGENTS.md` en het teruggavesjabloon (c1 of c2) te volgen, de basis- en
+   head-SHA en regel 4a. Heeft de reviewer geen shell, zet dan ook de volledige diff
+   (`git diff <basis> <head>`) in het prompt. Vraag om twee delen: de teruggave volgens het sjabloon en
+   de PR-comment met de bevindingen.
+3. **Letterlijk plaatsen.** De implementer plaatst de teruggave op het issue en de PR-comment op de PR,
+   ongewijzigd en met herkomst, bijvoorbeeld "Codex-review ronde 1 (via de Codex-CLI, read-only)".
+   Niets weglaten of herschrijven. Bevat de uitvoer onveilige inhoud (regel 4a), publiceer dan niets en
+   meld het alleen aan de eigenaar.
+4. **Daarna de beurt.** Haal het `turn:`-label van de reviewer weg. Zet geen eigen `turn:`-label als dat
+   een bot start. Bij een schone review volgt sjabloon d1 of d2 en de zelfmerge-regel. Bij bevindingen
+   verantwoord je elke bevinding. Een herreview is een nieuwe aanvraag op een nieuwe SHA.
+5. **Mislukt de run**, dan is er geen review. Bij een toegangsfout (inlogfout, geen toegang tot het
+   model of de repository) geldt `AGENTS.md`, *Review en `turn:`*, punt 3: meld het alleen aan de
+   eigenaar, publiceer niets en wijzig geen labels. Bij een andere fout (time-out, afgebroken run,
+   onbruikbare uitvoer) meld je op de PR dat de CLI-run geen review opleverde. Dan start je hoogstens
+   één nieuwe run op dezelfde SHA, of je valt terug op de gewone route. Eén geslaagde run per SHA is één
+   ronde; de rondelimiet blijft gelden.
+
+Voorbeelden (prompt in `<prompt>`, uitvoer naar `<uitvoer>`, beide buiten de checkout):
+
+```bash
+# Claude Code (of een ander harnas) start Codex:
+codex exec -s read-only --ephemeral --color never -C <worktree> -o <uitvoer> - < <prompt>
+# Codex (of een ander harnas) start Claude Code:
+claude -p --restricted --strict-mcp-config --tools "Read,Grep,Glob" \
+  --permission-mode dontAsk --no-session-persistence < <prompt> > <uitvoer>
+```
+
+`codex exec -s read-only` draait in een sandbox zonder schrijfrechten en zonder netwerk. Bij `claude
+-p` geeft `--tools "Read,Grep,Glob"` alleen leestools (geen shell en geen schrijftools). `--restricted`
+negeert de instellingenbestanden van gebruiker en project, waarin hooks of extra tools kunnen staan, en
+`--strict-mcp-config` laat geen MCP-servers toe. Deze Claude-reviewer heeft geen shell, dus de diff
+gaat in het prompt. Kies het model met `-m`/`--model` als de standaardinstelling headless niet
+beschikbaar is (`codex debug models` toont de keuze). Controleer na de run ook dat werkboom en head
+ongewijzigd zijn (`git status --short`). Dat is een extra controle: het read-only zijn zelf komt uit de
+technische beperking.
+
+Onbewaakt: dat de run read-only was, dat de uitvoer letterlijk is geplaatst en dat er per SHA maar één
+ronde is gedraaid. Dat controleert alleen de implementer, de reviewer van een volgende ronde of de
+eigenaar.
+
 ### Parallelle agentorkestratie (#1860)
 
 De bestaande review- en mergevoorwaarden in `AGENTS.md` blijven leidend. Het nieuwe protocol v1

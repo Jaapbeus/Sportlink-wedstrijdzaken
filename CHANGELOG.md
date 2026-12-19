@@ -18,6 +18,9 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Changed
+- Een reviewronde mag via de CLI van de reviewer lopen: de implementer start de reviewer zelf read-only (Codex via `codex exec`, Claude Code via `claude -p`, of een ander harnas met een headless modus) en plaatst de uitvoer letterlijk, met herkomst. De gewone reviewaanvraag, het bevriezen van de head en de rondelimiet blijven gelden (#2086).
+
 ### Fixed
 - De beschikbaarheidscheck in een herplanantwoord rekent met dezelfde datum als het teamrooster, op beide databasetiers. Een datumafhankelijke test blokkeert CI daardoor niet meer (#2079).
 - Drie Postgres-testklassen (de herplantests en twee teamresolutietests) maken nu zelf de `his`-tabellen aan die ze gebruiken. Ze falen daardoor niet meer af en toe, afhankelijk van de volgorde waarin testklassen draaien (#2083).
