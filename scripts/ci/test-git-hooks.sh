@@ -126,6 +126,34 @@ git -C "$repo" add matched.txt
 if run_precommit "$repo" >"$temp_root/precommit-match.log" 2>&1; then fail "pre-commit accepted a configured synthetic match"; fi
 assert_no_marker_in_output "$temp_root/precommit-match.log"
 
+# #2084: alleen de geankerde synthetische waarden blijven vrijgesteld. De oude lokale
+# wegwerpwaarde (opgebouwd uit delen, zodat ze niet letterlijk in de repository staat) blokkeert nu.
+repo="$temp_root/synthetic"
+password_pattern='password[[:space:]]*=[^;"[:space:]]+'
+create_repo "$repo" "$password_pattern"
+key='Password'
+old_value="dev""only"
+for value in "$old_value" "$(printf 'D%s123!' "${old_value#d}")"; do
+  printf '%s=%s\n' "$key" "$value" > "$repo/conn.txt"
+  git -C "$repo" add conn.txt
+  if run_precommit "$repo" >"$temp_root/synthetic-old.log" 2>&1; then fail "pre-commit accepted a former synthetic password value"; fi
+done
+for value in wachtwoord wegwerpwachtwoord-niet-geheim; do
+  printf '%s=%s\n' "$key" "$value" > "$repo/conn.txt"
+  git -C "$repo" add conn.txt
+  if ! run_precommit "$repo" >"$temp_root/synthetic-kept.log" 2>&1; then fail "pre-commit rejected a kept synthetic value"; fi
+done
+base_sha="$(git -C "$repo" rev-parse HEAD)"
+git -C "$repo" update-ref refs/remotes/origin/develop "$base_sha"
+if ! git -C "$repo" commit -q --no-verify -m "kept synthetic value" >"$temp_root/synthetic-commit-kept.log" 2>&1; then fail "temporary kept-value commit failed"; fi
+kept_sha="$(git -C "$repo" rev-parse HEAD)"
+if ! run_pre_push "$repo" "$kept_sha" "$base_sha" "$temp_root/synthetic-kept-args.log" >"$temp_root/synthetic-push-kept.log" 2>&1; then fail "pre-push rejected a kept synthetic value"; fi
+printf '%s=%s\n' "$key" "$old_value" > "$repo/conn.txt"
+git -C "$repo" add conn.txt
+if ! git -C "$repo" commit -q --no-verify -m "former synthetic value" >"$temp_root/synthetic-commit-old.log" 2>&1; then fail "temporary former-value commit failed"; fi
+old_sha="$(git -C "$repo" rev-parse HEAD)"
+if run_pre_push "$repo" "$old_sha" "$kept_sha" "$temp_root/synthetic-old-args.log" >"$temp_root/synthetic-push-old.log" 2>&1; then fail "pre-push accepted a former synthetic password value"; fi
+
 # The existing version checker reads staged metadata, not a later worktree repair.
 repo="$temp_root/version"
 create_repo "$repo" "$pattern_default"
@@ -185,4 +213,4 @@ if ! run_pre_push "$repo" "$followup_sha" "$tip_sha" "$temp_root/existing-range-
 printf 'refs/heads/test %s refs/heads/test %s\n' 0000000000000000000000000000000000000000 "$base_sha" \
   | (cd "$repo" && PATH="$fake_bin:$PATH" ./.githooks/pre-push origin local-test-remote) >"$temp_root/deletion-output.log" 2>&1 || fail "branch deletion update failed"
 
-echo "OK — hook guards reject missing configuration and staged mismatches, and scan complete new-branch ranges."
+echo "OK — hook guards reject missing configuration, staged mismatches and former synthetic passwords, and scan complete new-branch ranges."
