@@ -11,16 +11,8 @@ namespace FunctionApp.Tests.Sync;
 /// Sportlink-API (#867). Vereist een echte, lege SQL Server-database met het volledige schema
 /// (<c>Database/Script.PostDeployment1.sql</c> uitgevoerd) — lokaal uitvoeren tegen een
 /// wegwerpcontainer, exact zoals de CI-job "PostDeployment op verse database"
-/// (<c>.github/workflows/build.yml</c>) dat al doet:
-///
-///   docker run -d --name sqlfixture -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Devonly123! -e MSSQL_PID=Developer -p 1434:1433 mcr.microsoft.com/mssql/server:2022-latest
-///   # wacht tot de container klaar is (`docker exec sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Devonly123! -C -Q "SELECT 1"`)
-///   docker exec sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Devonly123! -C -Q "CREATE DATABASE SportlinkFixture"
-///   docker cp Database/Script.PostDeployment1.sql sqlfixture:/tmp/postdeployment.sql
-///   docker exec sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Devonly123! -C -d SportlinkFixture -b -V 11 -i /tmp/postdeployment.sql
-///   $env:SqlConnectionString = "Server=localhost,1434;Database=SportlinkFixture;User Id=sa;Password=Devonly123!;TrustServerCertificate=True;"
-///   dotnet test FunctionApp.Tests --filter FullyQualifiedName~SportlinkFixtureSyncIntegrationTests
-///   docker rm -f sqlfixture
+/// (<c>.github/workflows/build.yml</c>) dat al doet. De commando's staan in <c>docs/DEVELOPER-SETUP.md</c>,
+/// "Synchronisatiepad testen zonder de echte Sportlink-API (#867)".
 ///
 /// <para>
 /// <b>"Geen enkele externe dienst geraakt" — bewezen, niet aangenomen (#867):</b>

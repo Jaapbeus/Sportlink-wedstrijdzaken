@@ -73,13 +73,13 @@ public static partial class BerichtPipeline
         var nuUtc = HerplanKlok().ToUniversalTime();
         var opties = new HerplanRoosterOpties(deadlineDagen, clubSettings is { EmailReviewModusActief: false },
             NederlandseBedrijfsKlok.Vandaag(nuUtc, TimeZoneInfo.FindSystemTimeZoneById), nuUtc);
-        var poort = new SqlServerTeamRoosterPoort(SystemUtilities.DatabaseConfig.ConnectionString, ClubScope.Resolve(clubCode), log);
+        var poort = new SqlServerTeamRoosterPoort(SystemUtilities.DatabaseConfig.ConnectionString, ClubScope.Resolve(clubCode), log, opties.Vandaag);
         var tier = new HerplanTierFuncties(
-            async datum => await PlannerService.CheckAvailabilityAsync(new CheckAvailabilityRequest
+            async datum => await AvailabilityService.CheckAvailabilityAsync(new CheckAvailabilityRequest
             {
                 Datum = datum, LeeftijdsCategorie = classificatie.LeeftijdsCategorie,
                 TeamNaam = classificatie.TeamNaam, Dagdeel = classificatie.Dagdeel
-            }, log, clubCode),
+            }, log, clubCode, vandaag: opties.Vandaag),
             async code => await PlannerService.CheckRescheduleAvailabilityAsync(new HerplanCheckRequest
             {
                 Wedstrijdcode = code, VoorkeurTijd = classificatie.AanvangsTijd, Dagdeel = classificatie.Dagdeel,

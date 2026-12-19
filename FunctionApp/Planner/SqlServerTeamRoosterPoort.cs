@@ -25,12 +25,15 @@ public sealed partial class SqlServerTeamRoosterPoort : ITeamRoosterPoort
     private readonly string _connectionString;
     private readonly string _clubCode;
     private readonly ILogger _log;
+    private readonly DateOnly? _vandaag;
 
-    public SqlServerTeamRoosterPoort(string connectionString, string clubCode, ILogger log)
+    /// <param name="vandaag">De datum waarmee de veldcheck rekent (#2079); <c>null</c> = de systeemdatum.</param>
+    public SqlServerTeamRoosterPoort(string connectionString, string clubCode, ILogger log, DateOnly? vandaag = null)
     {
         _connectionString = connectionString;
         _clubCode = clubCode;
         _log = log;
+        _vandaag = vandaag;
     }
 
     private async Task<SqlConnection> OpenAsync()

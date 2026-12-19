@@ -20,9 +20,10 @@ internal static class AvailabilityService
     /// Alleen voor het teamrooster (#2032): één eigen oefenwedstrijd die niet meetelt als teamconflict en niet als
     /// veldbezetting. <c>null</c> (de standaard) laat het antwoord ongewijzigd.
     /// </param>
+    /// <param name="vandaag">De datum van het herplanpad (#2079); <c>null</c> = de systeemdatum.</param>
     public static async Task<CheckAvailabilityResponse> CheckAvailabilityAsync(
         CheckAvailabilityRequest request, ILogger log, string? clubCode = null,
-        RoosterWedstrijd? uitsluiting = null)
+        RoosterWedstrijd? uitsluiting = null, DateOnly? vandaag = null)
     {
         var response = new CheckAvailabilityResponse();
         clubCode = ClubScope.Resolve(clubCode);
@@ -33,7 +34,7 @@ internal static class AvailabilityService
             response.Reden = "Ongeldige datum.";
             return response;
         }
-        if (date <= DateOnly.FromDateTime(DateTime.Today))
+        if (date <= (vandaag ?? DateOnly.FromDateTime(DateTime.Today)))
         {
             response.Reden = $"De gewenste datum {date:yyyy-MM-dd} kan niet verwerkt worden. Een datum moet in de toekomst zijn.";
             return response;

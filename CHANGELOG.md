@@ -18,6 +18,13 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Fixed
+- De beschikbaarheidscheck in een herplanantwoord rekent met dezelfde datum als het teamrooster, op beide databasetiers. Een datumafhankelijke test blokkeert CI daardoor niet meer (#2079).
+
+### Security
+- Pakketten uit .NET 10 bijgewerkt naar 10.0.16, ook waar ze alleen indirect meekomen (#2079).
+- Het commentaar in drie testbestanden bevat geen wachtwoord van een lokale wegwerpcontainer meer en verwijst naar de documentatie. De voorbeelden daar maken het wachtwoord van de wegwerpcontainer per run willekeurig aan, slaan het nergens op en geven het niet mee op de opdrachtregel van `sqlcmd` (#2076).
+
 ## [3.22.0.0] — 2026-12-02
 
 
