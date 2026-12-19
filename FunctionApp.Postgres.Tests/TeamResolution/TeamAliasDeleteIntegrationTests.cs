@@ -8,8 +8,15 @@ using Xunit;
 
 namespace FunctionApp.Postgres.Tests.TeamResolution;
 
-public sealed class TeamAliasDeleteIntegrationTests
+public sealed class TeamAliasDeleteIntegrationTests : IAsyncLifetime
 {
+    // #2083: de test schrijft in his.teams en de canonicalisatie leest his.matches. Beide tabellen komen
+    // niet uit de migraties, dus de test maakt ze zelf aan in plaats van te leunen op een eerdere klasse.
+    public Task InitializeAsync() => HisTabelVorm.ZorgVoorProductievormAsync(
+        PostgresTestEnvironment.ConnectionStringOrNull!, Database.Postgres.KnownEntities.Teams, Database.Postgres.KnownEntities.Matches);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     [PostgresFact]
     public async Task SyncDelete_PersistsRejectionAcrossRefresh_ManualDeleteRemainsPhysical_ClubIsStrict()
     {

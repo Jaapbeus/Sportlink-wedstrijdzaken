@@ -23,10 +23,12 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ### Fixed
 - De beschikbaarheidscheck in een herplanantwoord rekent met dezelfde datum als het teamrooster, op beide databasetiers. Een datumafhankelijke test blokkeert CI daardoor niet meer (#2079).
+- Drie Postgres-testklassen (de herplantests en twee teamresolutietests) maken nu zelf de `his`-tabellen aan die ze gebruiken. Ze falen daardoor niet meer af en toe, afhankelijk van de volgorde waarin testklassen draaien (#2083).
 
 ### Security
 - Pakketten uit .NET 10 bijgewerkt naar 10.0.16, ook waar ze alleen indirect meekomen (#2079).
 - Het commentaar in drie testbestanden bevat geen wachtwoord van een lokale wegwerpcontainer meer en verwijst naar de documentatie. De voorbeelden daar maken het wachtwoord van de wegwerpcontainer per run willekeurig aan, slaan het nergens op en geven het niet mee op de opdrachtregel van `sqlcmd` (#2076).
+- De pre-commit- en pre-push-hook laten de oude, vaste wachtwoorden van de lokale wegwerpcontainer niet meer door als "bekend en niet geheim". Zo valt ook een later echt gebruik van die waarden op. `scripts/ci/test-git-hooks.sh` bewaakt dat (#2084).
 
 ## [3.22.0.0] — 2026-12-02
 

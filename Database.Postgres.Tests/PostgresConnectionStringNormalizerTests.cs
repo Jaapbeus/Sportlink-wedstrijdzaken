@@ -213,7 +213,7 @@ public class PostgresConnectionStringNormalizerTests
         // gebruiken: geen sslmode opgegeven, moet blijven werken tegen de TLS-loze
         // docker-compose-container.
         var result = PostgresConnectionStringNormalizer.NormalizeWithDiagnostics(
-            $"Host={localHost};Port=55432;Database=sportlink;Username=postgres;Password=devonly");
+            $"Host={localHost};Port=55432;Database=sportlink;Username=postgres;Password=wachtwoord");
 
         var builder = new NpgsqlConnectionStringBuilder(result.ConnectionString);
         builder.Host.Should().Be(localHost);
@@ -227,7 +227,7 @@ public class PostgresConnectionStringNormalizerTests
     public void Normalize_UriNaarLokaleHostZonderSslQuery_SlaagtEnZetGeenGeforceerdeSslMode(string localHost)
     {
         var result = PostgresConnectionStringNormalizer.Normalize(
-            $"postgresql://postgres:devonly@{localHost}:55432/sportlink");
+            $"postgresql://postgres:wachtwoord@{localHost}:55432/sportlink");
 
         var builder = new NpgsqlConnectionStringBuilder(result);
         // Vóór #1004 werd hier altijd SslMode.Require geforceerd, ook al ondersteunt de officiële
@@ -273,7 +273,7 @@ public class PostgresConnectionStringNormalizerTests
         // Geen postgres://-of postgresql://-prefix -> altijd al de keyword/value-tak, ongeacht
         // welke host erin staat; dit bewijst dat de vormdetectie zelf niet is veranderd.
         var act = () => PostgresConnectionStringNormalizer.Normalize(
-            "Host=localhost;Port=55432;Database=sportlink;Username=postgres;Password=devonly");
+            "Host=localhost;Port=55432;Database=sportlink;Username=postgres;Password=wachtwoord");
 
         act.Should().NotThrow();
     }
