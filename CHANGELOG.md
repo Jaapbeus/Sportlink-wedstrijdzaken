@@ -20,6 +20,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ### Fixed
 - De beschikbaarheidscheck in een herplanantwoord rekent met dezelfde datum als het teamrooster, op beide databasetiers. Een datumafhankelijke test blokkeert CI daardoor niet meer (#2079).
+- De Postgres-herplantests maken zelf de tabel met wedstrijddetails aan die het herplanpad leest. Ze falen daardoor niet meer af en toe, afhankelijk van de volgorde waarin testklassen draaien (#2083).
 
 ### Security
 - Pakketten uit .NET 10 bijgewerkt naar 10.0.16, ook waar ze alleen indirect meekomen (#2079).
