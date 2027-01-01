@@ -24,13 +24,15 @@ name: Issue-status bijhouden
 on:
   issues:
     types: [opened, reopened]
-  # pull_request_target gebruikt base-code met een schrijvend issue-token. De PR-tekst
-  # mag daarom alleen status muteren na herkomst- en bevoegdheidscontrole.
+  # Bewust pull_request en niet pull_request_target (#2097): GitHub blokkeert dat laatste event
+  # sinds 2 december 2026 standaard in publieke repo's; elke run eindigde als startup_failure.
   #
-  # Veiligheid: deze workflow checkt uitsluitend de BASE-repo uit (het standaardgedrag
-  # van pull_request_target) en voert nooit code of scripts uit de PR uit.
-  # PR-titel en -body zijn onbetrouwbare invoer totdat de poort is gepasseerd.
-  pull_request_target:
+  # Veiligheid: een PR vanuit een fork krijgt bij pull_request alleen een lezend token. De
+  # herkomst- en bevoegdheidscontrole in issue-status.js blijft daarnaast gelden, want PR-titel
+  # en -body zijn onbetrouwbare invoer. De helper komt uit de base-commit, niet uit de PR.
+  # Beperking: GitHub start pull_request niet bij een mergeconflict. Herstel een gemiste
+  # overgang met reconcilieer-issue-status.yml.
+  pull_request:
     types: [opened, reopened, ready_for_review, converted_to_draft, closed]
 
 permissions:
@@ -63,11 +65,14 @@ jobs:
             });
 
   status-bij-pull-request:
-    if: github.event_name == 'pull_request_target'
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout (base-repo, voor .github/scripts)
+      - name: Checkout (base-commit, voor .github/scripts)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
 
       - name: Status van de gekoppelde issues bijwerken
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
