@@ -18,6 +18,8 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+## [3.22.1.0] — 2027-01-01
+
 ### Added
 - Skill `ciso-review`: een read-only CISO/DPO-review die elke agent of geplande run kan aanroepen, voor de hele repository of voor één PR. Hij controleert wat CI niet ziet (levensloop van persoonsgegevens, juiste rol, verzwakte of stilgevallen controles), vermeldt altijd wat niet gecontroleerd kon worden en publiceert standaard niets. Details van onverholpen bevindingen staan alleen in de besloten vorm van het rapport (#2095).
 
