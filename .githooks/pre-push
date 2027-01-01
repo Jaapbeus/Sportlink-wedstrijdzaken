@@ -6,7 +6,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PATTERN_FILE="$SCRIPT_DIR/sensitive-patterns.txt"
 REMOTE_NAME="$1"
 
-KNOWN_SYNTHETIC_VALUES='wegwerpwachtwoord-niet-geheim|(password|pwd)[[:space:]]*=[[:space:]]*\$|=[[:space:]]*(password\b|userInfo\.|wachtwoord\b|devonly\b|devonly123!|YOUR_[A-Z_]*PASSWORD\b|\[password\]|_{4,})|900012345'
+KNOWN_SYNTHETIC_VALUES='wegwerpwachtwoord-niet-geheim|(password|pwd)[[:space:]]*=[[:space:]]*\$|=[[:space:]]*(password\b|userInfo\.|wachtwoord\b|YOUR_[A-Z_]*PASSWORD\b|\[password\]|_{4,})|900012345'
 
 check_pattern_config() {
   if [ ! -f "$PATTERN_FILE" ]; then

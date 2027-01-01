@@ -214,6 +214,10 @@ bij een echte merge of release blijken. Om dezelfde reden draaien daar ook
 `node .github/scripts/issue-router.test.js` (routetabel, structuur van `issue-router.yml` en `claude-issue-turn.yml`, guard tegen `checks: write`, #1721) en
 `node .github/scripts/claude-issue-turn-ledger.test.js` (rondeteller op ID's, fail-closed, #1721).
 
+`python3 scripts/ci/check-workflow-triggers.py` faalt zodra een workflow start op `pull_request_target`
+(#2097): GitHub blokkeert dat event standaard in publieke repo's. De zelftest is
+`scripts/ci/check-workflow-triggers.test.py`. Beide vereisen PyYAML en draaien in dezelfde CI-job.
+
 Protocol v1 heeft daarnaast een lokale SHADOW-registratie en preview-/validatietooling. Die registratie
 is geen distributieve lock en bewijst niet dat alle CI-, bot-, owner- en lokale schrijvers meedoen.
 De bestaande exacte-head-, `Build (PR)`- en Security Gate-controles blijven leidend. Een protocolrecord
@@ -700,8 +704,9 @@ zonder enige codewijziging.
 **Lokaal, tegen een eigen wegwerpcontainer:**
 
 ```powershell
-docker run -d --name pg866 -e POSTGRES_PASSWORD=devonly -e POSTGRES_DB=sportlink_test -p 5432:5432 postgres:17
-$env:POSTGRES_TEST_CONNECTION_STRING = "Host=localhost;Port=5432;Username=postgres;Password=devonly;Database=sportlink_test"
+$pgWachtwoord = [guid]::NewGuid().ToString("N")  # willekeurig per run, nergens opgeslagen
+docker run -d --name pg866 -e POSTGRES_PASSWORD=$pgWachtwoord -e POSTGRES_DB=sportlink_test -p 5432:5432 postgres:17
+$env:POSTGRES_TEST_CONNECTION_STRING = "Host=localhost;Port=5432;Username=postgres;Password=$pgWachtwoord;Database=sportlink_test"
 dotnet test Database.Postgres.Tests --filter FullyQualifiedName~IntegrationTests
 docker rm -f pg866
 ```
@@ -1000,9 +1005,10 @@ Staat `ensure_rls` in die lijst, gebruik dan een **verse** container om te bewij
 werkt — exact wat CI doet:
 
 ```bash
+PG_WACHTWOORD="$(openssl rand -hex 16)"  # willekeurig per run, nergens opgeslagen
 docker run -d --name rlsguardtest -e POSTGRES_USER=citest \
-  -e POSTGRES_PASSWORD=ci-wegwerpwachtwoord-niet-geheim -e POSTGRES_DB=citest -p 55432:5432 postgres:17
-POSTGRES_CONNECTION_STRING="Host=localhost;Port=55432;Username=citest;Password=ci-wegwerpwachtwoord-niet-geheim;Database=citest" \
+  -e POSTGRES_PASSWORD="$PG_WACHTWOORD" -e POSTGRES_DB=citest -p 55432:5432 postgres:17
+POSTGRES_CONNECTION_STRING="Host=localhost;Port=55432;Username=citest;Password=$PG_WACHTWOORD;Database=citest" \
   dotnet run --project Database.Postgres.Cli/Database.Postgres.Cli.csproj -c Release -- Database.Postgres/migrations
 # ... guards draaien ...
 docker rm -f rlsguardtest

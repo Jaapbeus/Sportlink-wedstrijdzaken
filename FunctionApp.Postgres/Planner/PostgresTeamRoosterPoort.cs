@@ -21,12 +21,15 @@ public sealed class PostgresTeamRoosterPoort : ITeamRoosterPoort
     private readonly string _connectionString;
     private readonly string _clubCode;
     private readonly ILogger _log;
+    private readonly DateOnly? _vandaag;
 
-    public PostgresTeamRoosterPoort(string connectionString, string clubCode, ILogger log)
+    /// <param name="vandaag">De datum waarmee de veldcheck rekent (#2079); <c>null</c> = de systeemdatum.</param>
+    public PostgresTeamRoosterPoort(string connectionString, string clubCode, ILogger log, DateOnly? vandaag = null)
     {
         _connectionString = connectionString;
         _clubCode = PostgresClubScope.Resolve(clubCode);
         _log = log;
+        _vandaag = vandaag;
     }
 
     public Task<RoosterTeam?> ZoekTeamAsync(int? teamId, string? teamNaam)
@@ -76,6 +79,6 @@ public sealed class PostgresTeamRoosterPoort : ITeamRoosterPoort
             Dagdeel = vraag.Dagdeel,
         };
         return await AvailabilityService.CheckAvailabilityAsync(
-            _connectionString, verzoek, _log, _clubCode, vraag.UitTeSluitenOefenwedstrijd);
+            _connectionString, verzoek, _log, _clubCode, vraag.UitTeSluitenOefenwedstrijd, _vandaag);
     }
 }

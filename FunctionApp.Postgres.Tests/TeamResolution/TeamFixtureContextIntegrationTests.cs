@@ -6,8 +6,15 @@ using Xunit;
 
 namespace FunctionApp.Postgres.Tests.TeamResolution;
 
-public sealed partial class TeamFixtureContextIntegrationTests
+public sealed partial class TeamFixtureContextIntegrationTests : IAsyncLifetime
 {
+    // #2083: his.teams en his.matches komen niet uit de migraties. Elke test maakt ze zelf aan, zodat de
+    // uitkomst niet afhangt van een andere klasse die ze eerder in dezelfde database aanmaakte.
+    public Task InitializeAsync() => HisTabelVorm.ZorgVoorProductievormAsync(
+        PostgresTestEnvironment.ConnectionStringOrNull!, Database.Postgres.KnownEntities.Teams, Database.Postgres.KnownEntities.Matches);
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
     [PostgresFact]
     public async Task FixtureSourceOwnership_UniqueOwnerThenMirroredOwner_DeletedAndCancelledCannotSupport()
     {

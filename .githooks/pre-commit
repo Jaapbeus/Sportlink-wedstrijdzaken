@@ -41,7 +41,6 @@ fi
 #   wegwerpwachtwoord-niet-geheim  CI-wegwerpdatabase (build.yml)
 #   password / userInfo.           C#-toewijzing 'Password = password,' resp. 'password = userInfo.…'
 #   wachtwoord                     synthetische testwaarde (Database.Postgres.Tests)
-#   devonly / Devonly123!          lokale wegwerpcontainer (docs/DEVELOPER-SETUP.md, VERIFICATIE-SCRIPTS.md)
 #   YOUR_*_PASSWORD / [password] / ____  placeholders in templates en checklists
 #
 # #1172 voegde twee categorieën toe. Beide zijn géén afzonderlijke waarden maar een vorm:
@@ -72,7 +71,7 @@ fi
 #                asserteert (900_000_000–990_000_000). Negen cijfers, dus het BSN-patroon
 #                \b[0-9]{9}\b matcht erop. Bewust deze ENE waarde en niet het hele bereik:
 #                dat zou tien miljoen nummers vrijstellen en de BSN-detectie echt verzwakken.
-KNOWN_SYNTHETIC_VALUES='wegwerpwachtwoord-niet-geheim|(password|pwd)[[:space:]]*=[[:space:]]*\$|=[[:space:]]*(password\b|userInfo\.|wachtwoord\b|devonly\b|devonly123!|YOUR_[A-Z_]*PASSWORD\b|\[password\]|_{4,})|900012345'
+KNOWN_SYNTHETIC_VALUES='wegwerpwachtwoord-niet-geheim|(password|pwd)[[:space:]]*=[[:space:]]*\$|=[[:space:]]*(password\b|userInfo\.|wachtwoord\b|YOUR_[A-Z_]*PASSWORD\b|\[password\]|_{4,})|900012345'
 
 echo "Scanning staged files for secrets and PII..."
 

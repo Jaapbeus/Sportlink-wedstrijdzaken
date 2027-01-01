@@ -131,7 +131,7 @@ public sealed partial class SqlServerTeamRoosterPoort
             LeeftijdsCategorie = vraag.LeeftijdsCategorie,
             TeamNaam = vraag.TeamNaam,
         };
-        return await AvailabilityService.CheckAvailabilityAsync(request, _log, _clubCode, vraag.UitTeSluitenOefenwedstrijd);
+        return await AvailabilityService.CheckAvailabilityAsync(request, _log, _clubCode, vraag.UitTeSluitenOefenwedstrijd, _vandaag);
     }
 
     private static string? Tekst(SqlDataReader reader, int kolom) =>

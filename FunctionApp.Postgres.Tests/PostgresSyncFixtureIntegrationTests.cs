@@ -26,16 +26,9 @@ namespace FunctionApp.Postgres.Tests;
 ///
 /// <para>
 /// <b>Lokaal draaien</b> tegen een wegwerpcontainer — dezelfde opzet als de CI-job
-/// <c>fresh-db-postgres</c> in <c>.github/workflows/build.yml</c>:
+/// <c>fresh-db-postgres</c> in <c>.github/workflows/build.yml</c>. De commando's staan in
+/// <c>docs/DEVELOPER-SETUP.md</c> §7.2.
 /// </para>
-/// <code>
-/// docker run -d --name pgfixture -e POSTGRES_PASSWORD=devonly -e POSTGRES_DB=sportlink -p 55432:5432 postgres:16
-/// $env:POSTGRES_CONNECTION_STRING = "Host=localhost;Port=55432;Database=sportlink;Username=postgres;Password=devonly"
-/// dotnet run --project Database.Postgres.Cli
-/// $env:POSTGRES_TEST_CONNECTION_STRING = $env:POSTGRES_CONNECTION_STRING
-/// dotnet test FunctionApp.Postgres.Tests
-/// docker rm -f pgfixture
-/// </code>
 ///
 /// <para>
 /// <b>"Geen enkele externe dienst geraakt" — bewezen, niet aangenomen (#867).</b>

@@ -18,6 +18,26 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+## [3.22.1.0] — 2027-01-01
+
+### Added
+- Skill `ciso-review`: een read-only CISO/DPO-review die elke agent of geplande run kan aanroepen, voor de hele repository of voor één PR. Hij controleert wat CI niet ziet (levensloop van persoonsgegevens, juiste rol, verzwakte of stilgevallen controles), vermeldt altijd wat niet gecontroleerd kon worden en publiceert standaard niets. Details van onverholpen bevindingen staan alleen in de besloten vorm van het rapport (#2095).
+
+### Changed
+- Een reviewronde mag via de CLI van de reviewer lopen: de implementer start de reviewer zelf read-only (Codex via `codex exec`, Claude Code via `claude -p`, of een ander harnas met een headless modus) en plaatst de uitvoer letterlijk, met herkomst. De gewone reviewaanvraag, het bevriezen van de head en de rondelimiet blijven gelden (#2086).
+- Dependabot biedt geen .NET 11-versies van `Microsoft.Bcl.Cryptography` meer aan; updates binnen .NET 10 blijven binnenkomen (#2100).
+
+### Fixed
+- De beschikbaarheidscheck in een herplanantwoord rekent met dezelfde datum als het teamrooster, op beide databasetiers. Een datumafhankelijke test blokkeert CI daardoor niet meer (#2079).
+- Drie Postgres-testklassen (de herplantests en twee teamresolutietests) maken nu zelf de `his`-tabellen aan die ze gebruiken. Ze falen daardoor niet meer af en toe, afhankelijk van de volgorde waarin testklassen draaien (#2083).
+- De tests voor de maximale grootte van een teambegeleidingsimport op de Postgres-tier gebruiken nu hun eigen testclub. Ze falen daardoor niet meer af en toe, afhankelijk van de volgorde waarin testklassen draaien (#2089).
+- De status van een issue volgt weer de gekoppelde PR. GitHub blokkeert sinds 2 december 2026 het gebruikte event `pull_request_target` standaard in publieke repository's; de workflow gebruikt nu `pull_request`. Een controle in CI voorkomt dat het geblokkeerde event terugkomt (#2097).
+
+### Security
+- Pakketten uit .NET 10 bijgewerkt naar 10.0.16, ook waar ze alleen indirect meekomen (#2079).
+- Het commentaar in drie testbestanden bevat geen wachtwoord van een lokale wegwerpcontainer meer en verwijst naar de documentatie. De voorbeelden daar maken het wachtwoord van de wegwerpcontainer per run willekeurig aan, slaan het nergens op en geven het niet mee op de opdrachtregel van `sqlcmd` (#2076).
+- De pre-commit- en pre-push-hook laten de oude, vaste wachtwoorden van de lokale wegwerpcontainer niet meer door als "bekend en niet geheim". Zo valt ook een later echt gebruik van die waarden op. `scripts/ci/test-git-hooks.sh` bewaakt dat (#2084).
+
 ## [3.22.0.0] — 2026-12-02
 
 

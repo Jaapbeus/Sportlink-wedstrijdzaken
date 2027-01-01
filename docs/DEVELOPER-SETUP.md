@@ -1067,13 +1067,15 @@ Vereist een lege SQL Server-database met het volledige schema (zelfde bron als d
 "PostDeployment op verse database"):
 
 ```powershell
-docker run -d --name sqlfixture -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=Wegwerpwachtwoord-niet-geheim1! -e MSSQL_PID=Developer -p 1434:1433 mcr.microsoft.com/mssql/server:2022-latest
+# willekeurig per run, nergens opgeslagen; voorvoegsel voor de SQL Server-wachtwoordeisen
+$env:SQLCMDPASSWORD = "Aa1!" + [guid]::NewGuid().ToString("N")
+docker run -d --name sqlfixture -e ACCEPT_EULA=Y -e MSSQL_SA_PASSWORD=$env:SQLCMDPASSWORD -e MSSQL_PID=Developer -p 1434:1433 mcr.microsoft.com/mssql/server:2022-latest
 # wacht tot de container klaar is, dan:
-docker exec sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Wegwerpwachtwoord-niet-geheim1! -C -Q "CREATE DATABASE SportlinkFixture"
+docker exec -e SQLCMDPASSWORD sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -Q "CREATE DATABASE SportlinkFixture"
 docker cp Database/Script.PostDeployment1.sql sqlfixture:/tmp/postdeployment.sql
-docker exec sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Wegwerpwachtwoord-niet-geheim1! -C -d SportlinkFixture -b -V 11 -i /tmp/postdeployment.sql
+docker exec -e SQLCMDPASSWORD sqlfixture /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -C -d SportlinkFixture -b -V 11 -i /tmp/postdeployment.sql
 
-$env:SqlConnectionString = "Server=localhost,1434;Database=SportlinkFixture;User Id=sa;Password=Wegwerpwachtwoord-niet-geheim1!;TrustServerCertificate=True;"
+$env:SqlConnectionString = "Server=localhost,1434;Database=SportlinkFixture;User Id=sa;Password=$env:SQLCMDPASSWORD;TrustServerCertificate=True;"
 dotnet test FunctionApp.Tests --filter FullyQualifiedName~SportlinkFixtureSyncIntegrationTests
 
 docker rm -f sqlfixture
@@ -1109,8 +1111,9 @@ Drie verschillen met de SQL Server-suite hierboven, alle drie in het voordeel va
 Lokaal draaien tegen een wegwerpcontainer — dezelfde opzet als de CI-job:
 
 ```powershell
-docker run -d --name pgfixture -e POSTGRES_PASSWORD=wegwerpwachtwoord-niet-geheim -e POSTGRES_DB=sportlink -p 55432:5432 postgres:17
-$env:POSTGRES_CONNECTION_STRING = "Host=localhost;Port=55432;Database=sportlink;Username=postgres;Password=wegwerpwachtwoord-niet-geheim"
+$pgWachtwoord = [guid]::NewGuid().ToString("N")  # willekeurig per run, nergens opgeslagen
+docker run -d --name pgfixture -e POSTGRES_PASSWORD=$pgWachtwoord -e POSTGRES_DB=sportlink -p 55432:5432 postgres:17
+$env:POSTGRES_CONNECTION_STRING = "Host=localhost;Port=55432;Database=sportlink;Username=postgres;Password=$pgWachtwoord"
 dotnet run --project Database.Postgres.Cli
 $env:POSTGRES_TEST_CONNECTION_STRING = $env:POSTGRES_CONNECTION_STRING
 dotnet test FunctionApp.Postgres.Tests
@@ -1172,6 +1175,7 @@ De instellingencache is een procesbrede statische cache: `SystemUtilities.AppSet
 
 1. Een test die de cache vult (met `SetForTests(...)`, of door een endpoint aan te roepen dat bij een databaseverbinding alle instellingen laadt) maakt de cache in zijn eigen opruiming weer leeg met `ResetForTests()`.
 2. Een test die een lege cache verwacht, maakt de cache eerst zelf leeg.
+3. Een test die een endpoint met een databaseverbinding aanroept, zet zijn eigen club in de instellingentabel (met `syncenabled = true` als het endpoint een primaire club nodig heeft) en ruimt die weer op. Reken niet op de demodata: andere testklassen legen de tabel (#2089). Zie `FunctionApp.Postgres.Tests/Admin/TeambegeleidingImportRequestLimitTests.cs`.
 
 De gebruikelijke vorm is een constructor en een `Dispose` die beide `ResetForTests()` aanroepen; xUnit maakt per test een nieuwe instantie van de klasse. Zie `FunctionApp.Tests/Admin/TeambegeleidingImportRequestLimitTests.cs` en `FunctionApp.Tests/Planner/ClubScopeTests.cs`.
 

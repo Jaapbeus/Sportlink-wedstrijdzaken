@@ -303,6 +303,13 @@ jobs:
           "$RUNNER_TEMP/samenwerking-python/bin/python" -m unittest discover -s scripts/release -p 'test*.py'
           "$RUNNER_TEMP/samenwerking-python/bin/python" scripts/release/changelog.py validate --repo .
 
+      # #2097: GitHub blokkeert pull_request_target in publieke repo's; zo'n run mislukt zonder check op
+      # de PR. Gebruikt PyYAML uit de stap hierboven.
+      - name: Workflowtriggers controleren (geen pull_request_target)
+        run: |
+          "$RUNNER_TEMP/samenwerking-python/bin/python" scripts/ci/check-workflow-triggers.test.py
+          "$RUNNER_TEMP/samenwerking-python/bin/python" scripts/ci/check-workflow-triggers.py
+
       - name: Claude issue-beurt reviewpublicatie testen
         run: node .github/scripts/claude-issue-turn-review.test.js
 

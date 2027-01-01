@@ -517,6 +517,15 @@ async function run() {
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     return new AsyncFunction('github', 'context', 'core', 'require', blok.join('\n'));
   }
+
+  // #2097: de trigger en de herkomst van de helper horen bij elkaar. Dat geen enkele workflow nog
+  // pull_request_target gebruikt, bewaakt scripts/ci/check-workflow-triggers.py.
+  const statusWorkflow = fs.readFileSync(path.join(repoRoot, '.github/workflows/label-issue-status.yml'), 'utf8');
+  check('label-issue-status.yml: pull_request-trigger met bijpassende job-if',
+    [/^  pull_request:\s*$/m.test(statusWorkflow), statusWorkflow.includes("if: github.event_name == 'pull_request'")], [true, true]);
+  check('label-issue-status.yml: helper komt uit de base-commit',
+    statusWorkflow.includes('ref: ${{ github.event.pull_request.base.sha }}'), true);
+
   async function draaiWorkflow({ mergeSha, bestaandeComments = [], labels = ['status: in-progress', 'turn: codex'] }) {
     process.env.GITHUB_WORKSPACE = repoRoot;
     const out = { failed: [], created: [], added: [], removed: [] };

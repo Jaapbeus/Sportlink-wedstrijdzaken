@@ -79,13 +79,13 @@ internal static partial class BerichtPipeline
         var nuUtc = HerplanKlok().ToUniversalTime();
         var opties = new HerplanRoosterOpties(deadlineDagen, clubSettings is { EmailReviewModusActief: false },
             NederlandseBedrijfsKlok.Vandaag(nuUtc, TimeZoneInfo.FindSystemTimeZoneById), nuUtc);
-        var poort = new PostgresTeamRoosterPoort(cs, PostgresClubScope.Resolve(clubCode), log);
+        var poort = new PostgresTeamRoosterPoort(cs, PostgresClubScope.Resolve(clubCode), log, opties.Vandaag);
         var tier = new HerplanTierFuncties(
             async datum => await AvailabilityService.CheckAvailabilityAsync(cs, new CheckAvailabilityRequest
             {
                 Datum = datum, LeeftijdsCategorie = classificatie.LeeftijdsCategorie,
                 TeamNaam = classificatie.TeamNaam, Dagdeel = classificatie.Dagdeel
-            }, log, clubCode),
+            }, log, clubCode, uitTeSluitenOefenwedstrijd: null, opties.Vandaag),
             async code => await RescheduleService.CheckRescheduleAvailabilityAsync(cs, new HerplanCheckRequest
             {
                 Wedstrijdcode = code, VoorkeurTijd = classificatie.AanvangsTijd, Dagdeel = classificatie.Dagdeel,
