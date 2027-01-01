@@ -121,8 +121,10 @@ Een onterechte melding kost de eigenaar evenveel tijd als een echte. Meld alleen
    `.githooks/sensitive-patterns.txt` en `local.settings.json` altijd. Dat is ontwerp, geen bevinding.
    Zoek een bestand in de hele repo voordat je schrijft dat het ontbreekt.
 
-Is onbekend of er werkelijk gegevens geraakt zijn, kies dan de lagere ernst en zeg dat erbij. Blijft er
-twijfel over het punt zelf, zet het punt dan onder *te bevestigen* met wat er nodig is om het te beslissen.
+Bepaal de ernst op het onderbouwde risicopad en de mogelijke gevolgen. Of er werkelijk gegevens zijn
+blootgesteld is een aparte vraag: vermeld *bevestigd*, *onbekend* of *uitgesloten*. Onbekend verlaagt de
+ernst niet, want anders belandt een ernstig gat als MEDIUM in een publiek issue. Is het pad zelf niet
+onderbouwd, zet het punt dan onder *te bevestigen*, met wat er nodig is om het te beslissen.
 
 | Ernst | Betekenis |
 |---|---|
@@ -147,9 +149,10 @@ BESLOTEN: bevat onverholpen bevindingen, niet publiceren   <- alleen als dat zo 
 ### Bevindingen
 1. **<ERNST>: <titel>** · `<bestand>:<regel>` · tier: <beide|postgres|sqlserver> · in productie: <ja|nee|wel op main, niet in de actieve tier>
    Risico: <wie kan wat, met welk gevolg>
+   Blootstelling: <bevestigd | onbekend | uitgesloten>
    Bewijs: <wat je in de code zag, zonder waarden>
    Fix: <kleinste werkende ingreep>
-   Issue: <nummer | nieuw>
+   Issue: <nummer | nieuw | besloten>
 
 ### Bekend en geaccepteerd
 ### Te bevestigen
@@ -172,6 +175,7 @@ eigenaar daarom vroeg. Met de vlag:
   publiceer je niet.
 - **KRITIEK en HOOG komen nooit in een issue zolang ze niet verholpen zijn.** De repository is publiek,
   dus een issue is een routebeschrijving. Die staan alleen in het rapport, voor de eigenaar.
+- Twijfel je tussen HOOG en MEDIUM, dan komt het punt niet in een issue.
 - MEDIUM mag als issue met uitsluitend klasse en codepad, maximaal drie per run. Geen risicopad, omvang of
   tijdvak. LAAG blijft in het rapport.
 - Zoek eerst in open en gesloten issues, bij elke ernst. Bestaat het punt al, noem dan het nummer en maak
