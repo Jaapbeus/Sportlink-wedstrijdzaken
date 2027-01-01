@@ -23,6 +23,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ### Changed
 - Een reviewronde mag via de CLI van de reviewer lopen: de implementer start de reviewer zelf read-only (Codex via `codex exec`, Claude Code via `claude -p`, of een ander harnas met een headless modus) en plaatst de uitvoer letterlijk, met herkomst. De gewone reviewaanvraag, het bevriezen van de head en de rondelimiet blijven gelden (#2086).
+- Dependabot biedt geen .NET 11-versies van `Microsoft.Bcl.Cryptography` meer aan; updates binnen .NET 10 blijven binnenkomen (#2100).
 
 ### Fixed
 - De beschikbaarheidscheck in een herplanantwoord rekent met dezelfde datum als het teamrooster, op beide databasetiers. Een datumafhankelijke test blokkeert CI daardoor niet meer (#2079).
