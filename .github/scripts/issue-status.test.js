@@ -517,6 +517,19 @@ async function run() {
     const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
     return new AsyncFunction('github', 'context', 'core', 'require', blok.join('\n'));
   }
+
+  // #2097: GitHub blokkeert pull_request_target standaard in publieke repo's. Zo'n run eindigt als
+  // startup_failure zonder job of check op de PR, dus de uitval valt niemand op.
+  const workflowDir = path.join(repoRoot, '.github/workflows');
+  const zonderCommentaar = naam => fs.readFileSync(path.join(workflowDir, naam), 'utf8').replace(/(^|\s)#.*$/gm, '$1');
+  check('geen workflow gebruikt pull_request_target',
+    fs.readdirSync(workflowDir).filter(n => /\.ya?ml$/.test(n) && /pull_request_target/.test(zonderCommentaar(n))), []);
+  const statusWorkflow = zonderCommentaar('label-issue-status.yml');
+  check('label-issue-status.yml: pull_request-trigger met bijpassende job-if',
+    [/^  pull_request:\s*$/m.test(statusWorkflow), statusWorkflow.includes("if: github.event_name == 'pull_request'")], [true, true]);
+  check('label-issue-status.yml: helper komt uit de base-commit',
+    statusWorkflow.includes('ref: ${{ github.event.pull_request.base.sha }}'), true);
+
   async function draaiWorkflow({ mergeSha, bestaandeComments = [], labels = ['status: in-progress', 'turn: codex'] }) {
     process.env.GITHUB_WORKSPACE = repoRoot;
     const out = { failed: [], created: [], added: [], removed: [] };
