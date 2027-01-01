@@ -19,7 +19,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ## [Unreleased]
 
 ### Added
-- Skill `ciso-review`: een read-only CISO/DPO-review die elke agent of geplande run kan aanroepen, voor de hele repository of voor één PR. Hij controleert wat CI niet ziet (levensloop van persoonsgegevens, juiste rol, verzwakte of stilgevallen controles), vermeldt altijd wat niet gecontroleerd kon worden en publiceert standaard niets (#2095).
+- Skill `ciso-review`: een read-only CISO/DPO-review die elke agent of geplande run kan aanroepen, voor de hele repository of voor één PR. Hij controleert wat CI niet ziet (levensloop van persoonsgegevens, juiste rol, verzwakte of stilgevallen controles), vermeldt altijd wat niet gecontroleerd kon worden en publiceert standaard niets. Details van onverholpen bevindingen staan alleen in de besloten vorm van het rapport (#2095).
 
 ### Changed
 - Een reviewronde mag via de CLI van de reviewer lopen: de implementer start de reviewer zelf read-only (Codex via `codex exec`, Claude Code via `claude -p`, of een ander harnas met een headless modus) en plaatst de uitvoer letterlijk, met herkomst. De gewone reviewaanvraag, het bevriezen van de head en de rondelimiet blijven gelden (#2086).
