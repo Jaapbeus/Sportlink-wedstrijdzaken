@@ -214,6 +214,10 @@ bij een echte merge of release blijken. Om dezelfde reden draaien daar ook
 `node .github/scripts/issue-router.test.js` (routetabel, structuur van `issue-router.yml` en `claude-issue-turn.yml`, guard tegen `checks: write`, #1721) en
 `node .github/scripts/claude-issue-turn-ledger.test.js` (rondeteller op ID's, fail-closed, #1721).
 
+`python3 scripts/ci/check-workflow-triggers.py` faalt zodra een workflow start op `pull_request_target`
+(#2097): GitHub blokkeert dat event standaard in publieke repo's. De zelftest is
+`scripts/ci/check-workflow-triggers.test.py`. Beide vereisen PyYAML en draaien in dezelfde CI-job.
+
 Protocol v1 heeft daarnaast een lokale SHADOW-registratie en preview-/validatietooling. Die registratie
 is geen distributieve lock en bewijst niet dat alle CI-, bot-, owner- en lokale schrijvers meedoen.
 De bestaande exacte-head-, `Build (PR)`- en Security Gate-controles blijven leidend. Een protocolrecord
