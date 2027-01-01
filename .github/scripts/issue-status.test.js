@@ -518,13 +518,9 @@ async function run() {
     return new AsyncFunction('github', 'context', 'core', 'require', blok.join('\n'));
   }
 
-  // #2097: GitHub blokkeert pull_request_target standaard in publieke repo's. Zo'n run eindigt als
-  // startup_failure zonder job of check op de PR, dus de uitval valt niemand op.
-  const workflowDir = path.join(repoRoot, '.github/workflows');
-  const zonderCommentaar = naam => fs.readFileSync(path.join(workflowDir, naam), 'utf8').replace(/(^|\s)#.*$/gm, '$1');
-  check('geen workflow gebruikt pull_request_target',
-    fs.readdirSync(workflowDir).filter(n => /\.ya?ml$/.test(n) && /pull_request_target/.test(zonderCommentaar(n))), []);
-  const statusWorkflow = zonderCommentaar('label-issue-status.yml');
+  // #2097: de trigger en de herkomst van de helper horen bij elkaar. Dat geen enkele workflow nog
+  // pull_request_target gebruikt, bewaakt scripts/ci/check-workflow-triggers.py.
+  const statusWorkflow = fs.readFileSync(path.join(repoRoot, '.github/workflows/label-issue-status.yml'), 'utf8');
   check('label-issue-status.yml: pull_request-trigger met bijpassende job-if',
     [/^  pull_request:\s*$/m.test(statusWorkflow), statusWorkflow.includes("if: github.event_name == 'pull_request'")], [true, true]);
   check('label-issue-status.yml: helper komt uit de base-commit',

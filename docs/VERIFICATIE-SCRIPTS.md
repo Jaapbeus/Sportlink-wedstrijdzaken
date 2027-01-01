@@ -206,14 +206,17 @@ GitHub- en browserresultaten. De controles voor een echte release staan in
 drie lifecycle-workflows (`label-issue-status.yml`, `label-awaiting-release.yml`,
 `close-released-issues.yml`) en draait bij elke PR in de CI-job *Repo-guards (zonder .NET)* van `build.yml`, onderdeel van de verplichte check *Build FunctionApp + BlazorAdmin* (#1942). Dat
 is nodig omdat de workflows zelf alleen op hun eigen trigger draaien: zonder deze test zou een fout pas
-bij een echte merge of release blijken. De test faalt ook zodra een workflow
-`pull_request_target` gebruikt: GitHub blokkeert dat event standaard in publieke repo's (#2097). Om dezelfde reden draaien daar ook
+bij een echte merge of release blijken. Om dezelfde reden draaien daar ook
 `node .github/scripts/claude-issue-turn-gate.test.js` (poort van `claude-issue-turn.yml`),
 `node .github/scripts/claude-issue-turn-eindlabel.test.js` (eindlabel, #1692),
 `node .github/scripts/claude-issue-turn-review.test.js` (reviewpublicatie, #1727),
 `node .github/scripts/turn-label-exclusief.test.js` (helper van `turn-label-exclusief.yml`, #1686),
 `node .github/scripts/issue-router.test.js` (routetabel, structuur van `issue-router.yml` en `claude-issue-turn.yml`, guard tegen `checks: write`, #1721) en
 `node .github/scripts/claude-issue-turn-ledger.test.js` (rondeteller op ID's, fail-closed, #1721).
+
+`python3 scripts/ci/check-workflow-triggers.py` faalt zodra een workflow start op `pull_request_target`
+(#2097): GitHub blokkeert dat event standaard in publieke repo's. De zelftest is
+`scripts/ci/check-workflow-triggers.test.py`. Beide vereisen PyYAML en draaien in dezelfde CI-job.
 
 Protocol v1 heeft daarnaast een lokale SHADOW-registratie en preview-/validatietooling. Die registratie
 is geen distributieve lock en bewijst niet dat alle CI-, bot-, owner- en lokale schrijvers meedoen.
