@@ -28,6 +28,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 ### Fixed
 - De beschikbaarheidscheck in een herplanantwoord rekent met dezelfde datum als het teamrooster, op beide databasetiers. Een datumafhankelijke test blokkeert CI daardoor niet meer (#2079).
 - Drie Postgres-testklassen (de herplantests en twee teamresolutietests) maken nu zelf de `his`-tabellen aan die ze gebruiken. Ze falen daardoor niet meer af en toe, afhankelijk van de volgorde waarin testklassen draaien (#2083).
+- De tests voor de maximale grootte van een teambegeleidingsimport op de Postgres-tier gebruiken nu hun eigen testclub. Ze falen daardoor niet meer af en toe, afhankelijk van de volgorde waarin testklassen draaien (#2089).
 - De status van een issue volgt weer de gekoppelde PR. GitHub blokkeert sinds 2 december 2026 het gebruikte event `pull_request_target` standaard in publieke repository's; de workflow gebruikt nu `pull_request`. Een controle in CI voorkomt dat het geblokkeerde event terugkomt (#2097).
 
 ### Security

@@ -1175,6 +1175,7 @@ De instellingencache is een procesbrede statische cache: `SystemUtilities.AppSet
 
 1. Een test die de cache vult (met `SetForTests(...)`, of door een endpoint aan te roepen dat bij een databaseverbinding alle instellingen laadt) maakt de cache in zijn eigen opruiming weer leeg met `ResetForTests()`.
 2. Een test die een lege cache verwacht, maakt de cache eerst zelf leeg.
+3. Een test die een endpoint met een databaseverbinding aanroept, zet zijn eigen club in de instellingentabel (met `syncenabled = true` als het endpoint een primaire club nodig heeft) en ruimt die weer op. Reken niet op de demodata: andere testklassen legen de tabel (#2089). Zie `FunctionApp.Postgres.Tests/Admin/TeambegeleidingImportRequestLimitTests.cs`.
 
 De gebruikelijke vorm is een constructor en een `Dispose` die beide `ResetForTests()` aanroepen; xUnit maakt per test een nieuwe instantie van de klasse. Zie `FunctionApp.Tests/Admin/TeambegeleidingImportRequestLimitTests.cs` en `FunctionApp.Tests/Planner/ClubScopeTests.cs`.
 
