@@ -29,6 +29,8 @@ updates:
         versions: [">= 11.0.0"]
       - dependency-name: "Npgsql"
         versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.Bcl.Cryptography"
+        versions: [">= 11.0.0"]
     groups:
       nuget-minor-patch:
         update-types:
