@@ -4670,7 +4670,7 @@
               "Reply",
               "Admin"
             ],
-            "description": "`Reply` = AI-herkende reply-correctie (wordt na 30 dagen geanonimiseerd, na 90 dagen verwijderd); `Admin` = door een beheerder toegevoegd (permanent, #1568 deel C)."
+            "description": "`Reply` = AI-herkende reply-correctie (wordt na 30 dagen verwijderd); `Admin` = door een beheerder toegevoegd (permanent, #1568 deel C)."
           },
           "AangemaaktDoorNaam": {
             "type": "string",
@@ -13375,7 +13375,7 @@
         ],
         "operationId": "getOnbekendeTeamTeksten",
         "summary": "Wachtrij met onbekende teamteksten ophalen",
-        "description": "Teamteksten uit binnengekomen e-mails die de pipeline niet aan een eigen team kon koppelen\n(trace-stap `team-herkenning` met uitkomst `Onopgelost` of `MeerdereKandidaten`). Open regels staan\nbovenaan. Koppelen gaat via `POST /beheer/teamaliassen`, dat de open regel zelf afhandelt. Regels die\n90 dagen niet meer zijn gezien worden door de wekelijkse e-mail-cleanup verwijderd.\n",
+        "description": "Teamteksten uit binnengekomen e-mails die de pipeline niet aan een eigen team kon koppelen\n(trace-stap `team-herkenning` met uitkomst `Onopgelost` of `MeerdereKandidaten`). Open regels staan\nbovenaan. Koppelen gaat via `POST /beheer/teamaliassen`, dat de open regel zelf afhandelt. Regels die\n90 dagen niet meer zijn gezien worden door de dagelijkse e-mail-cleanup verwijderd.\n",
         "security": [
           {
             "easyAuth": []

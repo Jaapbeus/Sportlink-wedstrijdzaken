@@ -4092,9 +4092,9 @@ BEGIN
 END
 GO
 
--- #1568 deel B: permanente, PII-arme beslissingstrace per verwerkt e-mailbericht.
+-- #1568 deel B: PII-arme beslissingstrace per verwerkt e-mailbericht; na 30 dagen verwijderd (#2107).
 -- Postgres-tegenhanger: Database.Postgres/migrations/038_planner_emailtrace.sql. Bron: Database/planner/Tables/EmailTrace.sql.
--- Bewust geen FK naar [planner].[EmailVerwerking]: de trace overleeft de cleanup van de verwerking.
+-- Bewust geen FK naar [planner].[EmailVerwerking]: de cleanup verwijdert de trace zelf, vóór de verwerking.
 SET QUOTED_IDENTIFIER ON;
 GO
 IF NOT EXISTS (SELECT 1 FROM sys.tables WHERE object_id = OBJECT_ID('planner.EmailTrace'))

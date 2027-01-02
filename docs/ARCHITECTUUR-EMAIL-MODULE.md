@@ -111,7 +111,7 @@ Graph-verzending kan "inpluggen" zonder ze opnieuw te bouwen.
 | `FunctionApp/Processing/BerichtPipeline.cs` | Kanaal-agnostische orchestratie tussen classificatie, `PlannerService` en templating |
 | `Planner.Shared/Email/TemplateAntwoordBouwer.cs` + `ITemplateAntwoordBron.cs` | #1627: de takkeuze van `BerichtPipeline.BouwTemplateAntwoord` (welk antwoord bij welke vlag in het plannerresponse, in een geordende lijst per verzoektype; sjabloon-override of standaard) staat één keer hier. **Tier-onafhankelijk**; elke tier levert alleen de adapter `TemplateAntwoordBron` (vertaling naar `BerichtResponseGenerator` en de eigen DTO's) en de sjabloonopslag. Karakterisatietests per tak staan in beide tier-testprojecten (`BouwTemplateAntwoordKarakterisatieTests`) |
 | `Planner.Shared/Email/BerichtDatumHeuristiek.cs` | #1716 (eerste slice van de e-mailkern naar `Planner.Shared`): de datumherkenning in de berichttekst — expliciete datum in onderwerp of eigen tekst, dagnaamcorrectie van de modeldatum, de "doordeweeks"-uitbreiding en het afknippen van de citaat-/ondertekeningsstaart. **Tier-onafhankelijk**; `BerichtPipeline.ValideerDagDatum` is per tier een omhulsel dat de uitkomst op de eigen `BerichtClassificatie` zet. De gevallen staan in `Planner.Shared.Tests/Email/BerichtDatumHeuristiekTests.cs`, het omhulsel is per tier getest (`FunctionApp.Tests/Processing/BerichtPipelineTests.cs`, `FunctionApp.Postgres.Tests/Processing/BerichtPipelineDatumTests.cs`). Mutatiebewijs reproduceerbaar: `scripts/ci/mutatiebewijs-1716.sh` (standaard de mutanten in `mutatiebewijs-1716.tsv`; een latere slice kiest zijn eigen lijst met `MUTATIELIJST`, voor slice 2 zie `ARCHITECTUUR-TEAMRESOLUTIE.md`; commit eerst, het script herstelt het gemuteerde bestand met `git checkout --`; eindcode 0 = alle 8 mutanten gedood; KILLED alleen bij een dotnet-samenvatting met Total > 0 en Failed > 0, een testhostcrash/afbreking/0 tests/buildfout is ERROR met eindcode 1, bewezen door `--zelftest`) |
-| `FunctionApp/Email/CleanupEmailVerwerkingFunction.cs` | Wekelijkse AVG-cleanup-timer (roept twee stored procedures aan) |
+| `FunctionApp/Email/CleanupEmailVerwerkingFunction.cs` | Dagelijkse AVG-cleanup-timer (roept twee stored procedures aan) |
 | `Planner.Shared/Email/ClubAppSettingsSnapshot.cs` | #1716 slice 13: gedeelde, nullable clubinstellingen voor het dry-run-pad van de Email-tester (#677); voorkomt fallback op instellingen van een andere club |
 | `Planner.Shared/Email/EmailTemplate.cs` | #1716 slice 13: gedeeld publieke sjabloonrecord (`Key`, `Onderwerp`, `Body`) dat `IAntwoordSjabloon` implementeert; beide tiers behouden hun eigen database-loader |
 | `Planner.Shared/Email/EmailVerwerkingStand.cs` | #1716 slice 13: gedeelde publieke query-uitkomst voor de idempotentiecontrole. De publieke zichtbaarheid volgt het bestaande Postgres-record; het SQL Server-record was `internal`, maar de opslaginterfaces en callers zijn ook `internal`, dus dit vergrootte geen publiek tiercontract |
@@ -121,7 +121,7 @@ Graph-verzending kan "inpluggen" zonder ze opnieuw te bouwen.
 | `FunctionApp/Admin/AdminTeambegeleidingFunction.cs` | De handmatige "doorsturen"-actie — enige bestaande "gebruiker klikt knop, mail gaat uit"-flow buiten de AI-pipeline |
 | `FunctionApp/Admin/EmailTestFunction.cs` | Dry-run classifier/preview — **verstuurt niets** (zie §1.2, correctie op de aanname dat dit een verzendpad is) |
 | `FunctionApp/Admin/AdminTemplatesFunction.cs` | CRUD op `dbo.EmailTemplateInstellingen` (`GET/PUT/POST .../reset`) |
-| `FunctionApp/Admin/AdminEmailLogFunction.cs` + `Repositories/AdminEmailLogRepository.cs` | Leest `planner.EmailVerwerking`-metadata (nooit body/antwoord), maskeert afzender tot domein |
+| `FunctionApp/Admin/AdminEmailLogFunction.cs` + `Repositories/AdminEmailLogRepository.cs` | Lijst met afzender en onderwerp (nooit een berichttekst), per bericht de inhoud met trace en op aanvraag de Outlook-link; alleen admin (#2107) |
 | `FunctionApp/Admin/AdminUitgeslotenEmailFunction.cs` + `Repositories/AdminUitgeslotenEmailRepository.cs` | CRUD op `dbo.UitgeslotenEmailAdressen` |
 | `FunctionApp/Admin/EasyAuthHelper.cs` | Claims-extractie server-side: rol, naam, e-mail, club-code, correlation-id |
 | `FunctionApp/Admin/AdminEndpoint.cs` | Herbruikbare wrapper (auth + correlation-scope + DB-wait + 500-fallback) — gebruikt door 2 van de 5 e-mail-gerelateerde admin-endpoints (zie §1.7) |
@@ -305,7 +305,7 @@ public async Task InsertTeambegeleidingDoorsturenAuditAsync(
 ```
 
 De reden staat in het commentaar erboven (regel 97-101): dit hergebruikt bewust de bestaande
-30-dagen-anonimisering van `sp_CleanupEmailVerwerking` en de bestaande Email-log-pagina, "geen aparte
+30-dagenretentie van `sp_CleanupEmailVerwerking` en de bestaande Email-log-pagina, "geen aparte
 bewaartermijn nodig". Dat is een begrijpelijke kortetermijnkeuze, maar de tabel is ontworpen voor een
 **inkomend-bericht-statusmachine** (`Pogingen`, `VerzendPogingOpUtc`, `IsBeantwoord`,
 `ConversationId`, `ReplyOpVerwerkingId` — zie `Database/planner/Tables/EmailVerwerking.sql:1-38`), en
@@ -352,12 +352,10 @@ op beide tiers.**
 > `ALTER TABLE … ENABLE ROW LEVEL SECURITY;` in dezelfde migratie (#1198, door CI afgedwongen).
 
 `sp_CleanupEmailVerwerking` (`Database/planner/System Stored Procedures/sp_CleanupEmailVerwerking.sql:1-72`)
-is het bestaande, te repliceren AVG-patroon: rijen tussen 30-90 dagen oud worden geanonimiseerd
-(`Afzender`, `Onderwerp`, `VerstuurdNaar`, `EmailBody`, `AntwoordEmail`, `PlannerResponse`,
-`GeextraheerdeData`, `FoutMelding` → `NULL`/placeholder), rijen ouder dan 90 dagen worden verwijderd.
-`IsBeantwoord` en `VerzendPogingOpUtc` worden bewust **nooit** aangeraakt (regel 17-22) — dat zijn
-geen persoonsgegevens en dragen twee harde functionele grenzen (replydetectie,
-dubbel-verzend-preventie).
+is het AVG-patroon van deze module (#2107): rijen ouder dan 30 dagen worden verwijderd, samen met de
+bijbehorende beslissingstrace en reply-leermomenten; er is geen anonimiseringsfase meer. Replydetectie en
+dubbel-verzend-preventie kijken daardoor hoogstens 30 dagen terug; het ontvangstfilter in
+`EmailBewaartermijn` voorkomt dat een ouder bericht opnieuw wordt verwerkt.
 
 ### 1.9 Bestaande testdekking (`FunctionApp.Tests/Email/`)
 
@@ -680,11 +678,10 @@ CREATE TABLE [dbo].[EmailLog] (
 );
 ```
 
-Plus een nieuwe `sp_CleanupEmailLog` die exact hetzelfde 30-dagen-anonimiseren/90-dagen-verwijderen-
+Plus een nieuwe `sp_CleanupEmailLog` die hetzelfde verwijder-na-30-dagen-
 patroon toepast als `sp_CleanupEmailVerwerking` (`Database/planner/System Stored
-Procedures/sp_CleanupEmailVerwerking.sql:1-72`): geanonimiseerd worden `AfzenderAdres`,
-`UitvoerendeGebruiker` en `Ontvangers`; **nooit aangeraakt**: `Status` en `Oorsprong` (geen persoonsgegevens, wel nodig om te
-blijven rapporteren "hoeveel e-mails zijn er verstuurd"). Aanroepen vanuit dezelfde wekelijkse timer
+Procedures/sp_CleanupEmailVerwerking.sql`): de hele rij verdwijnt (ontwerpvoorstel; bijgewerkt na #2107).
+Aanroepen vanuit dezelfde dagelijkse timer
 als `CleanupEmailVerwerkingFunction` (of een eigen timer met identiek schema).
 
 `AdminEmailLogFunction`/`AdminEmailLogRepository` wordt **uitgebreid**, niet vervangen: een `UNION`
@@ -909,7 +906,7 @@ vóórdat hij het token gebruikt — Blazor levert alleen het token aan, beslist
 
 - Verwijder `InsertTeambegeleidingDoorsturenAuditAsync` (dode code na Fase 1).
 - `VerzoekType.TeambegeleidingDoorsturen` blijft als enum-waarde bestaan voor historische rijen tot
-  de 90-dagenregel ze opruimt (`sp_CleanupEmailVerwerking`) — geen actieve migratie nodig, wel een
+  de 30-dagenretentie ze opruimt (`sp_CleanupEmailVerwerking`) — geen actieve migratie nodig, wel een
   aantekening in de code dat er geen nieuwe rijen meer bijkomen.
 - Update `docs/EMAIL-VERWERKING.md` §"Doorsturen naar de coach" om te verwijzen naar dit document
   in plaats van de nu-historische synthetische-rij-uitleg te herhalen.
@@ -925,7 +922,7 @@ vóórdat hij het token gebruikt — Blazor levert alleen het token aan, beslist
 2. **Consent-beleid van de tenant** voor `Mail.Send` (delegated) — geen technische blocker, wel een
    organisatorische stap die de tenantbeheerder moet zetten.
 3. **`dbo.EmailLog.AfzenderAdres` is een nieuw persoonsgegeven-veld** dat vandaag nergens bestaat (de
-   systeem-mailbox-flow heeft dit niet nodig). Moet vanaf dag één in de 30-dagen-anonimisering
+   systeem-mailbox-flow heeft dit niet nodig). Moet vanaf dag één in de 30-dagenretentie
    (`sp_CleanupEmailLog`) zitten, niet achteraf toegevoegd — een kolom die later "vergeten" wordt in
    de cleanup-SP is precies het soort AVG-gat dat maanden onopgemerkt kan blijven (zie de bestaande
    les over gemaskeerde SQL-fouten bij deploys in het projectgeheugen).

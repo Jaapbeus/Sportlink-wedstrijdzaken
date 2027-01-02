@@ -774,7 +774,7 @@ De pagina `/teambegeleiding` stelt beheerders én gebruikers met de **user-rol**
      ([EMAIL-VERWERKING.md](EMAIL-VERWERKING.md), "Te onderscheiden van de handmatige doorstuur-actie"):
      een regel in het e-mailoverzicht van de app (hetzelfde overzicht als de automatische
      e-mailafhandeling) met het e-mailadres van de aanvrager, de ontvangers, het team en het tijdstip —
-     **niet** de berichttekst — die na 30 dagen wordt geanonimiseerd en na 90 dagen verwijderd; en de
+     **niet** de berichttekst — die na 30 dagen wordt verwijderd; en de
      BCC-kopie van het volledige bericht in de mailbox van het *Planner e-mailadres*, waar de
      bewaartermijnen van de app niet gelden. De teller "e-mailverwerking" op de Instellingen-pagina
      telt deze verzendingen op dit moment gewoon mee — er is (nog) geen aparte detailweergave per
@@ -1349,7 +1349,7 @@ samenvatting** van het bericht.
   een beheerder gaan voor op die uit replies.
 - In de kolom **Herkomst** staat *Beheerder* (met uw naam en het moment) of *Reply*.
 - Leermomenten van een beheerder worden **nooit automatisch opgeruimd**; leermomenten uit replies wel
-  (samenvatting na 30 dagen leeg, verwijderd na 90 dagen). Wilt u een leermoment van een beheerder kwijt,
+  (na 30 dagen verwijderd). Wilt u een leermoment van een beheerder kwijt,
   klik dan bij die regel op **Verwijderen** en bevestig: het is dan definitief weg en de AI gebruikt het niet
   meer. Een leermoment uit een reply heeft die knop niet (dat valt onder de gewone opruiming).
 
@@ -1795,20 +1795,33 @@ wat er bij een échte mail met deze inhoud zou gebeuren:
 | **Handmatige planning — er wordt geen automatisch antwoord verstuurd** | Het reply-beleid zwijgt bewust: de wedstrijd kan op de gevraagde datum worden ingepland en u plant en antwoordt zelf. De mail krijgt het label *Handmatige planning*, ook met de reviewmodus aan; de poort speelt geen rol (#1608) |
 
 De trace
-toont in de tester de teamschrijfwijze die de AI vond (u typte die mail zelf). De permanent bewaarde trace
+toont in de tester de teamschrijfwijze die de AI vond (u typte die mail zelf). De bewaarde trace
 (e-maillog) bevat nooit de tekst van het bericht, de afzender, telefoonnummers of de ruwe teamtekst uit de mail —
 alleen vaste codes, tellingen, datums, herkende teamnamen en een vormkenmerk van wat niet herkend werd.
 
-**Trace van een echt verwerkt bericht.** Het menu-item **E-maillog** (`/email-log`, alleen voor
-beheerders, #1583) toont de verwerkte berichten van de gekozen club; kies een status (bijvoorbeeld
-*Review*) en een periode. Dezelfde lijst staat ook op de Instellingen-pagina, kaart *Email
-verwerking*, achter de knop **Toon berichten en traces** (berichten van de laatste 24 uur). De lijst toont
-ontvangstmoment, type en status — bewust zonder afzender of onderwerp. Bij elke regel met een trace staat
-de knop **Trace**; die klapt dezelfde stappenlijst uit, nu met de samenvatting *Eindoordeel: zeker* of
-*onzeker, handmatige controle nodig*, en daaronder wanneer de trace is gemaakt, met welke versie van de
-app en welk sjabloon is gekozen. Voor berichten die buiten scope vielen is de trace kort (classificatie en
-reden). De trace blijft permanent bewaard, ook nadat het bericht zelf na 90 dagen uit het log is
-verdwenen; een regel zonder de knop heeft geen trace (berichten van vóór deze functie).
+**Een echt verwerkt bericht bekijken.** Het menu-item **E-maillog** (`/email-log`, alleen voor
+beheerders) toont de berichten van de gekozen club; kies een status en een periode, of zoek binnen de lijst op
+afzender, onderwerp of type. Dezelfde lijst staat ook op de Instellingen-pagina, kaart *Email verwerking*,
+achter de knop **Toon berichten en traces** (berichten van de laatste 24 uur). De lijst toont ontvangstmoment,
+afzender, onderwerp, type en status. Ook berichten die niet verwerkt zijn (buiten scope, automatische afzender,
+uitgesloten adres) staan erin.
+
+Met **Details** ziet u:
+
+| Onderdeel | Inhoud |
+|---|---|
+| **Bericht** | Afzender, onderwerp, ontvangstmoment en de volledige tekst. **Open in Outlook** opent het bericht in de mailbox; dat lukt niet meer als het verplaatst of verwijderd is |
+| **Verloop** | In gewone taal: ontvangen, begrepen als, team, planner, antwoord en eindresultaat. Geel is iets om na te kijken, rood is mislukt |
+| **Technisch** (uitklappen) | AI-resultaat, plannerresultaat, antwoord, pogingen, foutmelding, versie en de beslissingstrace met de knoppen om het systeem iets te leren |
+| **Kopieer voor Claude** | Typ eventueel een opmerking (die wordt niet bewaard) en kopieer alles als tekst om aan een AI-assistent te plakken |
+
+> **Let op:** de kopie bevat persoonsgegevens, ongemaskeerd. Plak haar niet in GitHub, een chatgroep of een
+> andere openbare plek. Controleer vóór gebruik in een externe AI-dienst of uw club daarvoor een grondslag en
+> een verwerkersovereenkomst heeft.
+
+**Alles wordt na 30 dagen verwijderd**: bericht, trace en leermomenten uit replies. Een antwoord van een
+afzender dat later dan 30 dagen binnenkomt, wordt als nieuw bericht behandeld. Ongelezen mail van ouder dan 30
+dagen wordt niet verwerkt.
 
 Na drie mislukte verwerkingspogingen krijgt een bericht de status **Fout** en het Outlook-label
 *Geen AI antwoord* (labelen wordt geprobeerd, maar een tijdelijke Graph-fout kan dat verhinderen).
@@ -1822,7 +1835,7 @@ er is via de tegenstander geen wedstrijd gevonden, of het antwoord zou de afzend
 vragen — dan gaat er **geen automatisch antwoord naar de afzender**. De mail krijgt in het e-maillog de status
 **Review**, in Outlook het label *Geen AI antwoord* en staat als gelezen; het voorgestelde antwoord wordt 30 dagen
 bewaard. Is voor de club een **Review-ontvanger (optioneel)** ingevuld, dan krijgt die het voorstel met bovenaan de
-waarschuwing dat het niet naar de afzender is gegaan. Open de **Trace** bij het bericht: de stap *Zekerheidspoort*
+waarschuwing dat het niet naar de afzender is gegaan. Open bij het bericht **Details** → **Technisch**: de stap *Zekerheidspoort*
 toont waarom het is tegengehouden. Handel de mail zelf af, of koppel een alias (zie hieronder) zodat dezelfde mail
 voortaan wel automatisch wordt beantwoord.
 

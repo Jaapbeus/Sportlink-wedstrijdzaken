@@ -130,8 +130,7 @@ internal sealed class SqlEmailPersistenceRepository : IEmailPersistenceRepositor
     {
         using var conn = new SqlConnection(Cs);
         await conn.OpenAsync();
-        // AntwoordVerstuurd komt primair uit IsBeantwoord: die kolom overleeft de AVG-anonimisering,
-        // VerstuurdNaar niet (#718). VerstuurdNaar blijft als terugvalpad staan voor rijen die vóór de
+        // AntwoordVerstuurd komt primair uit IsBeantwoord, dat geen persoonsgegeven bevat (#718). VerstuurdNaar blijft als terugvalpad staan voor rijen die vóór de
         // migratie zijn beantwoord en toen niet meer te backfillen waren.
         //
         // VerzendPogingOnbeslist: er is een verzendintentie vastgelegd die niet is gewist én er is geen
@@ -382,9 +381,8 @@ internal sealed class SqlEmailPersistenceRepository : IEmailPersistenceRepositor
         {
             using var conn = new SqlConnection(Cs);
             await conn.OpenAsync();
-            // IsBeantwoord i.p.v. alleen VerstuurdNaar (#718): dat adres wordt na 30 dagen
-            // geanonimiseerd, waardoor een reply op dag 31 — normaal bij een verzoek dat weken vooruit
-            // ligt — niet meer als reply werd herkend en er dus ook geen leermoment meer uit kwam.
+            // IsBeantwoord i.p.v. alleen VerstuurdNaar (#718). Rijen verdwijnen na 30 dagen (#2107):
+            // replydetectie en het leren van replies kijken dus hoogstens zo ver terug.
             using var cmd = new SqlCommand(@"
                 SELECT TOP 1 [Id], [VerzoekType], [GeextraheerdeData]
                 FROM [planner].[EmailVerwerking]

@@ -1290,7 +1290,7 @@ Teamteksten uit binnengekomen e-mails die de pipeline niet aan een eigen team ko
 
 `voorbeeld` is de gesaneerde, afgekapte schrijfwijze (e-mailadressen en lange cijferreeksen gemaskeerd);
 `laatsteVerwerkingId` is een aanwijzing zonder foreign key. Een regel die 90 dagen niet meer is gezien
-wordt door de wekelijkse e-mail-cleanup verwijderd. `PUT /api/beheer/onbekende-teamteksten/{id}/status`
+wordt door de dagelijkse e-mail-cleanup verwijderd. `PUT /api/beheer/onbekende-teamteksten/{id}/status`
 met `{"status":"genegeerd"}` (of `open`/`afgehandeld`) zet een regel om; onbekend id → `404`.
 
 ### PUT /api/beheer/teamaliassen/{id}/valideer
