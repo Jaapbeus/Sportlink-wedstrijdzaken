@@ -40,7 +40,7 @@ Epic [#986](https://github.com/Jaapbeus/Sportlink-wedstrijdzaken/issues/986) en 
 
 > **HARDE REGEL VOOR CODING AGENTS — lees §4.4 vóór je iets met dit mechanisme aanraakt.** Een
 > coding agent leest, kopieert, bewaart of gebruikt nooit zelf een Sportlink-refresh- of
-> access-token, en doet nooit zelf een HTTP-aanroep naar `club.sportlink.com` of
+> access-token, en doet nooit zelf een HTTP-aanroep naar `clubweb.sportlink.com` of
 > `idm.sportlink.com` — ook niet "even om te verifiëren", ook niet als het token al in de sessie
 > zichtbaar is geworden. Volledige regel, de blokkade-onderbouwing, de ene toegestane invulling en
 > het incident van 2026-09-04:
@@ -54,7 +54,7 @@ Epic [#986](https://github.com/Jaapbeus/Sportlink-wedstrijdzaken/issues/986) en 
 > [`docs/SPORTLINK-AUTOLOGIN.md`](SPORTLINK-AUTOLOGIN.md); gebruik die als enige bron.
 
 Een optionele uitbreiding die wedstrijdwijzigingen (kleedkamers, veld, scheidsrechters,
-wijzigingsverzoeken) rechtstreeks vanuit deze webapp terugschrijft naar club.sportlink.com — in
+wijzigingsverzoeken) rechtstreeks vanuit deze webapp terugschrijft naar clubweb.sportlink.com — in
 plaats van dat de wedstrijdsecretaris dat apart, handmatig in Sportlink Club moet doen. Het is een
 **onofficiële integratie**: Sportlink biedt hier geen publieke API voor, dit reverse-engineert de
 JSON-API die hun eigen React-SPA gebruikt. Staat daarom standaard **UIT** per club
@@ -137,7 +137,7 @@ webapp-rol (bijvoorbeeld een sectiehoofd dat alleen ledengegevens mag zien) via 
 wedstrijdzaken-acties in Sportlink kunnen triggeren — bredere toegang dan zijn eigen rol toestaat.
 Daarom krijgt elke rol die Sportlink-mutaties mag doen een **eigen, smal-geschaald**
 Sportlink-account, aangemaakt en gescoped in Sportlink's eigen
-`club.sportlink.com/club-maintenance/users-roles`. Volledige onderbouwing:
+`clubweb.sportlink.com/club-maintenance/users-roles`. Volledige onderbouwing:
 [onderzoeksrapport §6](ONDERZOEK-SPORTLINK-CLUB-SCHRIJFACTIES.md#6-architectuurbeslissing-2026-09-04-rol-gebaseerde-sportlink-service-accounts-geen-gedeelde-credential).
 
 ### 3.3 Een rol koppelen (eenmalige, menselijke handeling)
@@ -229,7 +229,7 @@ Vier dingen om te onthouden:
 ## 4. Voor developers
 
 ### 4.1 Architectuur in het kort
-- club.sportlink.com is een React-SPA op een JSON-API (`/navajo/entity/common/clubweb/...`).
+- clubweb.sportlink.com is een React-SPA op een JSON-API (`/navajo/entity/common/clubweb/...`).
   Authenticatie via Keycloak (`idm.sportlink.com`, realm `sportlink`, client `sportlink-club-web`),
   standaard OAuth2 authorization_code+PKCE, `Bearer`-token, geen cookies.
 - Onze backend gebruikt de **refresh_token-grant** tussen volledige logins. Bij een nieuwe login verkrijgt onze backend een
@@ -646,7 +646,7 @@ Vier dingen om te onthouden:
   6. **Pagina.** Team en Tegenstander eerst, dan datum/tijd/duur, veld/velddeel, leeftijdscategorie en
      omschrijving. Een team kiezen vult duur, leeftijdscategorie en velddeel voor (aanpasbaar);
      **Leegmaken** zet alles terug (`OefenwedstrijdFormulierState`); na een echte aanmaak staat er een
-     link "Open wedstrijd in Sportlink Club" (`https://club.sportlink.com/competition-affairs/match-details/{PublicMatchId}`).
+     link "Open wedstrijd in Sportlink Club" (`https://clubweb.sportlink.com/competition-affairs/match-details/{PublicMatchId}`).
 - **Dry-run-modus (#998).** De vertakking zit in `SportlinkMutatieUitvoerder.PutMutationAsync` — het ÉNE
   punt waar alle **zes** mutatiepaden doorheen lopen (kleedkamers, veld, officials,
   wijzigingsverzoek, change-request-actie en de ClubMatch-POST) — niet per tier/endpoint apart. Dat garandeert dat token-refresh en de voorbereidende snapshot-/UserInfo-
@@ -721,7 +721,7 @@ Zie [Automatische Sportlink-login](SPORTLINK-AUTOLOGIN.md) voor sleutelbeheer, s
 
 > Een coding agent mag een Sportlink-refresh- of access-token nooit zelf uitlezen, opslaan,
 > doorgeven of gebruiken om een Sportlink-API aan te roepen, en doet nooit zelf een HTTP-aanroep
-> naar `club.sportlink.com` of `idm.sportlink.com` — ook niet "even snel om te verifiëren", ook
+> naar `clubweb.sportlink.com` of `idm.sportlink.com` — ook niet "even snel om te verifiëren", ook
 > niet als het token al zichtbaar is geworden in de sessie.
 
 **Waarom dit geen conventie maar een vastgestelde blokkade is:** tijdens de bouw van deze extension
@@ -888,7 +888,11 @@ de kernfeiten. Bij een discrepantie is de code leidend; werk dan dit overzicht b
   over; het opgeslagen refresh-token wordt alsnog gebruikt, zodat een tijdelijke loginstoring de
   keep-alive niet stillegt en het token niet door Keycloak wordt gedeactiveerd.
 
-### 6.2 Endpoints (alle onder `https://club.sportlink.com/navajo/entity/common/clubweb/`)
+### 6.2 Endpoints (alle onder `https://clubweb.sportlink.com/navajo/entity/common/clubweb/`)
+
+> Tot en met december 2026 stond de API op `club.sportlink.com`. Die host stuurt nu elk pad met een 302
+> door naar de homepage, waardoor een aanroep HTML terugkrijgt (#2109). De host staat op één plek:
+> `SportlinkClubHttp.ClubHost`.
 
 | Endpoint | Methode | Doel | Guard vooraf |
 |---|---|---|---|

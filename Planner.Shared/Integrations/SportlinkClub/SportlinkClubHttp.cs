@@ -12,6 +12,13 @@ internal static class SportlinkClubHttp
     /// (<c>SportlinkExtensieRollenFunction</c>) dezelfde constante gebruikt in plaats van een kopie (#1122).</summary>
     internal const string TokenEndpoint = "https://idm.sportlink.com/realms/sportlink/protocol/openid-connect/token";
 
+    /// <summary>De host van Sportlink Club, op één plek. Sportlink verhuisde van club. naar clubweb. en stuurt op de oude
+    /// host elk pad door naar de homepage; een aanroep krijgt daar dan HTML in plaats van JSON.</summary>
+    internal const string ClubHost = "https://clubweb.sportlink.com";
+
+    /// <summary>Basis-URL van alle Navajo-entiteiten (<c>config.json</c> van de frontend: <c>baseUrl</c> + <c>baseEntity</c>).</summary>
+    internal const string ApiBasis = ClubHost + "/navajo/entity/common/clubweb/";
+
     internal const string ClientId = "sportlink-club-web";
 
     // #1387: per-aanroep timeouts, losgekoppeld van HttpClient.Timeout (die staat op de .NET-

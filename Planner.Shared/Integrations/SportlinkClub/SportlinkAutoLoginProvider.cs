@@ -14,7 +14,7 @@ public sealed class SportlinkAutoLoginProvider : ISportlinkAutoLoginProvider
 {
     private static readonly Uri AuthorizationEndpoint = new("https://idm.sportlink.com/realms/sportlink/protocol/openid-connect/auth");
     private static readonly Uri TokenEndpoint = new("https://idm.sportlink.com/realms/sportlink/protocol/openid-connect/token");
-    private static readonly Uri RedirectUri = new("https://club.sportlink.com/dashboard");
+    private static readonly Uri RedirectUri = new(SportlinkClubHttp.ClubHost + "/dashboard");
     private const string ClientId = "sportlink-club-web";
     private const int MaxBodyBytes = 512 * 1024;
     private static readonly TimeSpan RequestTimeout = TimeSpan.FromSeconds(20);

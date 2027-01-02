@@ -18,6 +18,11 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+## [3.22.2.0] — 2027-01-02
+
+### Fixed
+- De koppeling met Sportlink Club werkt weer. Sportlink is verhuisd van `club.sportlink.com` naar `clubweb.sportlink.com`, waardoor wijzigingsverzoeken, wedstrijddetails en de veldbezetting in de planning de melding "Sportlink is momenteel niet bereikbaar" gaven. Aanroepen, automatisch inloggen en de links naar Sportlink gebruiken nu het nieuwe adres (#2109).
+
 ## [3.22.1.0] — 2027-01-01
 
 ### Added

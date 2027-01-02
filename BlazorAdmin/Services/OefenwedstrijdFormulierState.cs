@@ -86,7 +86,7 @@ public sealed class OefenwedstrijdFormulierState
 
     /// <summary>Waar de aangemaakte wedstrijd in Sportlink Club te openen is; de id wordt URL-veilig gemaakt.</summary>
     public static string SportlinkWedstrijdUrl(string publicMatchId)
-        => "https://club.sportlink.com/competition-affairs/match-details/" + Uri.EscapeDataString(publicMatchId.Trim());
+        => "https://clubweb.sportlink.com/competition-affairs/match-details/" + Uri.EscapeDataString(publicMatchId.Trim());
 
     private void PasTeamToe()
     {

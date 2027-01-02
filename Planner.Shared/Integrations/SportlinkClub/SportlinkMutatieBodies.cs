@@ -101,5 +101,5 @@ internal static class SportlinkMutatieBodies
         };
 
     // #1440: verwijderen van een clubwedstrijd — zie DeleteClubMatchAsync.
-    private const string ClubMatchDeleteEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/clubmatch/ClubMatchDelete";
+    private const string ClubMatchDeleteEndpoint = SportlinkClubHttp.ApiBasis + "competition/match/clubmatch/ClubMatchDelete";
 }

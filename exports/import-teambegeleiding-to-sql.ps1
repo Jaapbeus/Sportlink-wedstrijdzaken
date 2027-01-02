@@ -64,7 +64,7 @@ if (-not $CsvPath) {
 }
 
 if (-not $CsvPath -or -not (Test-Path $CsvPath)) {
-    Write-Host "  FOUT: geen CSV gevonden. Download eerst via club.sportlink.com of via:" -ForegroundColor Red
+    Write-Host "  FOUT: geen CSV gevonden. Download eerst via clubweb.sportlink.com of via:" -ForegroundColor Red
     Write-Host "  .\exports\sync-teambegeleiding.ps1" -ForegroundColor Yellow
     exit 1
 }
@@ -275,7 +275,7 @@ try {
         $dagOud = ([datetime]::UtcNow - [datetime]$oudsteImport).Days
         if ($dagOud -gt 90) {
             Write-Host "`n  ⚠️  WAARSCHUWING (AVG #208): de geïmporteerde data in avg.Teambegeleiding" -ForegroundColor Yellow
-            Write-Host "     is $dagOud dagen oud. Overweeg een verse export via club.sportlink.com." -ForegroundColor Yellow
+            Write-Host "     is $dagOud dagen oud. Overweeg een verse export via clubweb.sportlink.com." -ForegroundColor Yellow
         }
     }
 } finally {

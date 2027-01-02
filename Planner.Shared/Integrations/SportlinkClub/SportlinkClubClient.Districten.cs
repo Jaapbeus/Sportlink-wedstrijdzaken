@@ -6,7 +6,7 @@ namespace Planner.Shared.Integrations.SportlinkClub;
 public partial class SportlinkClubClient
 {
     private const string CompetitieEntiteit = "competition/match/MatchCompetitionData";
-    private const string CompetitieEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/" + CompetitieEntiteit;
+    private const string CompetitieEndpoint = ApiBasis + CompetitieEntiteit;
 
     Task<SportlinkClubResponse<IReadOnlyList<SportlinkMatchProgramEntry>>> ISportlinkDistrictBron.LeesDagAsync(
         DateOnly datum, SportlinkVerzoekbudget budget, CancellationToken ct) =>
