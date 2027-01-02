@@ -105,11 +105,10 @@ public class EmailIdempotentieTests
     }
 
     [Fact]
-    public void AnonimiseerdeRij_BlijftOvergeslagen_ViaDeStatus()
+    public void RijZonderAntwoordvlag_BlijftOvergeslagen_ViaDeStatus()
     {
-        // planner.sp_CleanupEmailVerwerking zet VerstuurdNaar na 30 dagen op NULL (AVG-retentie).
-        // De statuslijst is daarom een tweede, onafhankelijke grens: een oud maar nooit gelezen
-        // bericht mag ook ná anonimisering geen tweede antwoord krijgen.
+        // Rijen van vóór IsBeantwoord (#718) kunnen zonder dat vlaggetje beantwoord zijn. De statuslijst is
+        // daarom een tweede, onafhankelijke grens tegen een tweede antwoord.
         EmailIdempotentie.Bepaal(
                 Stand(nameof(EmailStatus.AntwoordVerstuurd), pogingen: 1, antwoordVerstuurd: false))
             .Should().Be(VerwerkingsBesluit.OverslaanAlAfgerond);

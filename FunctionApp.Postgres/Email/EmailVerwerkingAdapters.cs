@@ -32,7 +32,8 @@ internal sealed class EmailVerwerkingOpslagAdapter(string cs, string clubCode, I
 
     public bool IsGelijktijdigeRegistratie(Exception ex) => ex is DubbeleMessageIdException;
 
-    public Task VerhoogPogingenAsync(int verwerkingId) => SqlEmailPersistenceRepository.VerhoogPogingenAsync(cs, verwerkingId);
+    public Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus)
+        => SqlEmailPersistenceRepository.VerhoogPogingenAsync(cs, verwerkingId, gelezenPogingen, gelezenStatus);
 
     public Task UpdateFoutAsync(int verwerkingId, string foutMelding) => SqlEmailPersistenceRepository.UpdateFoutAsync(cs, verwerkingId, foutMelding);
 

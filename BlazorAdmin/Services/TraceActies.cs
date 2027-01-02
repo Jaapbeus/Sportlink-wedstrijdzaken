@@ -32,7 +32,7 @@ public static class TraceActies
 
     /// <summary>
     /// Of een stap uit de BEWAARDE trace naar de wachtrij moet verwijzen: een niet-herkend team, waarvan de ruwe
-    /// tekst bewust niet in de permanente trace staat. De beheerder koppelt dan in de wachtrij (#1568, R1-F1).
+    /// tekst bewust niet in de opgeslagen trace staat. De beheerder koppelt dan in de wachtrij (#1568, R1-F1).
     /// </summary>
     public static bool VerwijstNaarWachtrij(TraceStapDto stap)
         => stap.Code is TeamHerkenning or TegenstanderHerkenning

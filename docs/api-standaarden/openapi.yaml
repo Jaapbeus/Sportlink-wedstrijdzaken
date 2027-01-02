@@ -34,7 +34,7 @@ info:
     `/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.
 
     Alle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.
-  version: 3.22.1.0
+  version: 3.22.2.0
   contact:
     name: Sportlink Wedstrijdzaken
     url: https://github.com/jaapbeus/Sportlink-wedstrijdzaken
@@ -2334,7 +2334,9 @@ components:
 
     EmailLogItem:
       type: object
-      description: AVG — EmailBody en AntwoordEmail worden nooit teruggegeven. Afzender gemaskeerd tot domein.
+      description: |
+        Eén regel van het e-maillog, uitsluitend voor beheerders. Afzender, ontvangers en onderwerp staan er
+        volledig in (#2107); de lijst bevat nooit een berichttekst. Alles wordt na 30 dagen verwijderd.
       properties:
         Id:
           type: integer
@@ -2346,21 +2348,25 @@ components:
           nullable: true
         Afzender:
           type: string
-          description: Gemaskeerd — alleen domein, bijv. "***@voorbeeld.nl"
-          example: "***@voorbeeld.nl"
+          example: "trainer@voorbeeld.nl"
+        Onderwerp:
+          type: string
+          example: "Vraag over zaterdag"
         OntvangstDatum:
           type: string
           format: date-time
         VerzoekType:
           type: string
           nullable: true
+          description: |
+            Soort verzoek volgens de classificatie, of voor een in de eerste fase afgevallen bericht
+            `BuitenScope`, `AutomatischeAfzender` of `UitgeslotenAdres`.
         Status:
           type: string
           nullable: true
         VerstuurdNaar:
           type: string
           nullable: true
-          description: Gemaskeerd — per adres alleen het domein, bijv. "***@voorbeeld.nl"
         FoutMelding:
           type: string
           nullable: true
@@ -2375,9 +2381,59 @@ components:
           format: date-time
           nullable: true
 
+    EmailLogDetail:
+      description: Eén verwerking met inhoud en beslissingstrace (#2107). Persoonsgegevens; uitsluitend admin.
+      allOf:
+        - $ref: '#/components/schemas/EmailLogItem'
+        - type: object
+          properties:
+            EmailBody:
+              type: string
+              nullable: true
+              description: De berichttekst zonder HTML
+            AntwoordEmail:
+              type: string
+              nullable: true
+              description: Het verzonden of voorgestelde antwoord (HTML als tekst)
+            GeextraheerdeData:
+              type: string
+              nullable: true
+              description: JSON van de AI-classificatie
+            PlannerResponse:
+              type: string
+              nullable: true
+              description: JSON van het plannerantwoord
+            Pogingen:
+              type: integer
+              description: Aantal verwerkingspogingen; 0 voor een in de eerste fase afgevallen bericht
+            IsBeantwoord:
+              type: boolean
+            VerzendPogingOpUtc:
+              type: string
+              format: date-time
+              nullable: true
+            IsReplyOpOnsAntwoord:
+              type: boolean
+              nullable: true
+            ReplyOpVerwerkingId:
+              type: integer
+              nullable: true
+            Trace:
+              nullable: true
+              allOf:
+                - $ref: '#/components/schemas/EmailTraceResponse'
+
+    EmailOutlookLinkResponse:
+      type: object
+      properties:
+        url:
+          type: string
+          format: uri
+          description: '`webLink` van het bericht uit Microsoft Graph; wordt niet opgeslagen'
+
     EmailTraceResponse:
       type: object
-      description: Permanente, PII-arme beslissingstrace van één verwerking (#1568).
+      description: PII-arme beslissingstrace van één verwerking (#1568); wordt na 30 dagen verwijderd.
       properties:
         verwerkingId:
           type: integer
@@ -3545,7 +3601,7 @@ components:
         Herkomst:
           type: string
           enum: [Reply, Admin]
-          description: "`Reply` = AI-herkende reply-correctie (wordt na 30 dagen geanonimiseerd, na 90 dagen verwijderd); `Admin` = door een beheerder toegevoegd (permanent, #1568 deel C)."
+          description: "`Reply` = AI-herkende reply-correctie (wordt na 30 dagen verwijderd); `Admin` = door een beheerder toegevoegd (permanent, #1568 deel C)."
         AangemaaktDoorNaam:
           type: string
           nullable: true
@@ -7071,8 +7127,8 @@ paths:
       description: |
         Geeft metadata van verwerkte emails uit `planner.EmailVerwerking`.
 
-        AVG: `EmailBody` en `AntwoordEmail` worden nooit teruggegeven.
-        `Afzender` en `VerstuurdNaar` worden gemaskeerd tot alleen het domein (bijv. `***@voorbeeld.nl`). Het onderwerp wordt niet teruggegeven.
+        AVG: uitsluitend admin. `Afzender`, `Onderwerp` en `VerstuurdNaar` staan volledig in de lijst (#2107);
+        berichtteksten niet — die geeft alleen `GET /beheer/email-log/{id}`. Na 30 dagen wordt alles verwijderd.
       security:
         - easyAuth: []
       parameters:
@@ -7134,18 +7190,93 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /beheer/email-log/{id}:
+    get:
+      tags: [beheer]
+      operationId: getEmailLogDetail
+      summary: Eén verwerkt bericht met inhoud en trace ophalen
+      description: |
+        Alle velden van de lijst plus de berichttekst, het antwoord, de uitkomsten van AI en planner, de
+        pogingen en de beslissingstrace (#2107). Persoonsgegevens: uitsluitend admin, altijd gefilterd op de
+        eigen club, na 30 dagen verwijderd.
+      security:
+        - easyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Verwerking-id (`Id` uit `GET /beheer/email-log`)
+      responses:
+        '200':
+          description: De verwerking
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailLogDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: De verwerking bestaat niet (meer) voor deze club
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /beheer/email-log/{id}/outlook-link:
+    get:
+      tags: [beheer]
+      operationId: getEmailLogOutlookLink
+      summary: Outlook-link van een verwerkt bericht opvragen
+      description: |
+        Vraagt op aanvraag alleen de `webLink` van het bericht op bij Microsoft Graph (#2107). De link wordt
+        niet opgeslagen.
+      security:
+        - easyAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          description: Verwerking-id (`Id` uit `GET /beheer/email-log`)
+      responses:
+        '200':
+          description: De link naar het bericht in Outlook
+          headers:
+            x-correlation-id:
+              $ref: '#/components/headers/CorrelationId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EmailOutlookLinkResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          description: |
+            De verwerking bestaat niet (meer), de mailboxkoppeling is niet actief, of het bericht is verplaatst
+            of verwijderd. `error` bevat de uitleg.
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
   /beheer/email-log/{id}/trace:
     get:
       tags: [beheer]
       operationId: getEmailLogTrace
       summary: Beslissingstrace van een verwerkt bericht ophalen
       description: |
-        Geeft de permanente, PII-arme beslissingstrace (#1568) van één verwerking uit
+        Geeft de PII-arme beslissingstrace (#1568) van één verwerking uit
         `planner.EmailTrace`: welke keuzes de e-mailpipeline maakte (classificatie, team- en
         tegenstanderherkenning, datum, gekozen sjabloon) en hoe zeker elke stap was.
 
-        AVG: bevat nooit berichttekst, afzender, onderwerp of de teamtekst die de AI uit de mail haalde (alleen een allowlist van vaste codes, tellingen, datums, herkende teamnamen en een vormkenmerk). De trace blijft bestaan nadat de
-        verwerking zelf is geanonimiseerd/verwijderd; `status` en `ontvangstDatum` zijn dan `null`.
+        AVG: bevat nooit berichttekst, afzender, onderwerp of de teamtekst die de AI uit de mail haalde (alleen een allowlist van vaste codes, tellingen, datums, herkende teamnamen en een vormkenmerk). De trace wordt na 30 dagen samen met de
+        verwerking verwijderd (#2107).
       security:
         - easyAuth: []
       parameters:
@@ -9454,7 +9585,7 @@ paths:
         Teamteksten uit binnengekomen e-mails die de pipeline niet aan een eigen team kon koppelen
         (trace-stap `team-herkenning` met uitkomst `Onopgelost` of `MeerdereKandidaten`). Open regels staan
         bovenaan. Koppelen gaat via `POST /beheer/teamaliassen`, dat de open regel zelf afhandelt. Regels die
-        90 dagen niet meer zijn gezien worden door de wekelijkse e-mail-cleanup verwijderd.
+        90 dagen niet meer zijn gezien worden door de dagelijkse e-mail-cleanup verwijderd.
       security:
         - easyAuth: []
       parameters:
@@ -9624,7 +9755,7 @@ paths:
         `TeambegeleidingDoorsturenRequest.ontvangers`). Elke verzending — automatisch opgezocht of
         zelf opgegeven — wordt weggeschreven als audit-rij in `planner.EmailVerwerking`
         (`VerzoekType='TeambegeleidingDoorsturen'`), zichtbaar via `GET /beheer/email-log` en na
-        30 dagen geanonimiseerd door dezelfde cleanup als de reguliere e-mailpipeline.
+        30 dagen verwijderd door dezelfde cleanup als de reguliere e-mailpipeline.
       security:
         - easyAuth: []
       requestBody:

@@ -429,20 +429,40 @@ Persoonsgegevens mogen **nooit** in logs of Application Insights terechtkomen.
 
 ---
 
-### Laag 6 — Automatische AVG-retentie (AVG #208)
+### Laag 6 — Automatische AVG-retentie (AVG #208, #2107)
 
-`planner.EmailVerwerking` bevat emailinhoud en afzendergegevens van clubleden.
+`planner.EmailVerwerking` bevat emailinhoud en afzendergegevens van clubleden. Dat geldt ook voor
+berichten die de eerste fase niet doorkomen (buiten scope, automatische afzender, uitgesloten adres) en voor
+de audit-rij van een handmatig doorgestuurde teamcontactvraag. **Na 30 dagen wordt alles verwijderd**
+(besluit eigenaar, #2107); er is geen anonimiseringsfase.
 
-| Fase | Wanneer | Actie |
+| Wat | Wanneer | Actie |
 |---|---|---|
-| Anonimiseren | 30–90 dagen na ontvangst | Afzender/Onderwerp → `[geanonimiseerd]`, EmailBody/AntwoordEmail/PlannerResponse/GeextraheerdeData → NULL |
-| Verwijderen | > 90 dagen na ontvangst | Hele rij verwijderd |
+| `planner.EmailVerwerking` | ouder dan 30 dagen na opslag (`mta_inserted`) | rij verwijderd |
+| `planner.ClassificatieCorrectie`, herkomst `Reply` | ouder dan 30 dagen, of verwijst naar een te verwijderen verwerking | rij verwijderd |
+| `planner.EmailTrace` | ouder dan 30 dagen, of hoort bij een te verwijderen verwerking | rij verwijderd |
+| `planner.OnbekendeTeamTekst` | 90 dagen niet meer gezien | rij verwijderd |
 
-De cleanup wordt wekelijks (zondagochtend 03:00 UTC) uitgevoerd door `CleanupEmailVerwerkingFunction`. De stored procedure `planner.sp_CleanupEmailVerwerking` is idempotent.
+De cleanup draait dagelijks om 03:00 UTC (`CleanupEmailVerwerking`, beide tiers) en is idempotent; een rij
+bestaat daardoor hoogstens ongeveer 31 dagen. Mislukt een run, dan haalt de volgende hem in. De termijn staat
+voor C# op één plek: `EmailBewaartermijn.Dagen` (`Planner.Shared`); een test bewaakt dat de SQL Server-procedure
+hetzelfde getal gebruikt.
 
-**`planner.EmailTrace` valt bewust buiten deze retentie (#1568, besluit eigenaar 2026-10-06).** De
-beslissingstrace per verwerkt bericht wordt permanent bewaard. Dat is alleen verantwoord omdat de
-opslag **geen ruwe tekst uit de mail** bevat, en dat wordt afgedwongen, niet verondersteld (Codex R1-F1):
+Gevolgen: replyherkenning, de antwoordlimiet per gesprek en het leren van replies kijken hoogstens 30 dagen
+terug. Omdat de rij die een tweede antwoord tegenhoudt verdwijnt, haalt de verwerker alleen ongelezen
+berichten op die jonger zijn dan 29 dagen (Graph-filter op `receivedDateTime`, plus een controle in code). Die
+innamegrens is bewust één dag korter dan de bewaartermijn: de rij van een eerder antwoord kan zo niet
+verdwijnen terwijl het bericht nog in verwerking is.
+
+**Inzage in de beheerinterface (#2107).** Alleen de rol `admin` ziet in *E-maillog* afzender, onderwerp,
+berichttekst en antwoord, ongemaskeerd. De lijst bevat geen berichtteksten; die worden per bericht
+opgevraagd, altijd op de eigen club gefilterd. De knop *Kopieer voor Claude* zet alles volledig op het
+klembord (besluit eigenaar). Die tekst bevat persoonsgegevens: nooit in GitHub of een andere openbare plek
+plakken. Plakken in een externe AI-dienst is een doorgifte die niet onder de registerrij van de
+e-mailclassificatie valt; de club beoordeelt grondslag en verwerkersovereenkomst vóór gebruik.
+
+**`planner.EmailTrace` (#1568, sinds #2107 niet meer permanent).** De opslag bevat ook binnen de termijn
+**geen ruwe tekst uit de mail**, en dat wordt afgedwongen, niet verondersteld (Codex R1-F1):
 `BeslissingsTrace.VoorOpslag()` (`TraceOpslagProjectie`, `Planner.Shared`) is de enige weg naar
 `planner.EmailTrace` en laat uitsluitend een **allowlist** van detailsleutels per stapcode door, elk in een
 strikte waardevorm: vaste codes en enum-waarden, tellingen, datums, de bron van een teamherkenning, de
@@ -452,10 +472,10 @@ gehaalde teamtekst (en een tegenstander) wordt niet bewaard; daarvoor in de plaa
 een onverwachte vorm of een onbekende stapcode wordt bij opslag weggelaten; de titels en uitkomsten zijn
 vaste teksten en de redenen worden opnieuw afgeleid uit de geprojecteerde stappen. De volledige trace
 bestaat alleen transiënt (e-mailtester: de beheerder typte die mail zelf; niets wordt opgeslagen). Er is
-geen foreign key naar `EmailVerwerking`, zodat de bovenstaande verwijdering na 90 dagen de trace niet raakt.
+geen foreign key naar `EmailVerwerking`; de cleanup verwijdert de trace zelf.
 Wie hier later een nieuw veld aan toevoegt, voegt het toe aan de allowlist in `TraceOpslagProjectie` mét een
-vaste waardevorm, en een test; een veld met vrije tekst uit een mail kan er niet op. Al opgeslagen traces van
-vóór deze projectie bestaan niet: de feature was nog niet gemerged.
+vaste waardevorm, en een test; een veld met vrije tekst uit een mail kan er niet op. Een test bewaakt dat
+elke stapcode een allowlist-regel heeft.
 
 **Leren vanuit de trace: auditspoor, wachtrij en admin-leermomenten (#1568 deel C).**
 
@@ -468,8 +488,8 @@ vóór deze projectie bestaan niet: de feature was nog niet gemerged.
   staat uitsluitend in de tabelkolommen** (`AangemaaktDoor`/`BeoordeeldDoor` en de naammomentopname): de
   leren-functionaliteit schrijft nergens een object-ID of naam naar het applicatielog — het log bevat alleen
   rij-id's en tellingen. Een verwijdering laat dus bewust geen identificator achter buiten de tabel zelf.
-* **Wachtrij `planner.OnbekendeTeamTekst`.** De enige permanente plek voor een ruwe teamschrijfwijze, en
-  bedoeld voor *Koppel aan team*. Voor opslag moet de tekst een structurele vormguard passeren
+* **Wachtrij `planner.OnbekendeTeamTekst`.** De enige opslag die een ruwe teamschrijfwijze langer dan 30 dagen
+  kan bewaren, en bedoeld voor *Koppel aan team*. Voor opslag moet de tekst een structurele vormguard passeren
   (`OnbekendeTeamTekstExtractie.ZietEruitAlsTeamlabel`: ≤ 24 tekens, alleen letters, cijfers, spatie, `-`, `/`, `.`, `+`,
   hoogstens twee tokens met letters, minstens één cijfer; ook de genormaliseerde sleutel); een zin of naam uit
   de mail wordt niet bewaard. Daarna: gesaneerd (80 tekens, e-mailadressen en cijferreeksen gemaskeerd door
@@ -478,9 +498,9 @@ vóór deze projectie bestaan niet: de feature was nog niet gemerged.
   begrenst dat. Een regel die 90 dagen niet meer is gezien wordt door
   `CleanupEmailVerwerking` verwijderd (beide tiers). RLS staat aan (migratie 039).
 * **Admin-leermomenten verlopen niet, maar zijn wel verwijderbaar (besluit eigenaar 2026-10-06; verwijderen
-  toegevoegd na review).** `sp_CleanupClassificatieCorrectie`, fase 2a van `sp_CleanupEmailVerwerking` en
+  toegevoegd na review).** `sp_CleanupClassificatieCorrectie`, `sp_CleanupEmailVerwerking` en
   `PostgresCleanupProcedures` raken uitsluitend herkomst `Reply`; een admin-leermoment wordt dus nooit
-  automatisch geanonimiseerd of verwijderd. Een beheerder kan hem wél expliciet verwijderen
+  automatisch verwijderd. Een beheerder kan hem wél expliciet verwijderen
   (`DELETE /api/beheer/leermomenten/{id}`, knop "Verwijderen" met bevestiging in het scherm Leermomenten): alleen
   herkomst `Admin` en alleen de eigen club (een rij van een andere club geeft 404, een `Reply`-rij 409, want die
   valt onder de gewone retentie). Dat is verantwoord omdat de samenvatting
@@ -495,7 +515,7 @@ vóór deze projectie bestaan niet: de feature was nog niet gemerged.
   NULL, zodat een beheerder via dit veld geen verwijzing naar andermans verwerking kan leggen.
 * **Geen harde FK.** `HerkomstVerwerkingId` (alias, leermoment) en `LaatsteVerwerkingId` (wachtrij) zijn losse
   getallen: een FK naar `planner.EmailVerwerking` zou de retentie-DELETE van die tabel laten falen (#424) of
-  een permanente rij laten verdwijnen.
+  een rij met een langere termijn laten verdwijnen.
 * **Autorisatie.** Alle nieuwe endpoints (`POST /api/beheer/teamaliassen`, `POST /api/beheer/leermomenten`,
   `DELETE /api/beheer/leermomenten/{id}`, `GET/PUT /api/beheer/onbekende-teamteksten`, `GET /api/beheer/teams/keuzelijst`) lopen via
   `AdminEndpoint.ExecuteAsync` (alleen rol `admin`); `EndpointAutorisatieTests` bewijst per tier 401/403/poortpassage.
@@ -574,7 +594,7 @@ registerrij: **[docs/EMAIL-VERWERKING.md](docs/EMAIL-VERWERKING.md) §5**. Samen
 | Verwerker | OpenAI (OpenAI-API, rechtstreeks); model uit de app setting `AiModelName`; alleen waar `EgressGuard` uitgaande integraties toestaat |
 | Grondslag | Gerechtvaardigd belang, art. 6 lid 1 sub f (EMAIL-VERWERKING.md §5c) |
 | Verwerkersovereenkomst, bewaartermijn bij de verwerker, doorgifte-instrument | Verwerkersovereenkomst: open (op 2026-10-13 is er geen overeenkomst vastgelegd) · bewaartermijn en doorgifte-instrument volgens opgave van de eigenaar, nog te verifiëren · verwerking buiten de EER (EMAIL-VERWERKING.md §5c) |
-| Bewaartermijn in de applicatie | `planner.EmailVerwerking`: anonimiseren na 30–90 dagen, verwijderen na 90 dagen (Laag 6) |
+| Bewaartermijn in de applicatie | `planner.EmailVerwerking` en `planner.EmailTrace`: verwijderen na 30 dagen (Laag 6) |
 
 ### Sportlink-historietabellen (`his.matches`, `his.matchdetails`, #1698)
 

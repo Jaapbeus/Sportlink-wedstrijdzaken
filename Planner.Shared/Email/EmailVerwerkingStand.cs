@@ -3,8 +3,9 @@ namespace Planner.Shared.Email;
 /// <summary>
 /// Stand van een bestaande verwerkingsrij voor de idempotentiecontrole (#712).
 /// <para>
-/// <see cref="AntwoordVerstuurd"/> is de harde grens tegen een dubbel antwoord. Het blijft na AVG-
-/// anonimisering beschikbaar; de statuslijst blijft daarnaast een tweede, onafhankelijke grens.
+/// <see cref="AntwoordVerstuurd"/> is de harde grens tegen een dubbel antwoord; de statuslijst is een tweede,
+/// onafhankelijke grens. De rij verdwijnt na 30 dagen: daarna voorkomt het ontvangstfilter
+/// (<see cref="EmailBewaartermijn"/>, #2107) dat een oud bericht opnieuw wordt verwerkt.
 /// </para>
 /// </summary>
 /// <param name="VerzendPogingOnbeslist">

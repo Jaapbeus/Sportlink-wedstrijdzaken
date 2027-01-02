@@ -23,6 +23,9 @@ public interface IAntwoordAfzender
 public interface IInkomendBericht : IAntwoordAfzender
 {
     string MessageId { get; }
+
+    /// <summary>Ontvangstmoment in UTC; <see cref="DateTime.MinValue"/> als de mailbox er geen gaf (#2107).</summary>
+    DateTime OntvangstDatum { get; }
 }
 
 /// <summary>Een vrij tijdvenster op één veld uit het beschikbaarheidsresponse.</summary>

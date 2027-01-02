@@ -18,6 +18,18 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Added
+- E-maillog: per bericht een detailweergave met de volledige tekst, een link naar het bericht in Outlook, het verloop in gewone taal, de technische gegevens met de beslissingstrace en de knop *Kopieer voor Claude* (met eigen opmerking). Nieuwe beheerendpoints voor het detail en de Outlook-link (#2107).
+- Berichten die in de eerste fase afvallen (buiten scope, automatische afzender, uitgesloten adres) staan nu in het e-maillog, met afzender, onderwerp en tekst; uitgesloten en automatische berichten gaan nog steeds niet naar de AI (#2107).
+
+### Changed
+- **Bewaartermijn e-mail: na 30 dagen wordt alles verwijderd** — bericht, beslissingstrace en reply-leermomenten. De anonimiseringsfase en de permanente trace zijn vervallen; de opruiming draait dagelijks in plaats van wekelijks. Ook rijen van handmatig doorgestuurde teamcontactvragen verdwijnen na 30 dagen (#2107).
+- Gevolg van die termijn: replyherkenning, de antwoordlimiet per gesprek en het leren van replies kijken hoogstens 30 dagen terug. Ongelezen mail van ouder dan 29 dagen (één dag korter dan de bewaartermijn) wordt niet meer opgehaald of beantwoord; een bestaande verwerking wordt exclusief geclaimd, zodat twee gelijktijdige runs niet allebei doorgaan (#2107).
+- Het e-maillog toont beheerders afzender, onderwerp en ontvanger volledig, in plaats van gemaskeerd (#2107).
+
+### Fixed
+- De beslissingstrace bewaart nu ook de stap over het eigen team via de afzender en de reden als de antwoordlimiet een antwoord tegenhield; die vielen bij opslag weg (#2107).
+
 ### Removed
 - De infrastructuurcode beschrijft de verwijderde Function App op het oude Linux Consumption-plan niet meer. Een handmatige infrastructuur-deploy kan die app daardoor niet opnieuw aanmaken. Het storage account dat de productie-app gebruikt, staat nu in een eigen module en is inhoudelijk ongewijzigd (#2105).
 

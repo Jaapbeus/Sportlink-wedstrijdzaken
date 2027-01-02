@@ -92,13 +92,10 @@ ontwerppunt, niet opgelost door retry alleen.
   moet bij implementatie worden vastgesteld.
 - **Secret-opslag:** connectiegegevens vermoedelijk via Function App-instellingen, niet Key Vault
   (Key Vault is potentieel betaald per het Kostenbeleid) — te bevestigen tijdens implementatie.
-- **TTL vervangt de bestaande anonimisatiestap niet** (uit de review-fact-check-addendum): Cosmos
-  TTL verwijdert alleen hele documenten; de bestaande 30-dagen-anonimisatiestap
-  (`sp_CleanupEmailVerwerkingFunction`, partiële veldupdate — zie
-  `Database/planner/System Stored Procedures/sp_CleanupEmailVerwerking.sql`)
-  is een gedeeltelijke veldwijziging, geen documentverwijdering. Een scheduled-update-mechanisme
-  blijft dus nodig naast een eventuele TTL-gebaseerde volledige-verwijdering na 90 dagen — TTL alleen
-  is geen vervanging.
+- **Retentie sinds #2107:** e-mailverwerking wordt na 30 dagen in haar geheel verwijderd; er is geen
+  anonimisatiestap meer (zie `Database/planner/System Stored Procedures/sp_CleanupEmailVerwerking.sql`). Een
+  TTL op documentniveau past daar bij. De eerdere bevinding uit de review-fact-check-addendum — TTL kan geen
+  velden gedeeltelijk wissen — geldt daarmee niet meer als beperking.
 
 ## 7. Expliciet uitgestelde besluiten
 

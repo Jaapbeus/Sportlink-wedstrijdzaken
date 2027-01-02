@@ -14,10 +14,9 @@ CREATE TABLE [planner].[EmailVerwerking] (
     -- ("naam" <adres>; ...), niet langer alleen het ene server-side opgezochte coach-adres.
     [VerstuurdNaar]         NVARCHAR(1000)  NULL,
     -- "Wij hebben op dit bericht geantwoord", losgekoppeld van het adres in VerstuurdNaar (#718).
-    -- Die kolom is een persoonsgegeven en wordt na 30 dagen geanonimiseerd; het FEIT dat er
-    -- geantwoord is, is dat niet. Beide betekenissen zaten op één kolom, waardoor de anonimisering
-    -- stilzwijgend twee dingen sloopte: de replydetectie (en daarmee het zelflerende deel) en de
-    -- harde grens tegen een tweede antwoord. Deze kolom overleeft de anonimisering bewust.
+    -- VerstuurdNaar is een persoonsgegeven; het FEIT dat er geantwoord is, is dat niet. Replydetectie en de
+    -- harde grens tegen een tweede antwoord lezen daarom deze kolom. Sinds #2107 verdwijnt de hele rij na
+    -- 30 dagen; beide kijken dus hoogstens zo ver terug.
     [IsBeantwoord]          BIT             NOT NULL CONSTRAINT [DF_EmailVerwerking_IsBeantwoord] DEFAULT 0,
     -- Verzendintentie: gezet vlak VÓÓR de verzendpoging, gewist zodra die aantoonbaar mislukt (#716).
     -- Een gevulde waarde bij IsBeantwoord = 0 betekent dus: er is verstuurd of misschien verstuurd,

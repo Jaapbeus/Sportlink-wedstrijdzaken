@@ -23,7 +23,7 @@ internal interface IEmailPersistenceService : IReplyPersistentie
     Task<int> InsertEmailVerwerkingAsync(InkomendBericht email);
 
     /// <summary>Verhoogt de pogingenteller van een bestaande verwerking met één.</summary>
-    Task VerhoogPogingenAsync(int verwerkingId);
+    Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus);
 
     Task UpdatePlannerResponseAsync(int verwerkingId, string plannerResponseJson);
 
@@ -42,6 +42,9 @@ internal interface IEmailPersistenceService : IReplyPersistentie
 
     /// <summary>Slaat de PII-arme beslissingstrace van een verwerking idempotent op (#1568, deel B).</summary>
     Task UpsertTraceAsync(int verwerkingId, string verzoekType, BeslissingsTrace trace, string appVersie);
+
+    /// <summary>Legt een in fase 1 afgevallen bericht vast, met zijn korte trace (#2107).</summary>
+    Task RegistreerAfgevallenAsync(AfgevallenBericht bericht, string appVersie);
     string ResolveClubCode();
 }
 
@@ -86,8 +89,8 @@ internal sealed class EmailPersistenceService : IEmailPersistenceService
     public Task<int> InsertEmailVerwerkingAsync(InkomendBericht email)
         => _repository.InsertEmailVerwerkingAsync(email);
 
-    public Task VerhoogPogingenAsync(int verwerkingId)
-        => _repository.VerhoogPogingenAsync(verwerkingId);
+    public Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus)
+        => _repository.VerhoogPogingenAsync(verwerkingId, gelezenPogingen, gelezenStatus);
 
     public Task UpdateVoorgesteldAntwoordAsync(int verwerkingId, string antwoordEmail)
         => _repository.UpdateVoorgesteldAntwoordAsync(verwerkingId, antwoordEmail);
@@ -142,4 +145,7 @@ internal sealed class EmailPersistenceService : IEmailPersistenceService
     public Task UpsertTraceAsync(int verwerkingId, string verzoekType, BeslissingsTrace trace, string appVersie)
         => _repository.UpsertTraceAsync(
             EmailTraceRecord.Van(verwerkingId, ResolveClubCode(), verzoekType, trace, appVersie));
+
+    public Task RegistreerAfgevallenAsync(AfgevallenBericht bericht, string appVersie)
+        => _repository.RegistreerAfgevallenAsync(bericht, ResolveClubCode(), appVersie);
 }
