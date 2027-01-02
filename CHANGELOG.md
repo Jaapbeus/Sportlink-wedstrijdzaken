@@ -29,6 +29,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 - Het e-maillog toont beheerders afzender, onderwerp en ontvanger volledig, in plaats van gemaskeerd (#2107).
 
 ### Fixed
+- Het statuspaneel van de Sportlink Web Extension toont bij een mislukte controle nu de foutmelding in plaats van een lege "Afwijking:", en toont "laatst ververst" alleen als dat moment bekend is (#2114).
 - De beslissingstrace bewaart nu ook de stap over het eigen team via de afzender en de reden als de antwoordlimiet een antwoord tegenhield; die vielen bij opslag weg (#2107).
 
 ### Removed

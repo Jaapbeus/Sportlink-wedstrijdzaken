@@ -310,10 +310,7 @@ else
                     <p class="mb-1">
                         Rol <strong>@rol.RolNaam</strong>:
                         <span class="badge @(rol.Gekoppeld ? "bg-success" : "bg-secondary")">@(rol.Gekoppeld ? "Gekoppeld" : "Niet gekoppeld")</span>
-                        @if (rol.Gekoppeld)
-                        {
-                            <text> — laatst ververst @(rol.LaatstVerverstOp?.ToLocalTime().ToString("dd-MM-yyyy HH:mm"))</text>
-                        }
+                        @rol.VerversTekst
                     </p>
                 }
                 @if (!string.IsNullOrEmpty(sportlinkHealth.LaatsteMutatieFout))
@@ -327,7 +324,7 @@ else
                 {
                     <p class="mb-1 @(sportlinkHealth.LaatsteContractCheck.IsOk ? "text-success" : "text-danger")">
                         Laatste contract-check (@sportlinkHealth.LaatsteContractCheck.UitgevoerdOp.ToLocalTime().ToString("dd-MM-yyyy HH:mm")):
-                        @(sportlinkHealth.LaatsteContractCheck.IsOk ? "OK" : $"Afwijking: {sportlinkHealth.LaatsteContractCheck.AfwijkendeVelden}")
+                        @sportlinkHealth.LaatsteContractCheck.Uitkomst
                     </p>
                 }
                 @if (sportlinkHealth.Live != null)

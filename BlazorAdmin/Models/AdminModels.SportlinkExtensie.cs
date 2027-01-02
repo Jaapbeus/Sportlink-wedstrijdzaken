@@ -69,6 +69,12 @@ public class SportlinkExtensieHealthRolDto
     public bool Gekoppeld { get; set; }
     public DateTime? LaatstVerverstOp { get; set; }
     public DateTime? RefreshTokenVervaltOp { get; set; }
+
+    /// <summary>Leeg als het moment onbekend is (bij de automatische login altijd) — anders bleef
+    /// er "laatst ververst" zonder datum staan (#2114).</summary>
+    public string VerversTekst => Gekoppeld && LaatstVerverstOp is { } op
+        ? $" — laatst ververst {op.ToLocalTime():dd-MM-yyyy HH:mm}"
+        : "";
 }
 
 public class SportlinkContractCheckDto
@@ -78,6 +84,14 @@ public class SportlinkContractCheckDto
     public int? HttpStatus { get; set; }
     public string? AfwijkendeVelden { get; set; }
     public string? FoutmeldingSamenvatting { get; set; }
+
+    /// <summary>Bij een time-out, verlopen token of HTTP-fout is alleen de foutmelding gevuld; die is
+    /// dan geen contractafwijking (#2114).</summary>
+    public string Uitkomst =>
+        IsOk ? "OK"
+        : !string.IsNullOrWhiteSpace(AfwijkendeVelden) ? $"Afwijking: {AfwijkendeVelden}"
+        : !string.IsNullOrWhiteSpace(FoutmeldingSamenvatting) ? $"Niet gelukt: {FoutmeldingSamenvatting}"
+        : "Niet gelukt (geen foutmelding vastgelegd)";
 }
 
 /// <summary>Alleen gevuld als de gebruiker expliciet op "Nu live controleren" heeft geklikt
