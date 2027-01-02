@@ -324,7 +324,7 @@ public static partial class BerichtAntwoordGenerator
     private static string FormatAlternatievenLijst(IEnumerable<SlotToewijzing> alternatieven)
         => string.Concat(alternatieven.Take(3).Select(alt => $"- {alt.VeldNaam} om {alt.AanvangsTijd} (eindigt {alt.EindTijd})\n"));
 
-    public static string GetTijdsgebondenAanhef() => AntwoordTekst.Aanhef(DateTime.UtcNow);
+    public static string GetTijdsgebondenAanhef() => AntwoordTekst.Aanhef(NederlandseBedrijfsKlok.NuUtc().UtcDateTime);
 
     /// <summary>
     /// Beperkt de alternatieven tot kunstgras zodra er drie of meer kunstgrasvelden beschikbaar zijn:

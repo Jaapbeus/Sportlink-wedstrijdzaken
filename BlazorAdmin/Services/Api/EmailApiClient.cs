@@ -58,4 +58,8 @@ public sealed class EmailApiClient
 
     public async Task<ApiResult<TestEmailResponse>> TestEmailAsync(TestEmailRequest dto)
         => await _t.PostAsync<TestEmailResponse>("api/test/email", dto);
+
+    /// <summary>Proefrun van een bericht uit het e-maillog met de huidige code (#2112); verstuurt en bewaart niets.</summary>
+    public Task<ApiResult<TestEmailResponse>> HerbeoordeelEmailAsync(int verwerkingId)
+        => TestEmailAsync(new TestEmailRequest { VerwerkingId = verwerkingId });
 }

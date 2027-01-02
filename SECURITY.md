@@ -461,6 +461,11 @@ klembord (besluit eigenaar). Die tekst bevat persoonsgegevens: nooit in GitHub o
 plakken. Plakken in een externe AI-dienst is een doorgifte die niet onder de registerrij van de
 e-mailclassificatie valt; de club beoordeelt grondslag en verwerkersovereenkomst vóór gebruik.
 
+**Opnieuw beoordelen (#2112).** Een beheerder kan een bewaard bericht als proefrun opnieuw door de AI laten
+classificeren: dezelfde provider, velden en registerrij als de e-mailclassificatie, niets wordt opgeslagen of
+verstuurd. De server leest het bericht zelf met clubfilter en weigert berichten van uitgesloten (ook later uitgesloten)
+en automatische afzenders, zodat die ook langs deze weg nooit bij de provider komen.
+
 **`planner.EmailTrace` (#1568, sinds #2107 niet meer permanent).** De opslag bevat ook binnen de termijn
 **geen ruwe tekst uit de mail**, en dat wordt afgedwongen, niet verondersteld (Codex R1-F1):
 `BeslissingsTrace.VoorOpslag()` (`TraceOpslagProjectie`, `Planner.Shared`) is de enige weg naar

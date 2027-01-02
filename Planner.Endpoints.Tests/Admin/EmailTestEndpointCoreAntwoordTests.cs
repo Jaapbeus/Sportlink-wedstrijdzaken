@@ -51,6 +51,19 @@ public class EmailTestEndpointCoreAntwoordTests
     }
 
     [Fact]
+    public void OpgeslagenBericht_GeeftDeTraceInOpslagvorm_ZonderRuweTeamtekst()
+    {
+        var trace = OnbekendTeam();
+        var verwacht = TraceOpslagProjectie.Projecteer(OnbekendTeam().Bouw()).ToJsonElement().GetProperty("stappen").GetRawText();
+
+        var result = (OkObjectResult)EmailTestEndpointCore.Antwoord(new { }, "BeschikbaarheidCheck", "", "{}", trace,
+            new TesterBeleid(false, false, "reden", false, OpgeslagenBericht: true), "Onderwerp", "Body");
+
+        JsonSerializer.SerializeToElement(result.Value, new JsonSerializerOptions(JsonSerializerDefaults.Web))
+            .GetProperty("trace").GetProperty("stappen").GetRawText().Should().Be(verwacht).And.NotContain("ruweTekst");
+    }
+
+    [Fact]
     public void OnzekerMetPoortAan_GeeftReview_EnLegtDePoortstapVastInDeTrace()
     {
         var json = Antwoord(OnbekendTeam(), poortActief: true);

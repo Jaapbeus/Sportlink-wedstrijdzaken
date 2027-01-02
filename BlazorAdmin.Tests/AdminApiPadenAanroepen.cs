@@ -87,6 +87,7 @@ internal static class AdminApiPadenAanroepen
             ("GetEmailOutlookLinkAsync", () => c.Email.GetEmailOutlookLinkAsync(9)),
             ("GeocodeAsync", () => c.Instellingen.GeocodeAsync("Den Haag")),
             ("TestEmailAsync", () => c.Email.TestEmailAsync(new TestEmailRequest())),
+            ("HerbeoordeelEmailAsync", () => c.Email.HerbeoordeelEmailAsync(9)),
             ("AutoPlanAsync", () => c.Planning.AutoPlanAsync(new AutoPlanRequestDto { Datum = "2026-03-14" })),
             ("AutoPlanToepassenAsync", () => c.Planning.AutoPlanToepassenAsync(new AutoPlanToepassenRequestDto { Datum = "2026-03-14" })),
             ("GetVeldbezettingAsync", () => c.Planning.GetVeldbezettingAsync("2026-03-14")),

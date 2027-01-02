@@ -1813,6 +1813,7 @@ Met **Details** ziet u:
 | **Bericht** | Afzender, onderwerp, ontvangstmoment en de volledige tekst. **Open in Outlook** opent het bericht in de mailbox; dat lukt niet meer als het verplaatst of verwijderd is |
 | **Verloop** | In gewone taal: ontvangen, begrepen als, team, planner, antwoord en eindresultaat. Geel is iets om na te kijken, rood is mislukt |
 | **Technisch** (uitklappen) | AI-resultaat, plannerresultaat, antwoord, pogingen, foutmelding, versie en de beslissingstrace met de knoppen om het systeem iets te leren |
+| **Opnieuw beoordelen** | Draait het bericht als proefrun door de huidige versie en zet de uitkomst en het antwoord van toen en nu naast elkaar. Er wordt niets verstuurd of bewaard. Datums tellen vanaf de ontvangst, de planning is die van nu. Kan niet bij uitgesloten of automatische afzenders |
 | **Kopieer voor Claude** | Typ eventueel een opmerking (die wordt niet bewaard) en kopieer alles als tekst om aan een AI-assistent te plakken |
 
 > **Let op:** de kopie bevat persoonsgegevens, ongemaskeerd. Plak haar niet in GitHub, een chatgroep of een

@@ -33,7 +33,7 @@ public static class AvailabilityService
     /// oefenwedstrijd die voor deze check niet meetelt: ze valt weg uit de teamconflictcontrole én uit de
     /// veldbezetting, zodat het veld dat zij nu bezet vrij lijkt voor de nieuwe datum. Een tweede boeking op
     /// hetzelfde veld blijft gewoon staan. Null (de standaard) laat het antwoord ongewijzigd.
-    /// <paramref name="vandaag"/> (#2079): de datum van het herplanpad; null = de systeemdatum.
+    /// <paramref name="vandaag"/> (#2079): de datum van het herplanpad; null = de Nederlandse datum van nu.
     /// </summary>
     internal static async Task<CheckAvailabilityResponse> CheckAvailabilityAsync(
         string connectionString, CheckAvailabilityRequest request, ILogger log, string? clubCode,
@@ -48,7 +48,7 @@ public static class AvailabilityService
             response.Reden = "Ongeldige datum.";
             return response;
         }
-        if (date <= (vandaag ?? DateOnly.FromDateTime(DateTime.Today)))
+        if (date <= (vandaag ?? NederlandseBedrijfsKlok.Vandaag()))
         {
             response.Reden = $"De gewenste datum {date:yyyy-MM-dd} kan niet verwerkt worden. Een datum moet in de toekomst zijn.";
             return response;
