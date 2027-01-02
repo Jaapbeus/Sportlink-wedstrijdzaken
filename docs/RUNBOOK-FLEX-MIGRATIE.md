@@ -29,7 +29,8 @@ plak de echte waarden nooit terug in een issue, PR of commit (AGENTS.md §4a).
 > werkjournaal van de overstap en is dus niet bijgewerkt naar de huidige tijd.
 >
 > **Aanvulling (2027-01-02):** de oude app is op 2026-11-14 verwijderd (zie issue #1734) en
-> `modules/function-app.bicep` bestaat sinds #2105 niet meer.
+> `modules/function-app.bicep` bestaat sinds #2105 niet meer. De restanten in Azure zijn op 2027-01-02
+> opgeruimd.
 
 ---
 

@@ -266,9 +266,10 @@ Azure Functions v4 · Blazor WebAssembly · Azure SQL / Postgres · Microsoft Gr
 **Runtimeversie en hosting (#1073, #1074, #1063).** Alle projecten targeten `net10.0`. De Function App
 draait sinds 2026-10-03 op een **Flex Consumption Plan** met stack `DOTNET-ISOLATED|10.0` (v3.10.0.0 op
 Flex, v3.11.0.0 op .NET 10); csproj-target en stack moeten overeenkomen (anders 503 "Function host is
-not running"). De oude Linux Consumption-app is op 2026-11-14 verwijderd (zie issue #1734); het
-opruimen van de restanten (plan, Entra-redirect-URI's, oude Files-share) is een agendapunt van de
-eigenaar (zie issue #1076).
+not running"). De oude Linux Consumption-app is op 2026-11-14 verwijderd (zie issue #1734); de
+restanten (plan, Entra-redirect-URI's, Files-share en oude deploypakketten) zijn sinds 2027-01-02
+opgeruimd. De Application Insights-resource met de naam van de oude app is in gebruik door de
+productie-app en blijft staan.
 Een planwijziging vraagt altijd expliciete goedkeuring van de eigenaar (kostenbeleid). Migratiehistorie:
 epic #1063 en `docs/RUNBOOK-FLEX-MIGRATIE.md`. Drie Flex-specifieke ontwerpkeuzes:
 
@@ -957,7 +958,7 @@ prijscheck via de Microsoft Learn MCP.
 | Metric Alert Rules | Betaald per gemonitord time series | Gebruik Activity Log Alerts of een Cost Management-budget als gratis alternatief. **Eigenaarsbesluit 2026-10-11:** geen metric alert op het Flex-tegoed; het eurobudget is de bewaking (`MONITORING.md`) | [Alerttypen](https://learn.microsoft.com/azure/azure-monitor/alerts/alerts-types), 2026-10-11 |
 | Key Vault (niet in gebruik; secrets staan in GitHub Secrets en app settings) | Standard-tier betaald per 10.000 transacties, geen gratis tegoed buiten de eerste 12 maanden van een Azure free account | Controleer de prijspagina vóór aanmaak | [Overzicht Key Vault, tiers](https://learn.microsoft.com/azure/key-vault/general/overview), [prijspagina](https://azure.microsoft.com/pricing/details/key-vault/), 2026-10-11 |
 | Flex Consumption: always-ready instances, `instanceMemoryMB` 4096 of een hogere `maximumInstanceCount` | Always-ready-instanties hebben zelf geen gratis tegoed (baseline + executies betaald); 4096 MB past niet in het GB-s-tegoed (FLEX-02, #1065); meer instanties vergroten de maximale verbrandingssnelheid | Elke wijziging aan `function-app-flex.bicep`-parameters is een planwijziging: prijscheck + eigenaarsgoedkeuring | [Flex billing](https://learn.microsoft.com/azure/azure-functions/flex-consumption-plan#billing), 2026-10-11 |
-| Linux Consumption Plan (niet meer in gebruik; de oude app is op 2026-11-14 verwijderd, zie issue #1734) | Ondersteunt .NET 10 niet; .NET 9 is er vanaf 10 november 2026 zonder support | Geen nieuwe app op dit plan aanmaken; een leeg restant-plan verwijdert alleen de eigenaar (zie issue #1076) | [Consumption plan (legacy)](https://learn.microsoft.com/azure/azure-functions/consumption-plan) — Linux Consumption wordt 30 september 2028 uitgefaseerd en krijgt geen nieuwe taalversies; [supportbeleid talen](https://learn.microsoft.com/azure/azure-functions/language-support-policy), 2026-10-11 |
+| Linux Consumption Plan (niet meer in gebruik; de oude app is op 2026-11-14 verwijderd, zie issue #1734) | Ondersteunt .NET 10 niet; .NET 9 is er vanaf 10 november 2026 zonder support | Geen nieuwe app op dit plan aanmaken | [Consumption plan (legacy)](https://learn.microsoft.com/azure/azure-functions/consumption-plan) — Linux Consumption wordt 30 september 2028 uitgefaseerd en krijgt geen nieuwe taalversies; [supportbeleid talen](https://learn.microsoft.com/azure/azure-functions/language-support-policy), 2026-10-11 |
 | Premium/Standard-tier van bestaande resource | Directe kostenwijziging | Altijd vragen | Beleidsregel zonder eigen prijsrij (bewust, geaccepteerd bij #1598): de prijscheck hoort bij de concrete tierwijziging, omdat de prijs per resource en tier verschilt |
 
 **Verificatiemoment — checklist vóór elke `git push` naar `main` of productie-deployment:**
