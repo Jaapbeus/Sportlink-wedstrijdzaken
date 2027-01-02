@@ -1,10 +1,6 @@
 // ── Function App module — Flex Consumption (epic #1063 / FLEX-04) ───────────────
-// Beschrijft de NIEUWE Function App op het Flex Consumption-plan.
-//
-// In-place migratie van Linux Consumption naar Flex bestaat niet (bevestigd via Microsoft Learn,
-// zie #1063/#1064): dit is dus een aparte resource naast de bestaande app in modules/function-app.bicep,
-// nooit een wijziging daarvan. De bestaande module blijft ongewijzigd de live productie-app
-// beschrijven totdat de cutover (FLEX-09) is afgerond en FLEX-13 de oude resources opruimt.
+// Beschrijft de Function App op het Flex Consumption-plan (productie sinds 2026-10-03).
+// De oude Linux Consumption-app is op 2026-11-14 verwijderd en staat niet meer in deze map (#2105).
 //
 // Stack: dotnet-isolated 10.0 (#1074) — gelijk aan net10.0 in de csproj's.
 // (volgorde-onderbouwing: zie epic #1063 "Gekozen volgorde: eerst het plan, dan het framework").
@@ -67,7 +63,7 @@ param clientId string
 
 // ── Bestaand storage account hergebruiken — NIET opnieuw declareren ────────────
 // 'existing' voorkomt een dubbele resource-declaratie van dezelfde storageAccountName als in
-// modules/function-app.bicep. Alleen de nieuwe deployment-container wordt hier toegevoegd.
+// modules/storage-account.bicep. Alleen de nieuwe deployment-container wordt hier toegevoegd.
 
 resource existingStorageAccount 'Microsoft.Storage/storageAccounts@2023-01-01' existing = {
   name: storageAccountName
@@ -194,8 +190,7 @@ resource roleAssignmentTableDataContributor 'Microsoft.Authorization/roleAssignm
 }
 
 // ── Easy Auth (authsettingsV2) ────────────────────────────────────────────────
-// Zelfde resource-vorm als de Consumption-app (modules/function-app.bicep) — Flex-compatibel,
-// want authsettingsV2 hangt onder Microsoft.Web/sites/config ongeacht het hostingplan.
+// authsettingsV2 hangt onder Microsoft.Web/sites/config, ongeacht het hostingplan.
 // FLEX-04 raakt alleen de vorm; de inhoudelijke herconfiguratie (registration, 3-user-test)
 // gebeurt in FLEX-06. Sinds #1700 onvoorwaardelijk: tenantId/clientId zijn verplicht (@minLength(1)),
 // dus deze module levert nooit meer een Function App zonder platform-auth op.

@@ -20,12 +20,6 @@ targetScope = 'resourceGroup'
 @description('Azure-regio — altijd westeurope voor dit project')
 param location string = 'westeurope'
 
-@description('Naam van de Function App — bijv. func-<clubcode>-sportlink')
-param functionAppName string
-
-@description('Naam van het App Service Plan')
-param appServicePlanName string = 'WestEuropeLinuxDynamicPlan'
-
 @description('Naam van het Storage Account — bijv. st<clubcode>sportlink (max 24 tekens, lowercase)')
 param storageAccountName string
 
@@ -43,29 +37,25 @@ param appInsightsConnectionString string = ''
 @secure()
 param sqlConnectionString string = ''
 
-@description('Storage account connection string — beheer via GitHub secret (of lees uit Azure Portal → Storage Account → Access keys)')
-@secure()
-param azureWebJobsStorage string = ''
-
 @description('Monitoring deployen? Alleen instellen op true na expliciete kostengoedkeuring eigenaar.')
 param deployMonitoring bool = false
 
-@description('Entra ID tenant ID voor Easy Auth — via GitHub secret AZURE_AD_TENANT_ID. Verplicht voor beide modules (#1700, #1731).')
+@description('Entra ID tenant ID voor Easy Auth — via GitHub secret AZURE_AD_TENANT_ID. Verplicht (#1700).')
 @minLength(1)
 param tenantId string
 
-@description('Entra ID client ID van de App Registration — via GitHub secret AZURE_AD_CLIENT_ID. Verplicht voor beide modules (#1700, #1731).')
+@description('Entra ID client ID van de App Registration — via GitHub secret AZURE_AD_CLIENT_ID. Verplicht (#1700).')
 @minLength(1)
 param clientId string
 
-// ── Flex Consumption-migratie (epic #1063, FLEX-04) ─────────────────────────────
+// ── Function App op Flex Consumption (epic #1063) ───────────────────────────────
 // deployFlexApp staat standaard op false: dit is de FLEX-05-kostengate. Alleen op true zetten
 // (via een los --parameters deployFlexApp=true, nooit in dit bestand) na expliciete
 // bevestiging van de eigenaar, en alleen voor een echte `deployment group create`. Voor
-// `what-if` (FLEX-04) mag de conditie tijdelijk true zijn — what-if wijzigt niets.
-// Let op: voor de echte aanmaak (FLEX-05) NIET deze template met deployFlexApp=true uitrollen —
-// een create van main.bicep vervangt ook de app settings van de bestaande productie-app (module
-// function-app). Rol modules/function-app-flex.bicep zelfstandig uit: docs/RUNBOOK-FLEX-MIGRATIE.md §3.
+// `what-if` mag de conditie tijdelijk true zijn — what-if wijzigt niets.
+// Let op: een uitrol met deployFlexApp=true over een BESTAANDE Flex-app vervangt al haar app
+// settings door de paar die de module kent. Gebruik dit dus nooit tegen de productie-app. Een
+// nieuwe club rolt modules/function-app-flex.bicep zelfstandig uit: SETUP-NIEUWE-CLUB.md §2a.
 @description('Nieuwe Flex Consumption Function App uitrollen? Alleen true na expliciete kostengoedkeuring eigenaar (FLEX-05).')
 param deployFlexApp bool = false
 
@@ -90,18 +80,12 @@ param flexMaximumInstanceCount int = 5
 
 // ── Modules ──────────────────────────────────────────────────────────────────
 
-module functionApp 'modules/function-app.bicep' = {
-  name: 'function-app'
+// Gedeeld storage account: in gebruik door de Flex-app (host-opslag en deploymentpakketten).
+module storageAccount 'modules/storage-account.bicep' = {
+  name: 'storage-account'
   params: {
     location: location
-    functionAppName: functionAppName
-    appServicePlanName: appServicePlanName
     storageAccountName: storageAccountName
-    appInsightsConnectionString: appInsightsConnectionString
-    sqlConnectionString: sqlConnectionString
-    azureWebJobsStorage: azureWebJobsStorage
-    tenantId: tenantId
-    clientId: clientId
   }
 }
 
@@ -123,8 +107,8 @@ module monitoring 'modules/monitoring.bicep' = if (deployMonitoring) {
 }
 
 // Flex Consumption-app (epic #1063) — alleen uitgerold als deployFlexApp=true (FLEX-05-kostengate).
-// De bestaande functionApp-module hierboven blijft ongewijzigd: in-place migratie naar Flex
-// bestaat niet, dus dit is een aparte, nieuwe resource naast de bestaande app.
+// Expliciete dependsOn in plaats van een module-output als parameter: zo kan what-if deze module
+// volledig doorrekenen.
 module functionAppFlex 'modules/function-app-flex.bicep' = if (deployFlexApp) {
   name: 'function-app-flex'
   params: {
@@ -139,11 +123,13 @@ module functionAppFlex 'modules/function-app-flex.bicep' = if (deployFlexApp) {
     tenantId: tenantId
     clientId: clientId
   }
+  dependsOn: [
+    storageAccount
+  ]
 }
 
 // ── Outputs ──────────────────────────────────────────────────────────────────
 
-output functionAppUrl string = 'https://${functionApp.outputs.functionAppDefaultHostname}'
 output staticWebAppUrl string = 'https://${staticWebApp.outputs.staticWebAppDefaultHostname}'
 var flexFunctionAppHostname = functionAppFlex.?outputs.?flexFunctionAppDefaultHostname
 output flexFunctionAppUrl string = flexFunctionAppHostname == null ? '' : 'https://${flexFunctionAppHostname}'
