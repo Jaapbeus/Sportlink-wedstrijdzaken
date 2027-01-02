@@ -18,6 +18,8 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+## [3.24.0.0] — 2027-01-02
+
 ### Added
 - E-maillog: per bericht een detailweergave met de volledige tekst, een link naar het bericht in Outlook, het verloop in gewone taal, de technische gegevens met de beslissingstrace en de knop *Kopieer voor Claude* (met eigen opmerking). Nieuwe beheerendpoints voor het detail en de Outlook-link (#2107).
 - E-maillog: knop *Opnieuw beoordelen* draait een ontvangen bericht als proefrun door de huidige versie en zet de uitkomst en het antwoord van toen en nu naast elkaar. Datums tellen vanaf de ontvangst; er wordt niets verstuurd of bewaard. Berichten van uitgesloten of automatische afzenders gaan ook hier niet naar de AI (#2112).
@@ -34,6 +36,11 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ### Removed
 - De infrastructuurcode beschrijft de verwijderde Function App op het oude Linux Consumption-plan niet meer. Een handmatige infrastructuur-deploy kan die app daardoor niet opnieuw aanmaken. Het storage account dat de productie-app gebruikt, staat nu in een eigen module en is inhoudelijk ongewijzigd (#2105).
+
+## [3.22.2.0] — 2027-01-02
+
+### Fixed
+- De koppeling met Sportlink Club werkt weer. Sportlink is verhuisd van `club.sportlink.com` naar `clubweb.sportlink.com`, waardoor wijzigingsverzoeken, wedstrijddetails en de veldbezetting in de planning de melding "Sportlink is momenteel niet bereikbaar" gaven. Aanroepen, automatisch inloggen en de links naar Sportlink gebruiken nu het nieuwe adres (#2109).
 
 ## [3.22.1.0] — 2027-01-01
 
