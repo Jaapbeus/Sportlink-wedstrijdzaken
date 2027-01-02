@@ -18,6 +18,9 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ## [Unreleased]
 
+### Removed
+- De infrastructuurcode beschrijft de verwijderde Function App op het oude Linux Consumption-plan niet meer. Een handmatige infrastructuur-deploy kan die app daardoor niet opnieuw aanmaken. Het storage account dat de productie-app gebruikt, staat nu in een eigen module en is inhoudelijk ongewijzigd (#2105).
+
 ## [3.22.1.0] — 2027-01-01
 
 ### Added
