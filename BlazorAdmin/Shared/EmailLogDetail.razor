@@ -25,14 +25,17 @@
     }
 
     <h2 class="h6 mt-3">Verloop</h2>
-    <ol class="list-group list-group-numbered small">
-        @foreach (var stap in EmailVerloop.Bouw(Detail))
-        {
-            <li class="@VerloopKlasse(stap)">
-                <div class="ms-2 me-auto"><span class="fw-bold">@stap.Fase:</span> @stap.Tekst</div>
-            </li>
-        }
-    </ol>
+    @* Eigen omhulsel: anders telt de nummering van de trace hieronder door op deze lijst (6.1, 6.2, ...). *@
+    <div>
+        <ol class="list-group list-group-numbered small">
+            @foreach (var stap in EmailVerloop.Bouw(Detail))
+            {
+                <li class="@VerloopKlasse(stap)">
+                    <div class="ms-2 me-auto"><span class="fw-bold">@stap.Fase:</span> @stap.Tekst</div>
+                </li>
+            }
+        </ol>
+    </div>
 
     <details class="mt-3">
         <summary class="fw-bold">Technisch</summary>
