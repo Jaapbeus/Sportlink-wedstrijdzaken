@@ -1433,7 +1433,7 @@ components:
           type: boolean
           description: |
             Schakelaar voor de Sportlink Web Extension (epic #986, issue #988) — schrijft
-            wedstrijdwijzigingen terug naar club.sportlink.com op naam van een rol-gebonden
+            wedstrijdwijzigingen terug naar clubweb.sportlink.com op naam van een rol-gebonden
             Sportlink-serviceaccount. Standaard uit.
           default: false
         fetchScheduleLeesbaar:
@@ -3907,7 +3907,7 @@ components:
         csvContent:
           type: string
           description: |
-            Volledige inhoud van de CSV-export uit club.sportlink.com. Wordt in-memory verwerkt
+            Volledige inhoud van de CSV-export uit clubweb.sportlink.com. Wordt in-memory verwerkt
             en nooit opgeslagen (AVG).
         bestandsnaam:
           type: string
@@ -5423,7 +5423,7 @@ paths:
         `PublicMatchId` op (gecached, zie `public.sportlinkpublicmatchidcache`; reverse-lookup bij
         Sportlink zelf bij een cache-miss — #987/#1016) zonder de volledige `Match`-aanroep bij
         Sportlink te doen. Gebruikt door de "Open in Sportlink"-knop in Dagplanning om
-        `https://club.sportlink.com/competition-affairs/match-details/{PublicMatchId}` te openen.
+        `https://clubweb.sportlink.com/competition-affairs/match-details/{PublicMatchId}` te openen.
         Vereist sinds #1400 alleen `admin` óf `user` (voorheen uitsluitend `Wedstrijdzaken`/`admin`).
       security:
         - easyAuth: []
@@ -9698,7 +9698,7 @@ paths:
       operationId: importTeambegeleiding
       summary: Teambegeleiding importeren uit CSV
       description: |
-        Importeert begeleidersgegevens uit een CSV-export van club.sportlink.com naar
+        Importeert begeleidersgegevens uit een CSV-export van clubweb.sportlink.com naar
         `avg.Teambegeleiding`. De bestaande rijen van de betrokken club worden vervangen: een
         club-scoped DELETE (nooit een TRUNCATE, dat zou andere clubs' rijen ook wissen), gevolgd
         door de nieuwe rijen en de audit-regel in `avg.ImportLog` — allemaal in één transactie met

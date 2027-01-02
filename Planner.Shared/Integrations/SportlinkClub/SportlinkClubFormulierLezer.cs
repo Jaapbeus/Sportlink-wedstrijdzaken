@@ -21,14 +21,14 @@ internal sealed class SportlinkClubFormulierLezer
 
     // #997: de twee ondersteunende picklist-GETs die in deze ronde bewust WEL zijn aangesloten
     // (bewust beperkte scope, zie PR-beschrijving) — read-only, persoonsgegevensvrij.
-    private const string PickListsTeamsEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/clubmatch/PickListsTeams";
+    private const string PickListsTeamsEndpoint = ApiBasis + "competition/match/clubmatch/PickListsTeams";
 
-    private const string PickListsLocationEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/clubmatch/PickListsLocation";
+    private const string PickListsLocationEndpoint = ApiBasis + "competition/match/clubmatch/PickListsLocation";
 
     // #1427: de twee overige lijsten van Sportlinks eigen aanmaakformulier (live vastgesteld 01-10-2026).
-    private const string ClubMatchDefaultsEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/clubmatch/ClubMatchDefaults";
+    private const string ClubMatchDefaultsEndpoint = ApiBasis + "competition/match/clubmatch/ClubMatchDefaults";
 
-    private const string PickListsMatchInformationEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/clubmatch/PickListsMatchInformation";
+    private const string PickListsMatchInformationEndpoint = ApiBasis + "competition/match/clubmatch/PickListsMatchInformation";
 
     /// <summary>
     /// Haalt de vier lijsten op waarmee Sportlinks eigen formulier een oefenwedstrijd opbouwt (#1427)
