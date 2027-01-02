@@ -166,6 +166,40 @@ public class EmailGraphServiceTests
         logger.Inner.Messages.Should().Contain(message => message.Contains("gemarkeerd als gelezen", StringComparison.Ordinal));
     }
 
+    // #2107: nooit een bericht van vóór de bewaartermijn ophalen; de sorteereigenschap staat voorop in het filter.
+    [Fact]
+    public async Task GetUnreadEmailsAsync_VraagtAlleenBerichtenBinnenDeBewaartermijn()
+    {
+        using var mailbox = new GraphMailboxEnvironment();
+        using var handler = new StubHandler(_ => Json(HttpStatusCode.OK, "{\"value\":[]}"));
+        using var httpClient = new HttpClient(handler);
+        var service = new EmailGraphService(new GraphServiceClient(httpClient), NullLogger<EmailGraphService>.Instance);
+        var voor = DateTime.UtcNow.AddDays(-30).AddMinutes(-1);
+
+        await service.GetUnreadEmailsAsync();
+
+        var uri = Uri.UnescapeDataString(handler.Requests.Should().ContainSingle().Which.Uri);
+        var filter = System.Text.RegularExpressions.Regex.Match(uri, @"filter=receivedDateTime ge (?<grens>\S+?Z) and isRead eq false");
+        filter.Success.Should().BeTrue(uri);
+        DateTime.Parse(filter.Groups["grens"].Value, null, System.Globalization.DateTimeStyles.AdjustToUniversal)
+            .Should().BeOnOrAfter(voor).And.BeOnOrBefore(DateTime.UtcNow.AddDays(-30).AddMinutes(1));
+    }
+
+    [Fact]
+    public async Task HaalWebLinkAsync_VraagtAlleenWebLink()
+    {
+        using var mailbox = new GraphMailboxEnvironment();
+        using var handler = new StubHandler(_ => Json(HttpStatusCode.OK, "{\"webLink\":\"https://outlook.example.test/mail/1\"}"));
+        using var httpClient = new HttpClient(handler);
+        var service = new EmailGraphService(new GraphServiceClient(httpClient), NullLogger<EmailGraphService>.Instance);
+
+        (await service.HaalWebLinkAsync("synthetic-message-id")).Should().Be("https://outlook.example.test/mail/1");
+
+        var uri = Uri.UnescapeDataString(handler.Requests.Should().ContainSingle().Which.Uri);
+        uri.Should().Contain("/messages/synthetic-message-id").And.Contain("select=webLink");
+        uri.Should().NotContain("body").And.NotContain("subject");
+    }
+
     private static HttpResponseMessage Json(HttpStatusCode statusCode, string body)
         => new(statusCode) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
 

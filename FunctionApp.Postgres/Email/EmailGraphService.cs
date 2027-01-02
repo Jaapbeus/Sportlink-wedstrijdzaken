@@ -26,6 +26,9 @@ public interface IEmailGraphService : IEmailPollGraph
     /// <summary>Haalt maximaal 10 ongelezen emails op uit de inbox van de coördinator-mailbox.</summary>
     Task<List<InkomendBericht>> GetUnreadEmailsAsync();
 
+    /// <summary>De Outlook-link van één bericht; <c>null</c> als Graph er geen geeft. Gooit als het bericht niet (meer) te vinden is.</summary>
+    Task<string?> HaalWebLinkAsync(string messageId);
+
     /// <summary>
     /// Stuurt een vraag over teambegeleiding door naar de begeleider(s).
     /// <c>Reply-To</c> wijst naar de vraagsteller zodat een antwoord rechtstreeks bij hem
@@ -79,7 +82,8 @@ public sealed class EmailGraphService : IEmailGraphService
                 .Messages
                 .GetAsync(config =>
                 {
-                    config.QueryParameters.Filter = "isRead eq false";
+                    // #2107: nooit een bericht van vóór de bewaartermijn — de rij die een tweede antwoord tegenhoudt is dan weg.
+                    config.QueryParameters.Filter = EmailBewaartermijn.OngelezenFilter(DateTime.UtcNow);
                     config.QueryParameters.Top = 10;
                     config.QueryParameters.Orderby = ["receivedDateTime"];
                     config.QueryParameters.Select = ["id", "conversationId", "from", "subject", "receivedDateTime", "body", "internetMessageHeaders"];
@@ -182,6 +186,10 @@ public sealed class EmailGraphService : IEmailGraphService
             ? color
             : CategoryColor.Preset0;
     }
+
+    /// <summary>Alleen de <c>webLink</c> van het bericht, op aanvraag van een beheerder; wordt niet opgeslagen (#2107).</summary>
+    public Task<string?> HaalWebLinkAsync(string messageId)
+        => SportlinkFunction.Email.GraphMailboxMutations.HaalWebLinkAsync(_graphClient, _mailbox, messageId);
 
     public Task MarkAsReadAsync(string messageId)
         => SportlinkFunction.Email.GraphMailboxMutations.MarkAsReadAsync(

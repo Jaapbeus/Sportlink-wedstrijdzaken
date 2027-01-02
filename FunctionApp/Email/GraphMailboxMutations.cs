@@ -25,6 +25,11 @@ internal static class GraphMailboxMutations
         }
     }
 
+    /// <summary>Leest uitsluitend <c>webLink</c>; logt niets, de aanroeper meldt een fout met alleen het type.</summary>
+    public static async Task<string?> HaalWebLinkAsync(GraphServiceClient client, string mailbox, string messageId)
+        => (await client.Users[mailbox].Messages[messageId]
+            .GetAsync(config => config.QueryParameters.Select = ["webLink"]))?.WebLink;
+
     public static async Task MarkAsReadAsync(GraphServiceClient client, ILogger logger,
         string mailbox, string messageId)
     {

@@ -43,7 +43,8 @@ public partial class EmailGraphService : IEmailGraphService
                 .Messages
                 .GetAsync(config =>
                 {
-                    config.QueryParameters.Filter = "isRead eq false";
+                    // #2107: nooit een bericht van vóór de bewaartermijn — de rij die een tweede antwoord tegenhoudt is dan weg.
+                    config.QueryParameters.Filter = EmailBewaartermijn.OngelezenFilter(DateTime.UtcNow);
                     config.QueryParameters.Top = 10;
                     config.QueryParameters.Orderby = ["receivedDateTime"];
                     config.QueryParameters.Select = ["id", "conversationId", "from", "subject", "receivedDateTime", "body", "internetMessageHeaders"];
@@ -157,6 +158,10 @@ public partial class EmailGraphService : IEmailGraphService
     /// <summary>
     /// Markeert een email als gelezen in de coordinator-mailbox.
     /// </summary>
+    /// <summary>Alleen de <c>webLink</c> van het bericht, op aanvraag van een beheerder; wordt niet opgeslagen (#2107).</summary>
+    public Task<string?> HaalWebLinkAsync(string messageId)
+        => SportlinkFunction.Email.GraphMailboxMutations.HaalWebLinkAsync(_graphClient, _mailbox, messageId);
+
     public Task MarkAsReadAsync(string messageId)
         => SportlinkFunction.Email.GraphMailboxMutations.MarkAsReadAsync(
             _graphClient, _logger, _mailbox, messageId);
