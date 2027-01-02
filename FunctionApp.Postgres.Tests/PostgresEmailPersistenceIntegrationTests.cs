@@ -84,7 +84,7 @@ public class PostgresEmailPersistenceIntegrationTests
         beginstand.Pogingen.Should().Be(1, "de insert zet pogingen op 1");
         beginstand.AntwoordVerstuurd.Should().BeFalse();
 
-        await SqlEmailPersistenceRepository.VerhoogPogingenAsync(ConnectionString, id);
+        (await SqlEmailPersistenceRepository.VerhoogPogingenAsync(ConnectionString, id, 1, "Ontvangen")).Should().BeTrue();
         await SqlEmailPersistenceRepository.UpdateStatusAsync(
             ConnectionString, id, EmailStatus.Geclassificeerd, "{\"Type\":\"Verzetverzoek\"}");
 

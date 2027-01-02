@@ -14,7 +14,7 @@ public enum ZekerheidsNiveau
 /// <summary>
 /// Eén beslissing van de e-mailpipeline, in leesbare vorm. De transiënte trace (e-mailtester) bevat PII-arme,
 /// gesaneerde waarden (zie <see cref="TraceBuilder"/>), maar kan nog de ruwe teamschrijfwijze uit de mail dragen;
-/// wat permanent wordt bewaard bepaalt uitsluitend <see cref="BeslissingsTrace.VoorOpslag"/>.
+/// wat wordt opgeslagen bepaalt uitsluitend <see cref="BeslissingsTrace.VoorOpslag"/>.
 /// </summary>
 /// <param name="Code">Stabiele sleutel (zie <see cref="TraceCodes"/>); machine-leesbaar.</param>
 /// <param name="Titel">Korte Nederlandse naam van de stap.</param>
@@ -44,7 +44,7 @@ public sealed record BeslissingsTrace(
     public string ToJson() => JsonSerializer.Serialize(this, JsonOpties);
 
     /// <summary>
-    /// De variant die PERMANENT bewaard mag worden: alleen allowlist-details in een vaste vorm, nooit ruwe
+    /// De variant die opgeslagen mag worden: alleen allowlist-details in een vaste vorm, nooit ruwe
     /// teamtekst uit de mail (zie <see cref="TraceOpslagProjectie"/>). De volledige trace blijft transiënt.
     /// </summary>
     public BeslissingsTrace VoorOpslag() => TraceOpslagProjectie.Projecteer(this);

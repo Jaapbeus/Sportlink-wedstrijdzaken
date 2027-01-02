@@ -1,4 +1,5 @@
 using Npgsql;
+using Planner.Shared.Email;
 
 namespace Database.Postgres;
 
@@ -14,117 +15,67 @@ namespace Database.Postgres;
 /// rij mag niet tussen de twee statements door van venster wisselen.
 /// </para>
 /// <para>
-/// <b>Twee-fase-anonimisering ongewijzigd:</b> elke procedure anonimiseert eerst PII in rijen binnen
-/// het "grijze gebied" (ouder dan de anonimiseergrens, jonger dan de verwijdergrens), en verwijdert
-/// daarna alles ouder dan de verwijdergrens. <c>IsBeantwoord</c>/<c>VerzendPogingOpUtc</c> worden in
-/// <see cref="CleanupEmailVerwerkingAsync"/> bewust NOOIT geanonimiseerd (#718/#716) — die twee
-/// kolommen zijn geen persoonsgegevens en dragen twee harde grenzen (replydetectie,
-/// dubbele-verzending-bescherming).
+/// <b>E-mail: alleen verwijderen na 30 dagen (#2107, besluit eigenaar).</b> Verwerkingsrij, beslissingstrace en
+/// reply-leermoment verdwijnen na <see cref="EmailBewaartermijn.Dagen"/> dagen; er is geen anonimiseringsfase
+/// meer. De importlog-procedure anonimiseert nog wel eerst en verwijdert later.
 /// </para>
 /// <para>
 /// <b>FK-opruimvolgorde (#424):</b> <c>planner.classificatiecorrectie</c> heeft twee FK's naar
-/// <c>planner.emailverwerking</c> zonder <c>ON DELETE CASCADE</c> (Postgres kent dezelfde
-/// meervoudige-cascadepad-beperking als SQL Server hier). <see cref="CleanupEmailVerwerkingAsync"/>
-/// ruimt daarom eerst verwijzende correctierijen op (fase 2a) vóórdat het de ouderrij verwijdert
-/// (fase 2b) — een correctierij kan jonger zijn dan de e-mailrij waarnaar hij verwijst
-/// (replydetectie kent geen tijdgrens), dus <see cref="CleanupClassificatieCorrectieAsync"/>'s eigen
-/// 90-dagengrens ruimt zo'n rij niet vanzelf op.
+/// <c>planner.emailverwerking</c> zonder <c>ON DELETE CASCADE</c>. <see cref="CleanupEmailVerwerkingAsync"/>
+/// ruimt daarom eerst verwijzende correctierijen op vóórdat het de ouderrij verwijdert — een correctierij kan
+/// jonger zijn dan de e-mailrij waarnaar hij verwijst.
 /// </para>
 /// <para>
-/// <b>Admin-leermomenten zijn permanent (#1568 deel C, besluit eigenaar 2026-10-06).</b> Alle drie de
-/// statements die <c>planner.classificatiecorrectie</c> raken (anonimiseren, eigen 90-dagen-DELETE en de
-/// FK-opruiming van fase 2a) filteren op <c>herkomst = 'Reply'</c>. Een admin-leermoment heeft bovendien
-/// geen FK naar <c>planner.emailverwerking</c> (<c>herkomstverwerkingid</c> is een los getal), dus ook de
-/// retentie-DELETE van de ouderrij kan hem nooit blokkeren of meenemen.
+/// <b>Admin-leermomenten zijn permanent (#1568 deel C, besluit eigenaar 2026-10-06).</b> Beide statements die
+/// <c>planner.classificatiecorrectie</c> raken (eigen DELETE en de FK-opruiming) filteren op
+/// <c>herkomst = 'Reply'</c>. Een admin-leermoment heeft bovendien geen FK naar <c>planner.emailverwerking</c>
+/// (<c>herkomstverwerkingid</c> is een los getal), dus ook de retentie-DELETE van de ouderrij kan hem nooit
+/// blokkeren of meenemen.
 /// </para>
 /// </summary>
 public static class PostgresCleanupProcedures
 {
+    /// <summary>Eigen termijn van de wachtrij met onbekende teamteksten; die bevat geen bericht.</summary>
+    private const int WachtrijBewaarDagen = 90;
+
     public static async Task CleanupEmailVerwerkingAsync(NpgsqlConnection connection, CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
-        var anonimiseerVanaf = now.AddDays(-30);
-        var verwijderVoor = now.AddDays(-90);
+        var verwijderVoor = now.AddDays(-EmailBewaartermijn.Dagen);
 
-        await using (var update = new NpgsqlCommand(@"
-            UPDATE planner.emailverwerking
-            SET afzender = '[geanonimiseerd]',
-                onderwerp = '[geanonimiseerd]',
-                verstuurdnaar = NULL,
-                emailbody = NULL,
-                antwoordemail = NULL,
-                plannerresponse = NULL,
-                geextraheerdedata = NULL,
-                foutmelding = NULL,
-                mta_modified = @now
-            WHERE mta_inserted < @anonimiseerVanaf
-              AND mta_inserted >= @verwijderVoor
-              AND (afzender <> '[geanonimiseerd]'
-                   OR emailbody IS NOT NULL
-                   OR antwoordemail IS NOT NULL
-                   OR plannerresponse IS NOT NULL
-                   OR geextraheerdedata IS NOT NULL
-                   OR foutmelding IS NOT NULL)", connection))
-        {
-            update.Parameters.AddWithValue("now", now);
-            update.Parameters.AddWithValue("anonimiseerVanaf", anonimiseerVanaf);
-            update.Parameters.AddWithValue("verwijderVoor", verwijderVoor);
-            await update.ExecuteNonQueryAsync(ct);
-        }
-
-        await using (var deleteCorrecties = new NpgsqlCommand(@"
+        await VerwijderOuderDanAsync(connection, @"
             DELETE FROM planner.classificatiecorrectie cc
             WHERE cc.herkomst = 'Reply'
               AND EXISTS (
                 SELECT 1 FROM planner.emailverwerking ev
                 WHERE ev.id IN (cc.origineleverwerkingid, cc.correctionverwerkingid)
-                  AND ev.mta_inserted < @verwijderVoor
-            )", connection))
-        {
-            deleteCorrecties.Parameters.AddWithValue("verwijderVoor", verwijderVoor);
-            await deleteCorrecties.ExecuteNonQueryAsync(ct);
-        }
+                  AND ev.mta_inserted < @grens
+            )", verwijderVoor, ct);
 
-        await using (var deleteEmails = new NpgsqlCommand(
-            "DELETE FROM planner.emailverwerking WHERE mta_inserted < @verwijderVoor", connection))
-        {
-            deleteEmails.Parameters.AddWithValue("verwijderVoor", verwijderVoor);
-            await deleteEmails.ExecuteNonQueryAsync(ct);
-        }
+        // Vóór de verwerkingsrijen, zodat ook een recent bijgewerkte trace van een verlopen rij meegaat.
+        await VerwijderOuderDanAsync(connection, @"
+            DELETE FROM planner.emailtrace
+            WHERE aangemaakt < @grens
+               OR verwerkingid IN (SELECT id FROM planner.emailverwerking WHERE mta_inserted < @grens)", verwijderVoor, ct);
 
-        // #1568 deel C: een wachtrijregel die 90 dagen niet meer is gezien is verlopen, ook als hij nog 'open'
-        // staat — zijn laatsteverwerkingid verwijst dan toch naar een verwijderde verwerking.
-        await using var deleteWachtrij = new NpgsqlCommand(
-            "DELETE FROM planner.onbekendeteamtekst WHERE laatstgezien < @verwijderVoor", connection);
-        deleteWachtrij.Parameters.AddWithValue("verwijderVoor", verwijderVoor);
-        await deleteWachtrij.ExecuteNonQueryAsync(ct);
+        await VerwijderOuderDanAsync(connection,
+            "DELETE FROM planner.emailverwerking WHERE mta_inserted < @grens", verwijderVoor, ct);
+
+        // #1568 deel C: een wachtrijregel die 90 dagen niet meer is gezien is verlopen, ook als hij nog 'open' staat.
+        await VerwijderOuderDanAsync(connection,
+            "DELETE FROM planner.onbekendeteamtekst WHERE laatstgezien < @grens", now.AddDays(-WachtrijBewaarDagen), ct);
     }
 
-    public static async Task CleanupClassificatieCorrectieAsync(NpgsqlConnection connection, CancellationToken ct = default)
+    public static Task CleanupClassificatieCorrectieAsync(NpgsqlConnection connection, CancellationToken ct = default)
+        => VerwijderOuderDanAsync(connection,
+            "DELETE FROM planner.classificatiecorrectie WHERE herkomst = 'Reply' AND mta_inserted < @grens",
+            DateTime.UtcNow.AddDays(-EmailBewaartermijn.Dagen), ct);
+
+    private static async Task VerwijderOuderDanAsync(
+        NpgsqlConnection connection, string sql, DateTime grens, CancellationToken ct)
     {
-        var now = DateTime.UtcNow;
-        var anonimiseerVanaf = now.AddDays(-30);
-        var verwijderVoor = now.AddDays(-90);
-
-        await using (var update = new NpgsqlCommand(@"
-            UPDATE planner.classificatiecorrectie
-            SET originelesamenvatting = NULL,
-                correctiesamenvatting = NULL,
-                mta_modified = @now
-            WHERE herkomst = 'Reply'
-              AND mta_inserted < @anonimiseerVanaf
-              AND mta_inserted >= @verwijderVoor
-              AND (originelesamenvatting IS NOT NULL OR correctiesamenvatting IS NOT NULL)", connection))
-        {
-            update.Parameters.AddWithValue("now", now);
-            update.Parameters.AddWithValue("anonimiseerVanaf", anonimiseerVanaf);
-            update.Parameters.AddWithValue("verwijderVoor", verwijderVoor);
-            await update.ExecuteNonQueryAsync(ct);
-        }
-
-        await using var delete = new NpgsqlCommand(
-            "DELETE FROM planner.classificatiecorrectie WHERE herkomst = 'Reply' AND mta_inserted < @verwijderVoor", connection);
-        delete.Parameters.AddWithValue("verwijderVoor", verwijderVoor);
+        await using var delete = new NpgsqlCommand(sql, connection);
+        delete.Parameters.AddWithValue("grens", grens);
         await delete.ExecuteNonQueryAsync(ct);
     }
 

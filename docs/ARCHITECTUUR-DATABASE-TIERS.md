@@ -672,14 +672,14 @@ tussen de twee statements door van venster wisselen.
 
 Twee nieuwe timer-triggered functies in `FunctionApp.Postgres/Email/` (`CleanupEmailVerwerkingFunction`,
 `CleanupTeambegeleidingFunction`) roepen deze methoden aan, met exact dezelfde CRON-schema's als de
-SQL Server-tier (wekelijks zondag 03:00 UTC resp. maandelijks de 1e om 04:00 UTC) en dezelfde
+SQL Server-tier (toen wekelijks zondag 03:00 UTC — sinds #2107 dagelijks — resp. maandelijks de 1e om 04:00 UTC) en dezelfde
 FK-opruimvolgorde (#424: ClassificatieCorrectie vóór EmailVerwerking).
 
 **Empirisch bevestigd** (wegwerp-Postgres-16-container, vijf voorbereide `EmailVerwerking`-rijen op
 5/45/100/120/10 dagen oud plus een correctierij die een jonge rij aan een oude rij koppelt): de
 correctierij werd verwijderd ondanks zijn eigen leeftijd van 10 dagen, omdat één van zijn twee
 FK's naar een 100 dagen oude ouderrij wijst — precies het scenario dat het SQL Server-commentaar
-beschrijft als reden voor de opruimvolgorde. Verder: 45-dagenrij geanonimiseerd maar niet
+beschrijft als reden voor de opruimvolgorde. Verder (toen nog met een anonimiseringsfase, sinds #2107 vervallen): 45-dagenrij geanonimiseerd maar niet
 verwijderd, 100- en 120-dagenrij's verwijderd, 5- en 10-dagenrij's ongewijzigd.
 `avg.teambegeleiding`/`avg.importlog` (3 resp. 1-jaars-/90-dagengrenzen) identiek bevestigd.
 
@@ -4755,11 +4755,11 @@ Onderdeel van epic [#815](https://github.com/Jaapbeus/Sportlink-wedstrijdzaken/i
 
 ---
 
-## 80. Beslissingstrace per e-mailverwerking: permanente tabel op beide tiers (#1568)
+## 80. Beslissingstrace per e-mailverwerking: eigen tabel op beide tiers (#1568)
 
 De trace van de e-mailpipeline (zie [EMAIL-VERWERKING.md](EMAIL-VERWERKING.md) §3c) wordt per verwerkt
-bericht bewaard. Eigenaarsbesluit 2026-10-06: **permanent**, mits zonder persoonsgegevens of vrije mailtekst — en dat
-legt de opslagprojectie vast (hieronder), niet alleen een afspraak.
+bericht bewaard, zonder persoonsgegevens of vrije mailtekst — dat legt de opslagprojectie vast (hieronder), niet
+alleen een afspraak. Sinds #2107 wordt ze na 30 dagen verwijderd (daarvoor permanent).
 
 | Onderdeel | Postgres | SQL Server |
 |---|---|---|
@@ -4769,9 +4769,9 @@ legt de opslagprojectie vast (hieronder), niet alleen een afspraak.
 | Repository | `FunctionApp.Postgres/Email/EmailTraceRepository.cs` | `FunctionApp/Email/EmailTraceRepository.cs` |
 | Endpoint | `GET /api/beheer/email-log/{id}/trace` (`AdminEmailLogFunction`) | idem |
 
-**Bewust geen foreign key naar `EmailVerwerking`.** De wekelijkse cleanup verwijdert verwerkingen na
-90 dagen; een FK zou die DELETE blokkeren of de trace meenemen. De tabel heeft daarom geen retentietimer
-en de opzoeking voegt de verwerking met een LEFT JOIN toe (status is `null` na de cleanup). Het
+**Bewust geen foreign key naar `EmailVerwerking`.** De dagelijkse cleanup verwijdert verwerkingen na
+30 dagen en verwijdert de bijbehorende traces zelf, vóór de verwerkingsrijen (`EmailTrace` heeft ook een eigen
+grens op `aangemaakt`). Het
 tier-onafhankelijke deel (record, JSON-mapping, "opslag faalt stil", queryparameters en vertaling naar
 HTTP) staat in `Planner.Shared/Email/Trace/EmailTraceOpslag.cs` en
 `Planner.Endpoints/Admin/EmailLogEndpointCore.cs`.
@@ -4780,7 +4780,7 @@ HTTP) staat in `Planner.Shared/Email/Trace/EmailTraceOpslag.cs` en
 `TraceOpslagProjectie` laat per stapcode alleen allowlist-sleutels in een strikte waardevorm door en vervangt de ruwe,
 door de AI uit de mail gehaalde teamtekst door een vormkenmerk. Die ene aansluiting is tier-onafhankelijk
 (`Planner.Shared`) en wordt door beide tiers via `EmailTraceRecord.Van` gebruikt; er is dus geen tierverschil in wat
-permanent landt. De niet-herkende tekst staat uitsluitend in de wachtrij (§81), achter een structurele vormguard en
+wordt opgeslagen. De niet-herkende tekst staat uitsluitend in de wachtrij (§81), achter een structurele vormguard en
 met 90 dagen retentie. Een nieuw tracedetail vereist een allowlist-regel mét waardevorm en een test.
 
 ---
@@ -4798,7 +4798,7 @@ idempotent, op beide tiers tegelijk (regel 3 van de multi-tier-strategie):
 | Herkomst leermoment | `herkomst VARCHAR(10) DEFAULT 'Reply'`, `CHECK`; beide verwerkings-id's `DROP NOT NULL` | `Herkomst NVARCHAR(10) DEFAULT N'Reply'`, `CHECK`; beide id's `ALTER COLUMN ... NULL` |
 | Reply-paar uniek | `UNIQUE (origineleverwerkingid, correctionverwerkingid)` blijft: Postgres telt `NULL`'s als verschillend | `UQ_ClassificatieCorrectie_Paar` (`UNIQUE`-constraint) wordt **gefilterde unique index** `UX_ClassificatieCorrectie_Paar` (`WHERE ... IS NOT NULL`): SQL Server telt `NULL`'s als gelijk en twee admin-leermomenten zouden elkaar blokkeren |
 | Invariant reply | `CHECK (herkomst <> 'Reply' OR (beide id's NOT NULL))` | `CK_ClassificatieCorrectie_ReplyPaar` |
-| Retentie | `PostgresCleanupProcedures`: drie statements filteren op `herkomst = 'Reply'`; wachtrij: DELETE `laatstgezien` > 90 dagen in `CleanupEmailVerwerkingAsync` | `sp_CleanupClassificatieCorrectie` en `sp_CleanupEmailVerwerking` (fase 2a + wachtrij): `[Herkomst] = N'Reply'` |
+| Retentie | `PostgresCleanupProcedures`: de DELETE's op leermomenten filteren op `herkomst = 'Reply'`; wachtrij: DELETE `laatstgezien` > 90 dagen in `CleanupEmailVerwerkingAsync` | `sp_CleanupClassificatieCorrectie` en `sp_CleanupEmailVerwerking`: `[Herkomst] = N'Reply'` |
 
 **Valkuilen die dit gaf:**
 

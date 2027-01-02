@@ -4,11 +4,12 @@ using Microsoft.Extensions.Logging;
 
 namespace SportlinkFunction.Email;
 
+/// <summary>Dagelijkse opschoning (03:00 UTC): verwerkingsrijen, traces en reply-leermomenten na 30 dagen weg (#2107).</summary>
 public static class CleanupEmailVerwerkingFunction
 {
     [Function("CleanupEmailVerwerking")]
     public static async Task Run(
-        [TimerTrigger("0 0 3 * * 0")] TimerInfo myTimer,
+        [TimerTrigger("0 0 3 * * *")] TimerInfo myTimer,
         FunctionContext context)
     {
         var log = context.GetLogger("CleanupEmailVerwerking");

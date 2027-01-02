@@ -9,7 +9,7 @@ public sealed record OnbekendeTeamTekstMelding(string Genormaliseerd, string Voo
 
 /// <summary>
 /// Leidt uit de VOLLEDIGE (transiënte) <see cref="BeslissingsTrace"/> af welke teamtekst onbekend bleef.
-/// Dit is de enige permanente plek voor een ruwe teamschrijfwijze (wachtrij met begrensde retentie, 90 dagen
+/// Dit is de enige opslag die een ruwe teamschrijfwijze langer dan 30 dagen kan bewaren (wachtrij met begrensde retentie, 90 dagen
 /// niet gezien → weg), en alleen als die er structureel uitziet als een teamlabel (<see cref="ZietEruitAlsTeamlabel"/>).
 /// Vrije tekst die de AI als "team" teruggaf komt hier dus niet doorheen (Codex R1-F1).
 /// </summary>

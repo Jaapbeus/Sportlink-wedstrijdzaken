@@ -1,7 +1,7 @@
--- #1568 deel B: permanente, PII-arme beslissingstrace per verwerkt e-mailbericht.
+-- #1568 deel B: PII-arme beslissingstrace per verwerkt e-mailbericht.
 -- Postgres-tegenhanger: planner.emailtrace (Database.Postgres/migrations/038_planner_emailtrace.sql).
--- Bewust GEEN foreign key naar [planner].[EmailVerwerking]: de trace overleeft de verwerking
--- (die wordt na 30 dagen geanonimiseerd en na 90 dagen verwijderd; zie sp_CleanupEmailVerwerking).
+-- Bewust GEEN foreign key naar [planner].[EmailVerwerking]. Trace en verwerking worden allebei na 30 dagen
+-- verwijderd door sp_CleanupEmailVerwerking (#2107).
 CREATE TABLE [planner].[EmailTrace] (
     [Id]              BIGINT         IDENTITY (1, 1) NOT NULL,
     [VerwerkingId]    INT            NOT NULL,

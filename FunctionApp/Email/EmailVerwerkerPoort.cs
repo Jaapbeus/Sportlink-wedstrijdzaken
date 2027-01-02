@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Planner.Endpoints.Email;
 using Planner.Shared.Email;
+using Planner.Shared.Email.Trace;
 using Planner.Shared.TeamResolution;
 using SportlinkFunction.Monitoring;
 using SportlinkFunction.TeamResolution;
@@ -47,7 +48,8 @@ internal sealed class EmailVerwerkerPoort(
 
     public Task<List<InkomendBericht>> PreFilterAsync(
         List<InkomendBericht> emails, string eigenMailbox, IReadOnlySet<string> uitgeslotenCache)
-        => _batchFilter.PreFilterVoorClassificatieAsync(emails, eigenMailbox, uitgeslotenCache, graph, log);
+        => _batchFilter.PreFilterVoorClassificatieAsync(emails, eigenMailbox, uitgeslotenCache, graph, log,
+            (email, reden) => RegistreerAfgevallenAsync(email, reden, null));
 
     public List<InkomendBericht> FilterUitgesloten(List<InkomendBericht> emails, IReadOnlySet<string> uitgeslotenAdressen)
         => _batchFilter.FilterUitgeslotenAdressen(emails, uitgeslotenAdressen);
@@ -93,6 +95,12 @@ internal sealed class EmailVerwerkerPoort(
 
     public Task LabelBuitenScopeAsync(List<(InkomendBericht Email, BerichtClassificatie Classificatie)> classificaties)
         => _batchFilter.LabelBuitenScopeAsync(classificaties, graph, log);
+
+    // Fase 1: de database is al gewekt en de instellingen zijn geladen door HaalFewShotVoorbeeldenOpAsync.
+    public Task RegistreerAfgevallenAsync(InkomendBericht email, AfvalReden reden, BerichtClassificatie? classificatie)
+        => persistence.RegistreerAfgevallenAsync(
+            AfgevallenBericht.Van(email, email.ConversationId, email.Body, reden, classificatie),
+            EmailTraceRecord.VersieVan(typeof(EmailVerwerkerPoort).Assembly));
 
     public Task WachtOpDatabaseAsync() => SystemUtilities.WaitForDatabaseAsync(log);
 

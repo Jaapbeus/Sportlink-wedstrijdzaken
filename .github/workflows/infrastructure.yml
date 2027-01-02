@@ -62,7 +62,6 @@ jobs:
         env:
           AI_CS: ${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}
           SQL_CS: ${{ secrets.AZURE_SQL_CONNECTION_STRING }}
-          STORAGE_CS: ${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}
           DEPLOY_MONITORING: ${{ inputs.deploy_monitoring }}
           AD_TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
           AD_CLIENT: ${{ secrets.AZURE_AD_CLIENT_ID }}
@@ -76,7 +75,6 @@ jobs:
             --parameters deployMonitoring="$DEPLOY_MONITORING" \
             --parameters appInsightsConnectionString="$AI_CS" \
             --parameters sqlConnectionString="$SQL_CS" \
-            --parameters azureWebJobsStorage="$STORAGE_CS" \
             --parameters tenantId="$AD_TENANT" \
             --parameters clientId="$AD_CLIENT" \
             --result-format FullResourcePayloads --no-pretty-print --output json > "$out"
@@ -100,6 +98,5 @@ jobs:
             --parameters deployMonitoring=${{ inputs.deploy_monitoring }} \
             --parameters appInsightsConnectionString="${{ secrets.APPLICATIONINSIGHTS_CONNECTION_STRING }}" \
             --parameters sqlConnectionString="${{ secrets.AZURE_SQL_CONNECTION_STRING }}" \
-            --parameters azureWebJobsStorage="${{ secrets.AZURE_STORAGE_CONNECTION_STRING }}" \
             --parameters tenantId="${{ secrets.AZURE_AD_TENANT_ID }}" \
             --parameters clientId="${{ secrets.AZURE_AD_CLIENT_ID }}"

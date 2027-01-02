@@ -55,7 +55,7 @@ public static partial class BerichtPipeline
     }
 
     /// <summary>De klok van het herplanpad; alleen de tests zetten hem vast (datumafhankelijke velden en regels).</summary>
-    internal static Func<DateTimeOffset> HerplanKlok { get; set; } = () => DateTimeOffset.UtcNow;
+    internal static Func<DateTimeOffset> HerplanKlok { get; set; } = NederlandseBedrijfsKlok.NuUtc;
 
     /// <summary>
     /// Herplanverzoek (#2032): de afhandeling staat in <see cref="HerplanRoosterVerwerking"/> (wedstrijdbepaling,

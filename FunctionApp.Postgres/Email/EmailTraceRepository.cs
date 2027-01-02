@@ -18,6 +18,12 @@ internal static class EmailTraceRepository
     {
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
+        await UpsertAsync(conn, null, record);
+    }
+
+    /// <summary>Dezelfde upsert op een bestaande verbinding, eventueel binnen de transactie van de aanroeper.</summary>
+    internal static async Task UpsertAsync(NpgsqlConnection conn, NpgsqlTransaction? transactie, EmailTraceRecord record)
+    {
         await using var cmd = new NpgsqlCommand(@"
             INSERT INTO planner.emailtrace
                 (verwerkingid, clubcode, verzoektype, zekerheid, sjabloonsleutel, tracejson, appversie)
@@ -29,7 +35,7 @@ internal static class EmailTraceRepository
                 zekerheid = EXCLUDED.zekerheid,
                 sjabloonsleutel = EXCLUDED.sjabloonsleutel,
                 tracejson = EXCLUDED.tracejson,
-                appversie = EXCLUDED.appversie", conn);
+                appversie = EXCLUDED.appversie", conn, transactie);
         cmd.Parameters.AddWithValue("verwerkingid", record.VerwerkingId);
         cmd.Parameters.AddWithValue("clubcode", record.ClubCode);
         cmd.Parameters.AddWithValue("verzoektype", record.VerzoekType);

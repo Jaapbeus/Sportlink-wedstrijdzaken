@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Components;
 namespace BlazorAdmin.Pages;
 
 /// <summary>
-/// E-maillog met de beslissingstrace per regel (#1583). Voorheen alleen bereikbaar via de knop "Toon berichten en
+/// E-maillog met per regel het bericht, het verloop en de beslissingstrace (#1583, #2107). Voorheen alleen bereikbaar via de knop "Toon berichten en
 /// traces" op Instellingen; dit is het eigen menu-item. Hergebruikt <c>EmailLogLijst</c> en dezelfde API-aanroep als
 /// Instellingen. Alleen lezen: de pagina bewaart niets.
 /// </summary>

@@ -32,7 +32,8 @@ internal sealed class EmailVerwerkingOpslagAdapter(InkomendBericht email, IEmail
 
     public bool IsGelijktijdigeRegistratie(Exception ex) => ex is DubbeleMessageIdException;
 
-    public Task VerhoogPogingenAsync(int verwerkingId) => persistence.VerhoogPogingenAsync(verwerkingId);
+    public Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus)
+        => persistence.VerhoogPogingenAsync(verwerkingId, gelezenPogingen, gelezenStatus);
 
     public Task UpdateFoutAsync(int verwerkingId, string foutMelding) => persistence.UpdateFoutAsync(verwerkingId, foutMelding);
 

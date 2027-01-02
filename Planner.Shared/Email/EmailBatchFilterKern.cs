@@ -12,7 +12,8 @@ public static class EmailBatchFilterKern
         Func<TBericht, IEnumerable<KeyValuePair<string, string>>?> haalInternetHeaders,
         IReplyGraph graph,
         IEmailMailboxActies mailbox,
-        ILogger log)
+        ILogger log,
+        Func<TBericht, AfvalReden, Task>? registreerAfgevallen = null)
         where TBericht : IInkomendBericht
     {
         var teClassificeren = new List<TBericht>();
@@ -28,6 +29,7 @@ public static class EmailBatchFilterKern
             {
                 log.LogInformation("Email {MessageId} van uitgesloten adres (cache), overslaan (afzender niet gelogd — AVG #210)", email.MessageId);
                 await EmailVerwerkingsAfhandeling.MarkeerGefilterdBerichtGelezenAsync(email.MessageId, graph, log);
+                await RegistreerAsync(email, AfvalReden.UitgeslotenAdres);
             }
             else
             {
@@ -36,6 +38,7 @@ public static class EmailBatchFilterKern
                 {
                     await EmailVerwerkingsAfhandeling.HandelAutomatischeAfzenderAsync(
                         email.MessageId, headers, mailbox, log);
+                    await RegistreerAsync(email, AfvalReden.AutomatischeAfzender);
                 }
                 else
                 {
@@ -45,6 +48,12 @@ public static class EmailBatchFilterKern
         }
 
         return teClassificeren;
+
+        // #2107: afgevallen berichten komen in het e-maillog; berichten van de eigen mailbox niet.
+        Task RegistreerAsync(TBericht email, AfvalReden reden)
+            => registreerAfgevallen is null
+                ? Task.CompletedTask
+                : AfgevallenRegistratie.VeiligAsync(() => registreerAfgevallen(email, reden), email.MessageId, log);
     }
 
     public static List<TBericht> FilterUitgeslotenAdressen<TBericht>(

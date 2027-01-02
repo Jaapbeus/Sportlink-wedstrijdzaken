@@ -19,6 +19,12 @@ internal static class EmailTraceRepository
     {
         using var conn = new SqlConnection(Cs);
         await conn.OpenAsync();
+        await UpsertAsync(conn, null, record);
+    }
+
+    /// <summary>Dezelfde upsert op een bestaande verbinding, eventueel binnen de transactie van de aanroeper.</summary>
+    internal static async Task UpsertAsync(SqlConnection conn, SqlTransaction? transactie, EmailTraceRecord record)
+    {
         using var cmd = new SqlCommand(@"
             MERGE [planner].[EmailTrace] WITH (HOLDLOCK) AS doel
             USING (SELECT @VerwerkingId AS [VerwerkingId]) AS bron ON doel.[VerwerkingId] = bron.[VerwerkingId]
@@ -28,7 +34,7 @@ internal static class EmailTraceRepository
                 [AppVersie] = @AppVersie
             WHEN NOT MATCHED THEN INSERT
                 ([VerwerkingId], [ClubCode], [VerzoekType], [Zekerheid], [SjabloonSleutel], [TraceJson], [AppVersie])
-                VALUES (@VerwerkingId, @ClubCode, @VerzoekType, @Zekerheid, @Sjabloon, @TraceJson, @AppVersie);", conn);
+                VALUES (@VerwerkingId, @ClubCode, @VerzoekType, @Zekerheid, @Sjabloon, @TraceJson, @AppVersie);", conn, transactie);
         cmd.Parameters.AddWithValue("@VerwerkingId", record.VerwerkingId);
         cmd.Parameters.AddWithValue("@ClubCode", record.ClubCode);
         cmd.Parameters.AddWithValue("@VerzoekType", record.VerzoekType);

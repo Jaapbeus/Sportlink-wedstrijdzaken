@@ -3,7 +3,7 @@
   "info": {
     "title": "Sportlink Wedstrijdzaken API",
     "description": "API voor het beheer van wedstrijden, veldplanning en club-instellingen.\n\n## Beveiliging\n\nEén beveiligingsschema:\n\n- **easyAuth** — Azure Easy Auth Bearer token (Entra ID) in de `Authorization`-header, vereist\n  voor alle endpoints behalve `/health`; gedetailleerde healthinformatie is admin-only. De rolcontrole gebeurt server-side, met vier niveaus:\n  `admin` (`EasyAuthHelper.RequireAdmin`, via de wrappers `AdminEndpoint.ExecuteAsync` /\n  `ExecuteZonderDatabaseAsync`) voor de meeste `/beheer/`-, `/planner/`- en\n  `/test/`-endpoints (waaronder het feedbackoverzicht `/beheer/feedback`) — sinds #1350 óók voor `/postgres/sync-matches` en `/sync-matches`;\n  `admin` óf `user` (`AdminEndpoint.ExecuteAuthenticatedAsync`, #1330) voor `/planner/veldbezetting`\n  (#1400), de drie `/feedback/`-endpoints (#764: elke ingelogde gebruiker mag feedback geven), de twee Sportlink-viewing-endpoints (`GET /sportlink/match/{wedstrijdcode}` en\n  `.../public-match-id`, #1400) en de drie Teambegeleiding-lookup/doorstuur-endpoints; op\n  **beide** tiers identiek `Wedstrijdzaken` óf `admin` (`EasyAuthHelper.RequireWedstrijdzaken`,\n  beide poorten sinds #1400) voor de Sportlink-mutatie-endpoints (`PUT`/`POST` onder\n  `/sportlink/`), via `SportlinkEndpointSupport.ExecuteWedstrijdzakenAsync`. Netto: een gewone\n  `user` (zonder `Wedstrijdzaken`, zonder `admin`) kan Planning en het Sportlink-paneel bekijken\n  maar geen Sportlink-mutatie triggeren; dat laatste vereist `Wedstrijdzaken` óf `admin`. Lokaal\n  alleen omzeild met de expliciete schakelaar `LOCAL_AUTH_BYPASS=true`; in Azure wordt die\n  geweigerd (#1700).\n\nZonder token volgt `401`. Met een geldig token maar zonder de vereiste rol volgt `403` met\n`{ \"error\": \"Forbidden: vereiste rol ontbreekt\" }`.\n\n## Tiers\n\nAlle endpoints bestaan sinds #1266 op beide databasetiers, met één uitzondering: de handmatige\nsynchronisatie heet `/postgres/sync-matches` op de Postgres-tier (productie) en\n`/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.\n\nAlle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.\n",
-    "version": "3.22.2.0",
+    "version": "3.24.0.0",
     "contact": {
       "name": "Sportlink Wedstrijdzaken",
       "url": "https://github.com/jaapbeus/Sportlink-wedstrijdzaken"
@@ -3011,7 +3011,7 @@
       },
       "EmailLogItem": {
         "type": "object",
-        "description": "AVG — EmailBody en AntwoordEmail worden nooit teruggegeven. Afzender gemaskeerd tot domein.",
+        "description": "Eén regel van het e-maillog, uitsluitend voor beheerders. Afzender, ontvangers en onderwerp staan er\nvolledig in (#2107); de lijst bevat nooit een berichttekst. Alles wordt na 30 dagen verwijderd.\n",
         "properties": {
           "Id": {
             "type": "integer"
@@ -3026,8 +3026,11 @@
           },
           "Afzender": {
             "type": "string",
-            "description": "Gemaskeerd — alleen domein, bijv. \"***@voorbeeld.nl\"",
-            "example": "***@voorbeeld.nl"
+            "example": "trainer@voorbeeld.nl"
+          },
+          "Onderwerp": {
+            "type": "string",
+            "example": "Vraag over zaterdag"
           },
           "OntvangstDatum": {
             "type": "string",
@@ -3035,7 +3038,8 @@
           },
           "VerzoekType": {
             "type": "string",
-            "nullable": true
+            "nullable": true,
+            "description": "Soort verzoek volgens de classificatie, of voor een in de eerste fase afgevallen bericht\n`BuitenScope`, `AutomatischeAfzender` of `UitgeslotenAdres`.\n"
           },
           "Status": {
             "type": "string",
@@ -3043,8 +3047,7 @@
           },
           "VerstuurdNaar": {
             "type": "string",
-            "nullable": true,
-            "description": "Gemaskeerd — per adres alleen het domein, bijv. \"***@voorbeeld.nl\""
+            "nullable": true
           },
           "FoutMelding": {
             "type": "string",
@@ -3065,9 +3068,80 @@
           }
         }
       },
+      "EmailLogDetail": {
+        "description": "Eén verwerking met inhoud en beslissingstrace (#2107). Persoonsgegevens; uitsluitend admin.",
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/EmailLogItem"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "EmailBody": {
+                "type": "string",
+                "nullable": true,
+                "description": "De berichttekst zonder HTML"
+              },
+              "AntwoordEmail": {
+                "type": "string",
+                "nullable": true,
+                "description": "Het verzonden of voorgestelde antwoord (HTML als tekst)"
+              },
+              "GeextraheerdeData": {
+                "type": "string",
+                "nullable": true,
+                "description": "JSON van de AI-classificatie"
+              },
+              "PlannerResponse": {
+                "type": "string",
+                "nullable": true,
+                "description": "JSON van het plannerantwoord"
+              },
+              "Pogingen": {
+                "type": "integer",
+                "description": "Aantal verwerkingspogingen; 0 voor een in de eerste fase afgevallen bericht"
+              },
+              "IsBeantwoord": {
+                "type": "boolean"
+              },
+              "VerzendPogingOpUtc": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true
+              },
+              "IsReplyOpOnsAntwoord": {
+                "type": "boolean",
+                "nullable": true
+              },
+              "ReplyOpVerwerkingId": {
+                "type": "integer",
+                "nullable": true
+              },
+              "Trace": {
+                "nullable": true,
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/EmailTraceResponse"
+                  }
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "EmailOutlookLinkResponse": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "`webLink` van het bericht uit Microsoft Graph; wordt niet opgeslagen"
+          }
+        }
+      },
       "EmailTraceResponse": {
         "type": "object",
-        "description": "Permanente, PII-arme beslissingstrace van één verwerking (#1568).",
+        "description": "PII-arme beslissingstrace van één verwerking (#1568); wordt na 30 dagen verwijderd.",
         "properties": {
           "verwerkingId": {
             "type": "integer"
@@ -3709,10 +3783,25 @@
       },
       "TestEmailRequest": {
         "type": "object",
-        "required": [
-          "body"
+        "description": "Geef `body` (vrije invoer) of `verwerkingId` (bericht uit het e-maillog).",
+        "anyOf": [
+          {
+            "required": [
+              "body"
+            ]
+          },
+          {
+            "required": [
+              "verwerkingId"
+            ]
+          }
         ],
         "properties": {
+          "verwerkingId": {
+            "type": "integer",
+            "nullable": true,
+            "description": "Id uit het e-maillog (#2112). De server leest het bericht van de eigen club zelf en negeert de andere velden."
+          },
           "onderwerp": {
             "type": "string",
             "nullable": true
@@ -3729,7 +3818,7 @@
           },
           "body": {
             "type": "string",
-            "description": "Emailtekst om te classificeren (verplicht)"
+            "description": "Emailtekst om te classificeren (verplicht zonder `verwerkingId`)"
           }
         }
       },
@@ -4596,7 +4685,7 @@
               "Reply",
               "Admin"
             ],
-            "description": "`Reply` = AI-herkende reply-correctie (wordt na 30 dagen geanonimiseerd, na 90 dagen verwijderd); `Admin` = door een beheerder toegevoegd (permanent, #1568 deel C)."
+            "description": "`Reply` = AI-herkende reply-correctie (wordt na 30 dagen verwijderd); `Admin` = door een beheerder toegevoegd (permanent, #1568 deel C)."
           },
           "AangemaaktDoorNaam": {
             "type": "string",
@@ -9618,7 +9707,7 @@
         ],
         "operationId": "getEmailLog",
         "summary": "E-mailverwerkingslog ophalen",
-        "description": "Geeft metadata van verwerkte emails uit `planner.EmailVerwerking`.\n\nAVG: `EmailBody` en `AntwoordEmail` worden nooit teruggegeven.\n`Afzender` en `VerstuurdNaar` worden gemaskeerd tot alleen het domein (bijv. `***@voorbeeld.nl`). Het onderwerp wordt niet teruggegeven.\n",
+        "description": "Geeft metadata van verwerkte emails uit `planner.EmailVerwerking`.\n\nAVG: uitsluitend admin. `Afzender`, `Onderwerp` en `VerstuurdNaar` staan volledig in de lijst (#2107);\nberichtteksten niet — die geeft alleen `GET /beheer/email-log/{id}`. Na 30 dagen wordt alles verwijderd.\n",
         "security": [
           {
             "easyAuth": []
@@ -9715,6 +9804,116 @@
         }
       }
     },
+    "/beheer/email-log/{id}": {
+      "get": {
+        "tags": [
+          "beheer"
+        ],
+        "operationId": "getEmailLogDetail",
+        "summary": "Eén verwerkt bericht met inhoud en trace ophalen",
+        "description": "Alle velden van de lijst plus de berichttekst, het antwoord, de uitkomsten van AI en planner, de\npogingen en de beslissingstrace (#2107). Persoonsgegevens: uitsluitend admin, altijd gefilterd op de\neigen club, na 30 dagen verwijderd.\n",
+        "security": [
+          {
+            "easyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Verwerking-id (`Id` uit `GET /beheer/email-log`)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "De verwerking",
+            "headers": {
+              "x-correlation-id": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailLogDetail"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "De verwerking bestaat niet (meer) voor deze club"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/beheer/email-log/{id}/outlook-link": {
+      "get": {
+        "tags": [
+          "beheer"
+        ],
+        "operationId": "getEmailLogOutlookLink",
+        "summary": "Outlook-link van een verwerkt bericht opvragen",
+        "description": "Vraagt op aanvraag alleen de `webLink` van het bericht op bij Microsoft Graph (#2107). De link wordt\nniet opgeslagen.\n",
+        "security": [
+          {
+            "easyAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "description": "Verwerking-id (`Id` uit `GET /beheer/email-log`)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "De link naar het bericht in Outlook",
+            "headers": {
+              "x-correlation-id": {
+                "$ref": "#/components/headers/CorrelationId"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailOutlookLinkResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "De verwerking bestaat niet (meer), de mailboxkoppeling is niet actief, of het bericht is verplaatst\nof verwijderd. `error` bevat de uitleg.\n"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
     "/beheer/email-log/{id}/trace": {
       "get": {
         "tags": [
@@ -9722,7 +9921,7 @@
         ],
         "operationId": "getEmailLogTrace",
         "summary": "Beslissingstrace van een verwerkt bericht ophalen",
-        "description": "Geeft de permanente, PII-arme beslissingstrace (#1568) van één verwerking uit\n`planner.EmailTrace`: welke keuzes de e-mailpipeline maakte (classificatie, team- en\ntegenstanderherkenning, datum, gekozen sjabloon) en hoe zeker elke stap was.\n\nAVG: bevat nooit berichttekst, afzender, onderwerp of de teamtekst die de AI uit de mail haalde (alleen een allowlist van vaste codes, tellingen, datums, herkende teamnamen en een vormkenmerk). De trace blijft bestaan nadat de\nverwerking zelf is geanonimiseerd/verwijderd; `status` en `ontvangstDatum` zijn dan `null`.\n",
+        "description": "Geeft de PII-arme beslissingstrace (#1568) van één verwerking uit\n`planner.EmailTrace`: welke keuzes de e-mailpipeline maakte (classificatie, team- en\ntegenstanderherkenning, datum, gekozen sjabloon) en hoe zeker elke stap was.\n\nAVG: bevat nooit berichttekst, afzender, onderwerp of de teamtekst die de AI uit de mail haalde (alleen een allowlist van vaste codes, tellingen, datums, herkende teamnamen en een vormkenmerk). De trace wordt na 30 dagen samen met de\nverwerking verwijderd (#2107).\n",
         "security": [
           {
             "easyAuth": []
@@ -11404,7 +11603,7 @@
         ],
         "operationId": "testEmailDryRun",
         "summary": "E-mailclassificatie dry-run",
-        "description": "Simuleert de volledige e-mailverwerkingspipeline zonder iets te versturen of op te slaan.\nGeeft classificatie (AI), mogelijke planneractie, een voorbeeldantwoord en de beslissingstrace terug.\nSinds #1568 deel C volgt de tester dezelfde stappen als productie: de gevalideerde leermomenten gaan als\nfew-shot voorbeelden mee naar de classificatie (het aantal staat als trace-stap `leermomenten`) en de\ndry-run schrijft niets — alleen een nog lege teamlijst van de gekozen club wordt eenmalig opgebouwd.\nSinds #1583 bevat de respons ook `eindoordeel`: een definitieve uitkomst (automatisch verstuurd, review of\ngeen antwoord) waarin de actuele instelling van de zekerheidspoort is meegewogen.\n\nRate limiting: max 10 aanroepen per minuut.\n",
+        "description": "Simuleert de volledige e-mailverwerkingspipeline zonder iets te versturen of op te slaan.\nGeeft classificatie (AI), mogelijke planneractie, een voorbeeldantwoord en de beslissingstrace terug.\nSinds #1568 deel C volgt de tester dezelfde stappen als productie: de gevalideerde leermomenten gaan als\nfew-shot voorbeelden mee naar de classificatie (het aantal staat als trace-stap `leermomenten`) en de\ndry-run schrijft niets — alleen een nog lege teamlijst van de gekozen club wordt eenmalig opgebouwd.\nSinds #1583 bevat de respons ook `eindoordeel`: een definitieve uitkomst (automatisch verstuurd, review of\ngeen antwoord) waarin de actuele instelling van de zekerheidspoort is meegewogen.\n\nMet `verwerkingId` (#2112) beoordeelt de dry-run een bericht uit het e-maillog opnieuw: datums tellen vanaf de\nontvangst, de planning is die van nu en `trace` heeft dezelfde vorm als de bewaarde trace. Een uitgesloten of\nautomatische afzender gaat niet naar de AI (409).\n\nRate limiting: max 10 aanroepen per minuut.\n",
         "security": [
           {
             "easyAuth": []
@@ -11471,6 +11670,26 @@
           },
           "403": {
             "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "description": "De verwerking bestaat niet (meer) bij deze club",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Het opgeslagen bericht mag niet naar de AI (uitgesloten of automatische afzender) of heeft geen tekst",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
           },
           "429": {
             "description": "Rate limit overschreden (max 10/minuut)",
@@ -13191,7 +13410,7 @@
         ],
         "operationId": "getOnbekendeTeamTeksten",
         "summary": "Wachtrij met onbekende teamteksten ophalen",
-        "description": "Teamteksten uit binnengekomen e-mails die de pipeline niet aan een eigen team kon koppelen\n(trace-stap `team-herkenning` met uitkomst `Onopgelost` of `MeerdereKandidaten`). Open regels staan\nbovenaan. Koppelen gaat via `POST /beheer/teamaliassen`, dat de open regel zelf afhandelt. Regels die\n90 dagen niet meer zijn gezien worden door de wekelijkse e-mail-cleanup verwijderd.\n",
+        "description": "Teamteksten uit binnengekomen e-mails die de pipeline niet aan een eigen team kon koppelen\n(trace-stap `team-herkenning` met uitkomst `Onopgelost` of `MeerdereKandidaten`). Open regels staan\nbovenaan. Koppelen gaat via `POST /beheer/teamaliassen`, dat de open regel zelf afhandelt. Regels die\n90 dagen niet meer zijn gezien worden door de dagelijkse e-mail-cleanup verwijderd.\n",
         "security": [
           {
             "easyAuth": []
@@ -13437,7 +13656,7 @@
         ],
         "operationId": "teambegeleiding doorsturen",
         "summary": "Bericht doorsturen naar teambegeleiding",
-        "description": "Stuurt een bericht door naar de begeleidingsleden van een team via e-mail.\n\nStandaard (`ontvangers` leeg) worden de e-mailadressen server-side opgezocht en staan ze\nnooit in de request body. Sinds #765 kan de aanroeper zelf de ontvangers opgeven via\n`ontvangers` — die worden dan server-side geparsed en gevalideerd (zie\n`TeambegeleidingDoorsturenRequest.ontvangers`). Elke verzending — automatisch opgezocht of\nzelf opgegeven — wordt weggeschreven als audit-rij in `planner.EmailVerwerking`\n(`VerzoekType='TeambegeleidingDoorsturen'`), zichtbaar via `GET /beheer/email-log` en na\n30 dagen geanonimiseerd door dezelfde cleanup als de reguliere e-mailpipeline.\n",
+        "description": "Stuurt een bericht door naar de begeleidingsleden van een team via e-mail.\n\nStandaard (`ontvangers` leeg) worden de e-mailadressen server-side opgezocht en staan ze\nnooit in de request body. Sinds #765 kan de aanroeper zelf de ontvangers opgeven via\n`ontvangers` — die worden dan server-side geparsed en gevalideerd (zie\n`TeambegeleidingDoorsturenRequest.ontvangers`). Elke verzending — automatisch opgezocht of\nzelf opgegeven — wordt weggeschreven als audit-rij in `planner.EmailVerwerking`\n(`VerzoekType='TeambegeleidingDoorsturen'`), zichtbaar via `GET /beheer/email-log` en na\n30 dagen verwijderd door dezelfde cleanup als de reguliere e-mailpipeline.\n",
         "security": [
           {
             "easyAuth": []

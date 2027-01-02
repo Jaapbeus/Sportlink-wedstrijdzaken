@@ -55,10 +55,10 @@ internal sealed class RecordingEmailPersistenceService : IEmailPersistenceServic
         return Task.FromResult(1);
     }
 
-    public Task VerhoogPogingenAsync(int verwerkingId)
+    public Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus)
     {
         PogingVerhogingen.Add(verwerkingId);
-        return Task.CompletedTask;
+        return Task.FromResult(true);
     }
 
     public Task UpdateVoorgesteldAntwoordAsync(int verwerkingId, string antwoordEmail)
@@ -141,6 +141,14 @@ internal sealed class RecordingEmailPersistenceService : IEmailPersistenceServic
     {
         if (TraceFout is not null) throw TraceFout;
         Traces.Add((verwerkingId, verzoekType, trace));
+        return Task.CompletedTask;
+    }
+
+    public List<AfgevallenBericht> Afgevallen { get; } = new();
+
+    public Task RegistreerAfgevallenAsync(AfgevallenBericht bericht, string appVersie)
+    {
+        Afgevallen.Add(bericht);
         return Task.CompletedTask;
     }
 

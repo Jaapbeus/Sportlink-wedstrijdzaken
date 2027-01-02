@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Azure.Functions.Worker;
+using Microsoft.Extensions.DependencyInjection;
 using Planner.Endpoints.Admin;
 using SportlinkFunction.Email;
 
@@ -11,7 +12,7 @@ namespace SportlinkFunction.Admin;
 ///
 /// GET /api/beheer/email-log?vanaf=YYYY-MM-DD&amp;tot=YYYY-MM-DD&amp;status=X&amp;limit=50
 ///
-/// AVG: NOOIT EmailBody of AntwoordEmail teruggeven; alleen metadata.
+/// AVG (#2107): uitsluitend admin. De lijst bevat geen berichttekst; het detail-endpoint wel. Alles verdwijnt na 30 dagen.
 /// </summary>
 public static class AdminEmailLogFunction
 {
@@ -20,15 +21,35 @@ public static class AdminEmailLogFunction
         [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/email-log")] HttpRequest req,
         FunctionContext context) =>
         AdminEndpoint.ExecuteAsync(req, context.GetLogger("AdminEmailLogGet"), "email-log ophalen",
-            async clubCode =>
-            {
-                var filter = EmailLogEndpointCore.LeesFilter(req.Query);
-                var items = await AdminEmailLogRepository.GetAsync(
-                    clubCode, filter.Vanaf, filter.Tot, filter.Status, filter.Limit, SystemUtilities.DatabaseConfig.ConnectionString);
-                var statusCounts = await AdminEmailLogRepository.GetStatusCountsAsync(
-                    clubCode, filter.Vanaf, filter.Tot, filter.Status, SystemUtilities.DatabaseConfig.ConnectionString);
-                return new OkObjectResult(new { count = items.Count, limit = filter.Limit, statusCounts, items });
-            });
+            clubCode => EmailLogEndpointCore.LijstAsync(req.Query,
+                f => AdminEmailLogRepository.GetAsync(clubCode, f.Vanaf, f.Tot, f.Status, f.Limit, SystemUtilities.DatabaseConfig.ConnectionString),
+                f => AdminEmailLogRepository.GetStatusCountsAsync(clubCode, f.Vanaf, f.Tot, f.Status, SystemUtilities.DatabaseConfig.ConnectionString)));
+
+    /// <summary>
+    /// GET /api/beheer/email-log/{id} — één verwerking met inhoud en trace, uitsluitend voor de beheerder (#2107).
+    /// Logt nooit afzender, onderwerp of inhoud.
+    /// </summary>
+    [Function("AdminEmailLogDetailGet")]
+    public static Task<IActionResult> GetDetail(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/email-log/{id}")] HttpRequest req,
+        int id,
+        FunctionContext context) =>
+        AdminEndpoint.ExecuteAsync(req, context.GetLogger("AdminEmailLogDetailGet"), "email-verwerking ophalen",
+            clubCode => EmailLogEndpointCore.DetailAsync(
+                () => AdminEmailLogRepository.GetDetailAsync(clubCode, id, SystemUtilities.DatabaseConfig.ConnectionString),
+                () => EmailTraceRepository.HaalOpAsync(SystemUtilities.DatabaseConfig.ConnectionString, clubCode, id)));
+
+    /// <summary>GET /api/beheer/email-log/{id}/outlook-link — de link naar het bericht in Outlook, op aanvraag (#2107).</summary>
+    [Function("AdminEmailLogOutlookLinkGet")]
+    public static Task<IActionResult> GetOutlookLink(
+        [HttpTrigger(AuthorizationLevel.Anonymous, "get", Route = "beheer/email-log/{id}/outlook-link")] HttpRequest req,
+        int id,
+        FunctionContext context) =>
+        AdminEndpoint.ExecuteAsync(req, context.GetLogger("AdminEmailLogOutlookLinkGet"), "outlook-link ophalen",
+            async clubCode => await EmailLogEndpointCore.OutlookLinkAsync(
+                await AdminEmailLogRepository.GetMessageIdAsync(clubCode, id, SystemUtilities.DatabaseConfig.ConnectionString),
+                context.InstanceServices.GetService<IEmailGraphService>() is { } graph ? graph.HaalWebLinkAsync : null,
+                context.GetLogger("AdminEmailLogOutlookLinkGet")));
 
     /// <summary>
     /// GET /api/beheer/email-log/{id}/trace — PII-arme beslissingstrace van één verwerking (#1568).
@@ -40,9 +61,6 @@ public static class AdminEmailLogFunction
         int id,
         FunctionContext context) =>
         AdminEndpoint.ExecuteAsync(req, context.GetLogger("AdminEmailLogTraceGet"), "email-trace ophalen",
-            async clubCode =>
-            {
-                var trace = await EmailTraceRepository.HaalOpAsync(SystemUtilities.DatabaseConfig.ConnectionString, clubCode, id);
-                return EmailLogEndpointCore.VertaalTrace(trace);
-            });
+            async clubCode => EmailLogEndpointCore.VertaalTrace(
+                await EmailTraceRepository.HaalOpAsync(SystemUtilities.DatabaseConfig.ConnectionString, clubCode, id)));
 }
