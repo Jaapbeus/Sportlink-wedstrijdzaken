@@ -136,7 +136,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse("""
                     {
                         "publicMatchId": "M000000001",
@@ -178,7 +178,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse("""
                     {
                         "publicMatchId": "M000000001",
@@ -223,7 +223,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(MatchResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -250,7 +250,7 @@ public partial class SportlinkClubClientTests
                 callCount++;
                 return JsonResponse(TokenResponse(FictieveAccessToken));
             }
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
             {
                 callCount++;
                 return JsonResponse(MatchResponse());
@@ -330,7 +330,7 @@ public partial class SportlinkClubClientTests
                 tokenCallCount++;
                 return JsonResponse(TokenResponse(FictieveAccessToken, expiresIn: 3600));
             }
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(MatchResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -361,7 +361,7 @@ public partial class SportlinkClubClientTests
                 tokenCallCount++;
                 return JsonResponse(TokenResponse(FictieveAccessToken + tokenCallCount, expiresIn: 3600));
             }
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
             {
                 matchCallCount++;
                 // Eerste aanroep: 401, tweede: succes
@@ -393,7 +393,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken, expiresIn: 3600));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return new HttpResponseMessage(HttpStatusCode.Unauthorized); // Altijd 401
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -417,7 +417,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 throw new HttpRequestException("Netwerk down");
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -442,7 +442,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse("{ broken JSON ]"); // Echt ongeldig JSON
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -465,7 +465,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return new HttpResponseMessage(HttpStatusCode.Forbidden);
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -489,11 +489,11 @@ public partial class SportlinkClubClientTests
         HttpRequestMessage? capturedRequest = null;
         var client = MakeClient(req =>
         {
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 capturedRequest = req;
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(MatchResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -522,7 +522,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(MatchResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -616,7 +616,7 @@ public partial class SportlinkClubClientTests
 
         result.Status.Should().Be(SportlinkClubCallStatus.Ok);
         result.Data.Should().BeNull();
-        requests.Where(r => r.Host == "club.sportlink.com").Should().ContainSingle()
+        requests.Where(r => r.Host == "clubweb.sportlink.com").Should().ContainSingle()
             .Which.Method.Should().Be(HttpMethod.Get);
     }
 
@@ -810,7 +810,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
             {
                 matchCallCount++;
                 throw new TaskCanceledException("gesimuleerde timeout, blijft aanhouden");
@@ -905,7 +905,7 @@ public partial class SportlinkClubClientTests
                     Content = new StringContent("<html>502 Bad Gateway</html>", System.Text.Encoding.UTF8, "text/html")
                 };
             }
-            if (req.RequestUri.AbsoluteUri.Contains("club.sportlink.com"))
+            if (req.RequestUri.AbsoluteUri.Contains("clubweb.sportlink.com"))
                 return JsonResponse(MatchDetailsSnapshotResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -1016,7 +1016,7 @@ public partial class SportlinkClubClientTests
         {
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
             {
                 matchCallCount++;
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
@@ -1048,7 +1048,7 @@ public partial class SportlinkClubClientTests
                     throw new TaskCanceledException("gesimuleerde timeout op het token-endpoint");
                 return JsonResponse(TokenResponse(FictieveAccessToken));
             }
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(MatchResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -1240,7 +1240,7 @@ public partial class SportlinkClubClientTests
             // hieronder (MatchDetailsSnapshotResponse), niet de lichtere SportlinkMatch-fixture
             // (MatchResponse): de snapshot deserialiseert naar een ander intern model met een
             // genest MatchDate-object, geen kale ISO-string.
-            if (req.RequestUri.AbsoluteUri.Contains("club.sportlink.com"))
+            if (req.RequestUri.AbsoluteUri.Contains("clubweb.sportlink.com"))
                 return JsonResponse(MatchDetailsSnapshotResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -1252,7 +1252,7 @@ public partial class SportlinkClubClientTests
         result.Status.Should().Be(SportlinkClubCallStatus.Ok);
         result.Data!.IsDryRun.Should().BeTrue();
         result.Data.IsSuccess.Should().BeTrue();
-        aangeroepenUrls.Should().Contain(url => url.Contains("club.sportlink.com") && !url.Contains("UpdateMatchDetails"),
+        aangeroepenUrls.Should().Contain(url => url.Contains("clubweb.sportlink.com") && !url.Contains("UpdateMatchDetails"),
             "de voorbereidende snapshot-GET moet ook in dry-run echt gebeuren");
         aangeroepenUrls.Should().NotContain(url => url.Contains("UpdateMatchDetails"));
     }
@@ -1426,7 +1426,7 @@ public partial class SportlinkClubClientTests
             }
             // Match GET (snapshot-ophaal) — geen entity-header-check nodig, UpdateMatchDetails
             // matcht hierboven al exclusief op zijn eigen padnaam.
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(MatchDetailsSnapshotResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         };
@@ -1535,7 +1535,7 @@ public partial class SportlinkClubClientTests
                     ? new HttpResponseMessage(HttpStatusCode.Unauthorized)
                     : JsonResponse(DressingRoomsSuccessResponse());
             }
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(MatchDetailsSnapshotResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -1577,7 +1577,7 @@ public partial class SportlinkClubClientTests
                 putCallCount++;
                 return JsonResponse(DressingRoomsSuccessResponse());
             }
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return new HttpResponseMessage(HttpStatusCode.InternalServerError);
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -1779,7 +1779,7 @@ public partial class SportlinkClubClientTests
         var clubSportlinkCallCount = 0;
         var client = MakeClient(req =>
         {
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 clubSportlinkCallCount++;
             if (req.RequestUri?.AbsoluteUri.Contains("idm.sportlink.com") == true)
                 return JsonResponse(TokenResponse(FictieveAccessToken));
@@ -1807,7 +1807,7 @@ public partial class SportlinkClubClientTests
                 tokenCallCount++;
                 return JsonResponse(TokenResponse(FictieveAccessToken, expiresIn: 3600));
             }
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(MatchResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -2061,7 +2061,7 @@ public partial class SportlinkClubClientTests
                 return JsonResponse(TokenResponse(FictieveAccessToken));
             if (req.RequestUri.AbsoluteUri.Contains("UpdateMatchDetails"))
                 throw new InvalidOperationException("Bij isDryRun()==true mag er nooit een echte PUT verstuurd worden.");
-            if (req.RequestUri.AbsoluteUri.Contains("club.sportlink.com"))
+            if (req.RequestUri.AbsoluteUri.Contains("clubweb.sportlink.com"))
                 return JsonResponse(MatchDetailsSnapshotResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -2077,7 +2077,7 @@ public partial class SportlinkClubClientTests
         result.Data.Mutatie.IsForcedDryRun.Should().BeFalse("de code-lock is per #1319 opgeheven — dit is nu een gewone club-instelling-dry-run");
         result.Data.Mutatie.IsSuccess.Should().BeTrue("een dry-run simuleert een geslaagde mutatie");
         result.Data.Validatie.Should().BeNull("zonder een echte HTTP-respons is er niets te parsen");
-        aangeroepenUrls.Should().Contain(url => url.Contains("club.sportlink.com"), "de snapshot-GET moet wél echt gebeuren");
+        aangeroepenUrls.Should().Contain(url => url.Contains("clubweb.sportlink.com"), "de snapshot-GET moet wél echt gebeuren");
         aangeroepenUrls.Should().NotContain(url => url.Contains("UpdateMatchDetails"));
     }
 
@@ -2093,7 +2093,7 @@ public partial class SportlinkClubClientTests
                 return JsonResponse(TokenResponse(FictieveAccessToken));
             if (req.RequestUri.AbsoluteUri.Contains("UpdateMatchDetails"))
                 return JsonResponse("""{"IsSuccess": true}""");
-            if (req.RequestUri.AbsoluteUri.Contains("club.sportlink.com"))
+            if (req.RequestUri.AbsoluteUri.Contains("clubweb.sportlink.com"))
                 return JsonResponse(MatchDetailsSnapshotResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -2270,7 +2270,7 @@ public partial class SportlinkClubClientTests
                 capturedBody = req.Content?.ReadAsStringAsync().GetAwaiter().GetResult() ?? "";
                 return JsonResponse(DressingRoomsSuccessResponse());
             }
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(GoldenSnapshotJson);
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });
@@ -2451,7 +2451,7 @@ public partial class SportlinkClubClientTests
                 return JsonResponse("""{"PublicPersonId": "P1"}""");
             // Snapshot-GET (UpdateFieldAsync haalt eerst het volledige record op) — moet ná de
             // specifiekere checks hierboven staan, anders vangt deze catch-all ze allemaal af.
-            if (req.RequestUri?.AbsoluteUri.Contains("club.sportlink.com") == true)
+            if (req.RequestUri?.AbsoluteUri.Contains("clubweb.sportlink.com") == true)
                 return JsonResponse(MatchDetailsSnapshotResponse());
             return new HttpResponseMessage(HttpStatusCode.NotFound);
         });

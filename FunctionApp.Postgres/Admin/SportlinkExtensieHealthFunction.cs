@@ -52,7 +52,7 @@ public static class SportlinkExtensieHealthFunction
                 if (live)
                 {
                     // #998 harde grens: geen enkele "even snel testen"-uitzondering — dit pad raakt
-                    // écht club.sportlink.com/idm.sportlink.com aan, en gebeurt uitsluitend op een
+                    // écht clubweb.sportlink.com/idm.sportlink.com aan, en gebeurt uitsluitend op een
                     // expliciete gebruikersklik (nooit automatisch getriggerd door dit endpoint zelf).
                     var toggleFout = SportlinkEndpointSupport.ControleerToggleEnEgress();
                     if (toggleFout != null) return toggleFout;

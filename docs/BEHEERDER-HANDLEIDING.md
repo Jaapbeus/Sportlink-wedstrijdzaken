@@ -1693,7 +1693,7 @@ Sportlink uit, tenzij u zelf op **"Nu live controleren"** klikt.
 Eenmaal gekoppeld verschijnt op **Planning** en **Veld optimalisatie** per wedstrijd een Sportlink-paneel met de actuele
 Sportlink-status en (afhankelijk van wat Sportlink voor die wedstrijd toestaat) invoervelden om
 kleedkamers, veld en officials (scheidsrechter/AR1/AR2) rechtstreeks terug te schrijven, plus een
-"Open in Sportlink"-knop die de wedstrijd in een nieuw tabblad op club.sportlink.com opent.
+"Open in Sportlink"-knop die de wedstrijd in een nieuw tabblad op clubweb.sportlink.com opent.
 
 > **Zichtbaarheid versus wijzigen.** Elke ingelogde gebruiker kan Planning en dit Sportlink-paneel
 > bekijken. De invoervelden om iets daadwerkelijk te wijzigen (kleedkamers, veld, officials, en het

@@ -22,14 +22,14 @@ internal sealed class SportlinkMutaties
         _uitvoerder = uitvoerder;
     }
 
-    private const string MatchChangeRequestActionEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/changerequest/MatchChangeRequestAction";
+    private const string MatchChangeRequestActionEndpoint = ApiBasis + "competition/match/changerequest/MatchChangeRequestAction";
 
-    private const string UpdateMatchOfficialsEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/official/MatchOfficialsAction";
+    private const string UpdateMatchOfficialsEndpoint = ApiBasis + "competition/match/official/MatchOfficialsAction";
 
-    private const string UserInfoEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/user/UserInfo";
+    private const string UserInfoEndpoint = ApiBasis + "user/UserInfo";
 
     // #997: aanmaken van een nieuwe oefenwedstrijd ("clubwedstrijd") — zie CreateClubMatchAsync.
-    private const string ClubMatchEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/clubmatch/ClubMatch";
+    private const string ClubMatchEndpoint = ApiBasis + "competition/match/clubmatch/ClubMatch";
 
     // De eigenaar heeft deze vlag na de live trace van #1319 op true gezet. De aanroep volgt
     // daardoor de instelling sportlinkDryRun. De exacte position codes blijven onbevestigd.

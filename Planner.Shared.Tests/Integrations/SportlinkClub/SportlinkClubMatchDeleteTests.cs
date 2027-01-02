@@ -108,7 +108,7 @@ public class SportlinkClubMatchDeleteTests
     {
         // Bundle: deleteMatch → {method:`DELETE`, params:{PublicMatchId}, url:`competition/match/clubmatch/ClubMatchDelete`}.
         SportlinkMutatieBodies.BouwClubMatchDeleteUrl("M12 3&x")
-            .Should().Be("https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/clubmatch/ClubMatchDelete?PublicMatchId=M12%203%26x");
+            .Should().Be("https://clubweb.sportlink.com/navajo/entity/common/clubweb/competition/match/clubmatch/ClubMatchDelete?PublicMatchId=M12%203%26x");
     }
 
     [Theory]

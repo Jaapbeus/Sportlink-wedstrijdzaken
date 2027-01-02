@@ -12,14 +12,14 @@ De import werkt hetzelfde, ongeacht welke database jouw club gebruikt.
 
 ## Wat heb je nodig?
 
-- Toegang tot [club.sportlink.com](https://club.sportlink.com) met een beheerdersaccount
+- Toegang tot [clubweb.sportlink.com](https://clubweb.sportlink.com) met een beheerdersaccount
 - Je gebruikersnaam en wachtwoord voor Sportlink
 
 ---
 
 ## Stap 1 — Inloggen op Sportlink Club
 
-1. Ga naar [https://club.sportlink.com/member/search](https://club.sportlink.com/member/search)
+1. Ga naar [https://clubweb.sportlink.com/member/search](https://clubweb.sportlink.com/member/search)
 2. Je wordt doorgestuurd naar de loginpagina
 3. Vul je **e-mailadres** en **wachtwoord** in
 4. Klik op **Inloggen**
