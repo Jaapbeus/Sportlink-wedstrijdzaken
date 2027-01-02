@@ -29,8 +29,14 @@ internal interface IEmailPersistenceRepository
 {
     Task<HashSet<string>> GetExcludedEmailAddressesAsync(string clubCode);
     Task<EmailVerwerkingStand?> HaalVerwerkingStandOpAsync(string messageId);
+
+    /// <summary>
+    /// Legt een afgevallen bericht met zijn korte trace vast (#2107), idempotent op MessageId. <c>null</c> als er niets is geschreven
+    /// omdat de bestaande rij al beantwoord of afgerond is (of van een andere club is).
+    /// </summary>
+    Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode, string appVersie);
     Task<int> InsertEmailVerwerkingAsync(InkomendBericht email);
-    Task VerhoogPogingenAsync(int verwerkingId);
+    Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus);
     Task UpdateStatusAsync(int verwerkingId, EmailStatus status, string? geextraheerdeData);
     Task UpdatePlannerResponseAsync(int verwerkingId, string plannerResponseJson);
     Task UpdateAntwoordVerstuurdAsync(int verwerkingId, string verstuurdNaar, string antwoordEmail);
@@ -124,8 +130,7 @@ internal sealed class SqlEmailPersistenceRepository : IEmailPersistenceRepositor
     {
         using var conn = new SqlConnection(Cs);
         await conn.OpenAsync();
-        // AntwoordVerstuurd komt primair uit IsBeantwoord: die kolom overleeft de AVG-anonimisering,
-        // VerstuurdNaar niet (#718). VerstuurdNaar blijft als terugvalpad staan voor rijen die vóór de
+        // AntwoordVerstuurd komt primair uit IsBeantwoord, dat geen persoonsgegeven bevat (#718). VerstuurdNaar blijft als terugvalpad staan voor rijen die vóór de
         // migratie zijn beantwoord en toen niet meer te backfillen waren.
         //
         // VerzendPogingOnbeslist: er is een verzendintentie vastgelegd die niet is gewist én er is geen
@@ -151,24 +156,34 @@ internal sealed class SqlEmailPersistenceRepository : IEmailPersistenceRepositor
             VerzendPogingOnbeslist: r.GetInt32(4) == 1);
     }
 
-    public async Task VerhoogPogingenAsync(int verwerkingId)
+    public async Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus)
     {
         using var conn = new SqlConnection(Cs);
         await conn.OpenAsync();
         using var cmd = new SqlCommand(@"
             UPDATE [planner].[EmailVerwerking]
-            SET [Pogingen] = [Pogingen] + 1, [mta_modified] = GETUTCDATE()
-            WHERE [Id] = @Id", conn);
+            SET [Pogingen] = [Pogingen] + 1, [mta_modified] = GETUTCDATE(),
+                -- Alleen geregistreerd en nu toch in verwerking (#2107): niet meer definitief.
+                [Status] = CASE WHEN [Status] = 'BuitenScope' AND [Pogingen] = 0 THEN 'Ontvangen' ELSE [Status] END
+            WHERE [Id] = @Id
+              -- Exclusieve claim: alleen wie de actuele stand las, gaat door.
+              AND [Pogingen] = @Pogingen AND [Status] = @Status
+              AND [IsBeantwoord] = 0 AND [VerstuurdNaar] IS NULL AND [VerzendPogingOpUtc] IS NULL", conn);
         cmd.Parameters.AddWithValue("@Id", verwerkingId);
-        await cmd.ExecuteNonQueryAsync();
+        cmd.Parameters.AddWithValue("@Pogingen", gelezenPogingen);
+        cmd.Parameters.AddWithValue("@Status", gelezenStatus);
+        return await cmd.ExecuteNonQueryAsync() == 1;
     }
+
+    public Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode, string appVersie)
+        => AfgevallenBerichtOpslag.RegistreerAsync(Cs, clubCode, bericht, appVersie);
 
     /// <summary>
     /// Audit-trail voor een handmatige teambegeleiding-doorstuur (#765). Een door de beheerder
     /// ingetypt ontvangersadres is een nieuw persoonsgegeven; door deze rij in dezelfde tabel als
     /// de e-mailpipeline te zetten (synthetische <c>MessageId</c>, kolom is <c>NOT NULL UNIQUE</c>)
-    /// verschijnt de verzending in de bestaande Email-log-pagina én erft ze automatisch de
-    /// 30-dagen-anonimisering van <c>sp_CleanupEmailVerwerking</c> — geen aparte bewaartermijn nodig.
+    /// verschijnt de verzending in de bestaande Email-log-pagina én wordt ze met die tabel na 30 dagen
+    /// verwijderd door <c>sp_CleanupEmailVerwerking</c> — geen aparte bewaartermijn nodig.
     /// </summary>
     public async Task InsertTeambegeleidingDoorsturenAuditAsync(
         string teamNaam, string aanvragerEmail, string ontvangersRegel, string clubCode)
@@ -371,9 +386,8 @@ internal sealed class SqlEmailPersistenceRepository : IEmailPersistenceRepositor
         {
             using var conn = new SqlConnection(Cs);
             await conn.OpenAsync();
-            // IsBeantwoord i.p.v. alleen VerstuurdNaar (#718): dat adres wordt na 30 dagen
-            // geanonimiseerd, waardoor een reply op dag 31 — normaal bij een verzoek dat weken vooruit
-            // ligt — niet meer als reply werd herkend en er dus ook geen leermoment meer uit kwam.
+            // IsBeantwoord i.p.v. alleen VerstuurdNaar (#718). Rijen verdwijnen na 30 dagen (#2107):
+            // replydetectie en het leren van replies kijken dus hoogstens zo ver terug.
             using var cmd = new SqlCommand(@"
                 SELECT TOP 1 [Id], [VerzoekType], [GeextraheerdeData]
                 FROM [planner].[EmailVerwerking]

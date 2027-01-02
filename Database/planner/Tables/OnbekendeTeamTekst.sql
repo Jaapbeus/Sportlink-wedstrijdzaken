@@ -1,7 +1,7 @@
 -- #1568 deel C: wachtrij met teamteksten die de e-mailpipeline niet kon koppelen aan een eigen team.
 -- Postgres-tegenhanger: planner.onbekendeteamtekst (Database.Postgres/migrations/039_leren_van_de_trace.sql).
 -- Bewust GEEN foreign key naar [planner].[EmailVerwerking]: [LaatsteVerwerkingId] is alleen een aanwijzing
--- en die verwerking wordt na 30 dagen geanonimiseerd en na 90 dagen verwijderd.
+-- en die verwerking wordt na 30 dagen verwijderd (#2107).
 CREATE TABLE [planner].[OnbekendeTeamTekst] (
     [Id]                      INT            IDENTITY (1, 1) NOT NULL,
     [ClubCode]                NVARCHAR (20)  NOT NULL CONSTRAINT [CK_OnbekendeTeamTekst_ClubCode] CHECK (LEN([ClubCode]) > 0),

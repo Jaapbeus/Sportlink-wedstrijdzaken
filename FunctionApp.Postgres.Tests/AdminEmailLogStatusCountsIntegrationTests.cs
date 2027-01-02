@@ -7,6 +7,48 @@ namespace FunctionApp.Postgres.Tests;
 
 public sealed class AdminEmailLogStatusCountsIntegrationTests
 {
+    // #2107: de beheerder ziet afzender en onderwerp volledig; de inhoud komt alleen per regel, en alleen van de eigen club.
+    [PostgresFact]
+    public async Task LijstIsOngemaskeerdZonderInhoud_EnDetailIsClubGebonden()
+    {
+        var club = "Z2107" + Guid.NewGuid().ToString("N")[..10];
+        var cs = Environment.GetEnvironmentVariable("POSTGRES_TEST_CONNECTION_STRING")!;
+        await using var connection = new NpgsqlConnection(cs);
+        await connection.OpenAsync();
+        var messageId = $"test-2107-{Guid.NewGuid():N}";
+        await using (var insert = new NpgsqlCommand(@"
+            INSERT INTO planner.emailverwerking
+                (messageid, afzender, onderwerp, ontvangstdatum, emailbody, verzoektype, status, verstuurdnaar, clubcode)
+            VALUES (@messageid, 'trainer@voorbeeld.nl', 'Vraag over zaterdag', NOW(), 'De volledige tekst',
+                    'Onbekend', 'Fout', 'leider@voorbeeld.nl', @clubcode)
+            RETURNING id", connection))
+        {
+            insert.Parameters.AddWithValue("messageid", messageId);
+            insert.Parameters.AddWithValue("clubcode", club);
+            var id = (int)(await insert.ExecuteScalarAsync())!;
+            try
+            {
+                var rij = Assert.Single(await AdminEmailLogRepository.GetAsync(club, null, null, null, 10, cs));
+                Assert.Equal("trainer@voorbeeld.nl", rij["Afzender"]);
+                Assert.Equal("Vraag over zaterdag", rij["Onderwerp"]);
+                Assert.Equal("leider@voorbeeld.nl", rij["VerstuurdNaar"]);
+                Assert.False(rij.ContainsKey("EmailBody"));
+
+                var detail = await AdminEmailLogRepository.GetDetailAsync(club, id, cs);
+                Assert.Equal("De volledige tekst", detail!["EmailBody"]);
+                Assert.Equal(messageId, await AdminEmailLogRepository.GetMessageIdAsync(club, id, cs));
+                Assert.Null(await AdminEmailLogRepository.GetDetailAsync(club + "X", id, cs));
+                Assert.Null(await AdminEmailLogRepository.GetMessageIdAsync(club + "X", id, cs));
+            }
+            finally
+            {
+                await using var delete = new NpgsqlCommand("DELETE FROM planner.emailverwerking WHERE clubcode = @clubcode", connection);
+                delete.Parameters.AddWithValue("clubcode", club);
+                await delete.ExecuteNonQueryAsync();
+            }
+        }
+    }
+
     [PostgresFact]
     public async Task GetStatusCountsAsync_CountsAllMatchingRowsBeyondPageLimitAndHonorsFilters()
     {

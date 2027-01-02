@@ -202,6 +202,75 @@ public class EmailVerwerkerFasenTests
         await VoerUitAsync(poort);
 
         poort.Stappen.Should().Equal("haal", "ai", "fewshots", "prefilter", "lijst-voor-ai", "filter", "classificeer", "label");
+        poort.Geregistreerd.Should().ContainSingle().Which.Should().Match<(string MessageId, AfvalReden Reden, BerichtClassificatie? Classificatie)>(
+            r => r.MessageId == "m1" && r.Reden == AfvalReden.BuitenScope && r.Classificatie != null);
+    }
+
+    [Fact]
+    public async Task RegistratieMislukt_StoptDeVerwerkingNiet_EnLogtAlleenIdEnFouttype()
+    {
+        TestBericht m1 = new("m1"), m2 = new("m2");
+        var poort = new FakePoort
+        {
+            Ongelezen = [m1, m2],
+            Classificeer = _ => Batch([(m1, VerzoekType.BuitenScope), (m2, VerzoekType.HerplanVerzoek)]),
+            RegistratieFout = new InvalidOperationException("trainer@voorbeeld.nl Test")
+        };
+        var logger = new OpnameLogger();
+
+        await EmailVerwerkerFasen.VoerUitAsync(poort, new UitsluitingslijstCache(), logger);
+
+        poort.Verwerkt.Should().ContainSingle().Which.MessageId.Should().Be("m2");
+        logger.Berichten.Should().Contain(b => b.Contains("m1") && b.Contains(nameof(InvalidOperationException)));
+        logger.Berichten.Should().NotContain(b => b.Contains("trainer@voorbeeld.nl"));
+    }
+
+    [Fact]
+    public async Task UitgeslotenNaVerseLijst_WordtGeregistreerd_EnGaatNietNaarDeAi()
+    {
+        TestBericht geblokkeerd = new("m1", "ouder@voorbeeld.nl"), m2 = new("m2");
+        var poort = new FakePoort { Ongelezen = [geblokkeerd, m2], UitsluitingslijstVoorAi = Lijst("ouder@voorbeeld.nl") };
+
+        await VoerUitAsync(poort);
+
+        poort.Geregistreerd.Should().ContainSingle(r => r.MessageId == "m1" && r.Reden == AfvalReden.UitgeslotenAdres && r.Classificatie == null);
+        poort.Verwerkt.Should().ContainSingle().Which.MessageId.Should().Be("m2");
+    }
+
+    [Fact]
+    public async Task UitgeslotenTussenFaseEenEnTwee_WordtGeregistreerd()
+    {
+        TestBericht m1 = new("m1", "ouder@voorbeeld.nl");
+        var poort = new FakePoort { Ongelezen = [m1], UitsluitingslijstUitDatabase = Lijst("ouder@voorbeeld.nl") };
+
+        await VoerUitAsync(poort);
+
+        poort.Geregistreerd.Should().ContainSingle(r => r.MessageId == "m1" && r.Reden == AfvalReden.UitgeslotenAdres);
+    }
+
+    // #2107: vangnet naast het Graph-filter — na het verwijderen van de rij mag er nooit een tweede antwoord volgen.
+    [Fact]
+    public async Task BerichtOuderDanDeInnamegrens_WordtNooitVerwerkt()
+    {
+        var oud = new TestBericht("oud") { OntvangstDatum = DateTime.UtcNow.AddDays(-(EmailBewaartermijn.InnameDagen + 1)) };
+        var nieuw = new TestBericht("nieuw") { OntvangstDatum = DateTime.UtcNow.AddDays(-(EmailBewaartermijn.InnameDagen - 1)) };
+        var poort = new FakePoort { Ongelezen = [oud, nieuw] };
+
+        await VoerUitAsync(poort);
+
+        poort.Verwerkt.Should().ContainSingle().Which.MessageId.Should().Be("nieuw");
+        poort.Stappen.Should().NotContain("verwerk:oud");
+    }
+
+    [Fact]
+    public async Task AlleenVerlopenBerichten_DoetNiets()
+    {
+        var oud = new TestBericht("oud") { OntvangstDatum = DateTime.UtcNow.AddDays(-(EmailBewaartermijn.InnameDagen + 1)) };
+        var poort = new FakePoort { Ongelezen = [oud] };
+
+        await VoerUitAsync(poort);
+
+        poort.Stappen.Should().Equal("haal");
     }
 
     [Fact]

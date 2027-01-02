@@ -11,6 +11,7 @@ public class EmailClassificationBatchProcessorTests
     private sealed record Bericht(string MessageId, string Afzender, string Onderwerp) : IInkomendBericht
     {
         public string AfzenderNaam => "";
+        public DateTime OntvangstDatum => DateTime.MinValue;
     }
 
     [Fact]

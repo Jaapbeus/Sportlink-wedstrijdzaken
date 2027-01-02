@@ -13,6 +13,9 @@ internal sealed class FakeEmailGraphService : IEmailGraphService
     public List<(string To, string Subject, string Body, string? ConversationId, IReadOnlyList<string>? Bcc, EmailBijlage? Bijlage)> SentReplies { get; } = new();
     public List<(IReadOnlyList<string> Ontvangers, string Subject, string Body, string? AanvragerEmail, string? CoordinatorEmail)> TeamForwardings { get; } = new();
 
+    public string? WebLink { get; set; }
+    public Task<string?> HaalWebLinkAsync(string messageId) => Task.FromResult(WebLink);
+
     public HashSet<string> FailingReadIds { get; } = new();
     public List<string> ReadAttempts { get; } = new();
 

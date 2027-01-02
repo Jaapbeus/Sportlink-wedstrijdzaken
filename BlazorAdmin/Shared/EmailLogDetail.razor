@@ -1,0 +1,89 @@
+@* Eén verwerkt bericht (#2107): het bericht zelf, het verloop in gewone taal, de techniek en een kopie voor een
+   AI-assistent. Alle inhoud uit de mail is platte tekst: nooit MarkupString. *@
+@using BlazorAdmin.Services
+<div class="emaillog-detail">
+    <h2 class="h6">Bericht</h2>
+    <dl class="row small mb-2">
+        <dt class="col-sm-2">Afzender</dt>
+        <dd class="col-sm-10 text-break">@Detail.Afzender</dd>
+        <dt class="col-sm-2">Onderwerp</dt>
+        <dd class="col-sm-10 text-break">@Detail.Onderwerp</dd>
+        <dt class="col-sm-2">Ontvangen</dt>
+        <dd class="col-sm-10">@EmailWeergave.Lokaal(Detail.OntvangstDatum)</dd>
+    </dl>
+    <div class="emaillog-tekst border rounded p-2 small mb-2">@(string.IsNullOrEmpty(Detail.EmailBody) ? "(geen berichttekst bewaard)" : Detail.EmailBody)</div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" disabled="@_outlookBezig" @onclick="OpenInOutlookAsync">
+        @(_outlookBezig ? "Bezig..." : "Open in Outlook")
+    </button>
+    @if (_outlookUrl is not null)
+    {
+        <a class="ms-2 small" href="@_outlookUrl" target="_blank" rel="noopener noreferrer">Geen nieuw tabblad? Open het bericht hier.</a>
+    }
+    @if (_outlookFout is not null)
+    {
+        <div class="alert alert-warning small mt-2 mb-0">@_outlookFout</div>
+    }
+
+    <h2 class="h6 mt-3">Verloop</h2>
+    @* Eigen omhulsel: anders telt de nummering van de trace hieronder door op deze lijst (6.1, 6.2, ...). *@
+    <div>
+        <ol class="list-group list-group-numbered small">
+            @foreach (var stap in EmailVerloop.Bouw(Detail))
+            {
+                <li class="@VerloopKlasse(stap)">
+                    <div class="ms-2 me-auto"><span class="fw-bold">@stap.Fase:</span> @stap.Tekst</div>
+                </li>
+            }
+        </ol>
+    </div>
+
+    <details class="mt-3">
+        <summary class="fw-bold">Technisch</summary>
+        <dl class="row small mt-2 mb-2">
+            <dt class="col-sm-2">Verwerking-id</dt>
+            <dd class="col-sm-10">@Detail.Id</dd>
+            <dt class="col-sm-2">Bericht-id</dt>
+            <dd class="col-sm-10 text-break">@Detail.MessageId</dd>
+            <dt class="col-sm-2">Pogingen</dt>
+            <dd class="col-sm-10">@Detail.Pogingen</dd>
+            <dt class="col-sm-2">Verzendpoging</dt>
+            <dd class="col-sm-10">@EmailWeergave.Lokaal(Detail.VerzendPogingOpUtc)</dd>
+            <dt class="col-sm-2">Versie</dt>
+            <dd class="col-sm-10">@(Detail.Trace?.AppVersie ?? "-")</dd>
+            <dt class="col-sm-2">Foutmelding</dt>
+            <dd class="col-sm-10 text-break">@(string.IsNullOrEmpty(Detail.FoutMelding) ? "-" : Detail.FoutMelding)</dd>
+        </dl>
+        @foreach (var (titel, tekst) in TechnischeBlokken)
+        {
+            <div class="small fw-bold">@titel</div>
+            <div class="emaillog-tekst border rounded p-2 small mb-2">@(tekst.Length == 0 ? "(leeg)" : tekst)</div>
+        }
+        @if (Detail.Trace is { } trace)
+        {
+            <div class="small text-muted mb-2">@TraceKop(trace)</div>
+            <TraceWeergave Trace="trace.Trace" Corrigeerbaar="true" VerwerkingId="Detail.Id" />
+        }
+        else
+        {
+            <p class="small text-muted mb-0">Voor dit bericht is geen beslissingstrace opgeslagen.</p>
+        }
+    </details>
+
+    <h2 class="h6 mt-3">Kopieer voor Claude</h2>
+    <label class="form-label small" for="emaillog-opmerking-@Detail.Id">Opmerking (wordt niet bewaard)</label>
+    <textarea id="emaillog-opmerking-@Detail.Id" class="form-control form-control-sm mb-2" rows="3"
+              placeholder="Wat moet er beter aan deze verwerking?" @bind="_opmerking" @bind:event="oninput"></textarea>
+    <button type="button" class="btn btn-sm btn-primary" @onclick="KopieerAsync">Kopieer voor Claude</button>
+    <div class="small text-danger mt-1">@EmailKopieTekst.PrivacyMelding</div>
+    @if (_kopieGelukt == true)
+    {
+        <div class="alert alert-success small mt-2 mb-0" role="status">Gekopieerd naar het klembord.</div>
+    }
+    else if (_kopieGelukt == false)
+    {
+        <div class="alert alert-warning small mt-2" role="alert">
+            Kopiëren is niet gelukt: de browser weigert toegang tot het klembord. Selecteer de tekst hieronder en kopieer zelf.
+        </div>
+        <textarea class="form-control form-control-sm" rows="10" readonly aria-label="Tekst om te kopiëren">@_kopie</textarea>
+    }
+</div>

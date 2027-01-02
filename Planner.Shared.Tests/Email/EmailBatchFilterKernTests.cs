@@ -33,6 +33,46 @@ public sealed class EmailBatchFilterKernTests
     }
 
     [Fact]
+    public async Task PreFilter_RegistreertAfgevallenBerichten_MaarNietDeEigenMailbox()
+    {
+        var graph = new FakeReplyGraph();
+        var emails = new[]
+        {
+            new Bericht("own", "own@allstars-fc.test"),
+            new Bericht("excluded", "blocked@allstars-fc.test"),
+            new Bericht("automatic", "auto@allstars-fc.test", [new(AutomatischeAfzenderHerkenning.AutoSubmitted, "auto-replied")]),
+            new Bericht("normal", "person@allstars-fc.test")
+        };
+        var geregistreerd = new List<(string, AfvalReden)>();
+
+        await EmailBatchFilterKern.PreFilterVoorClassificatieAsync(
+            emails, "own@allstars-fc.test", new HashSet<string> { "blocked@allstars-fc.test" },
+            email => email.Headers, graph, new RecordingMailbox(graph), NullLogger.Instance,
+            (email, reden) => { geregistreerd.Add((email.MessageId, reden)); return Task.CompletedTask; });
+
+        geregistreerd.Should().Equal(("excluded", AfvalReden.UitgeslotenAdres), ("automatic", AfvalReden.AutomatischeAfzender));
+    }
+
+    [Fact]
+    public async Task PreFilter_MislukteRegistratie_StoptHetFilterEnHetMarkerenNiet()
+    {
+        var graph = new FakeReplyGraph();
+        var emails = new[]
+        {
+            new Bericht("excluded", "blocked@allstars-fc.test"),
+            new Bericht("normal", "person@allstars-fc.test")
+        };
+
+        var result = await EmailBatchFilterKern.PreFilterVoorClassificatieAsync(
+            emails, "own@allstars-fc.test", new HashSet<string> { "blocked@allstars-fc.test" },
+            email => email.Headers, graph, new RecordingMailbox(graph), NullLogger.Instance,
+            (_, _) => throw new InvalidOperationException("database weg"));
+
+        result.Should().ContainSingle().Which.MessageId.Should().Be("normal");
+        graph.MarkedAsReadIds.Should().Equal("excluded");
+    }
+
+    [Fact]
     public async Task PreFilter_BijHeaderOnbekendWordenHeaderEnKandidatenNietOpgevraagd()
     {
         var graph = new FakeReplyGraph();
@@ -155,6 +195,7 @@ public sealed class EmailBatchFilterKernTests
     {
         public string AfzenderNaam => "";
         public string Onderwerp => "";
+        public DateTime OntvangstDatum => DateTime.MinValue;
     }
 
     private sealed class RecordingMailbox(FakeReplyGraph graph) : IEmailMailboxActies

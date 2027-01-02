@@ -21,7 +21,12 @@ public interface IEmailVerwerkingOpslag
     /// </summary>
     bool IsGelijktijdigeRegistratie(Exception ex);
 
-    Task VerhoogPogingenAsync(int verwerkingId);
+    /// <summary>
+    /// Claimt een bestaande rij voor een nieuwe poging: atomair, alleen zolang pogingen en status nog zijn zoals
+    /// gelezen en er niet geantwoord is of een verzendpoging openstaat. <c>false</c> = een andere invocatie was
+    /// eerst; deze poging moet dan stoppen.
+    /// </summary>
+    Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus);
 
     Task UpdateFoutAsync(int verwerkingId, string foutMelding);
 
@@ -80,10 +85,11 @@ public static class EmailVerwerkingsAfhandeling
                 return null;
 
             case VerwerkingsBesluit.HerhaalVerwerking:
-                await opslag.VerhoogPogingenAsync(stand!.VerwerkingId);
+                if (!await ClaimPogingAsync(messageId, stand!, opslag, log))
+                    return null;
                 log.LogWarning(
                     "Email {MessageId} was niet afgerond (status {Status}) — verwerking {Id} wordt hervat, poging {Poging} van {Max}",
-                    messageId, stand.Status, stand.VerwerkingId, stand.Pogingen + 1, VerwerkingsBesluitRegels.MaxPogingen);
+                    messageId, stand!.Status, stand.VerwerkingId, stand.Pogingen + 1, VerwerkingsBesluitRegels.MaxPogingen);
                 return stand.VerwerkingId;
 
             default:
@@ -104,6 +110,17 @@ public static class EmailVerwerkingsAfhandeling
                     return null;
                 }
         }
+    }
+
+    // De verliezer raakt status, label en leesstatus niet aan: de winnaar handelt het bericht af (#2107).
+    private static async Task<bool> ClaimPogingAsync(
+        string messageId, EmailVerwerkingStandInfo stand, IEmailVerwerkingOpslag opslag, ILogger log)
+    {
+        if (await opslag.VerhoogPogingenAsync(stand.VerwerkingId, stand.Pogingen, stand.Status))
+            return true;
+
+        log.LogWarning("Email {MessageId}: een andere verwerking heeft dit bericht al overgenomen — deze poging stopt", messageId);
+        return false;
     }
 
     /// <summary>
@@ -140,8 +157,9 @@ public static class EmailVerwerkingsAfhandeling
                     return;
 
                 case VerwerkingsBesluit.HerhaalVerwerking:
-                    await opslag.VerhoogPogingenAsync(stand!.VerwerkingId);
-                    verwerkingId = stand.VerwerkingId;
+                    if (!await ClaimPogingAsync(messageId, stand!, opslag, log))
+                        return;
+                    verwerkingId = stand!.VerwerkingId;
                     break;
 
                 default:

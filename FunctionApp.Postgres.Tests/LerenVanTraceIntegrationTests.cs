@@ -5,6 +5,8 @@ using FunctionApp.Postgres.Admin;
 using FunctionApp.Postgres.Email;
 using Microsoft.Extensions.Logging.Abstractions;
 using Npgsql;
+using Planner.Shared.Email;
+using Planner.Shared.Email.Trace;
 using Planner.Shared.Leren;
 using Xunit;
 
@@ -208,6 +210,55 @@ public class LerenVanTraceIntegrationTests
         await PostgresCleanupProcedures.CleanupEmailVerwerkingAsync(conn);
 
         (await store.LijstAsync(ClubCode, null, 10)).Should().ContainSingle().Which.Genormaliseerd.Should().Be("NIEUW");
+    }
+
+    // #2107: na 30 dagen is alles weg — verwerkingsrij en trace. Een dag eerder staat alles er nog.
+    [PostgresFact]
+    public async Task Retentie_Na30Dagen_VerwijdertRijEnTrace_MaarNietEerder()
+    {
+        await SchoonAsync();
+        var oud = await SqlEmailPersistenceRepository.InsertEmailVerwerkingAsync(ConnectionString, Bericht($"oud-{Guid.NewGuid():N}"), ClubCode);
+        var recent = await SqlEmailPersistenceRepository.InsertEmailVerwerkingAsync(ConnectionString, Bericht($"recent-{Guid.NewGuid():N}"), ClubCode);
+        foreach (var id in new[] { oud, recent })
+            await EmailTraceRepository.UpsertAsync(ConnectionString, EmailTraceRecord.Van(id, ClubCode, "BeschikbaarheidCheck",
+                EmailTraceOpslag.BouwKorteTrace("BeschikbaarheidCheck", null, null, 0, null, EmailTraceOpslag.BuitenScopeReden), "1.0.0.0"));
+        await ExecAsync("UPDATE planner.emailverwerking SET mta_inserted = NOW() - INTERVAL '31 days' WHERE id = @id", ("id", oud));
+        await ExecAsync("UPDATE planner.emailverwerking SET mta_inserted = NOW() - INTERVAL '29 days' WHERE id = @id", ("id", recent));
+
+        await using var conn = new NpgsqlConnection(ConnectionString);
+        await conn.OpenAsync();
+        await PostgresCleanupProcedures.CleanupEmailVerwerkingAsync(conn);
+
+        (await ScalarAsync("SELECT count(*)::int FROM planner.emailverwerking WHERE id = @id", ("id", oud))).Should().Be(0);
+        (await ScalarAsync("SELECT count(*)::int FROM planner.emailtrace WHERE verwerkingid = @id", ("id", oud)))
+            .Should().Be(0, "de trace verdwijnt met zijn verwerking, ook als hij recent is bijgewerkt");
+        (await ScalarAsync("SELECT emailbody FROM planner.emailverwerking WHERE id = @id", ("id", recent))).Should().NotBeNull();
+        (await ScalarAsync("SELECT count(*)::int FROM planner.emailtrace WHERE verwerkingid = @id", ("id", recent))).Should().Be(1);
+    }
+
+    [PostgresFact]
+    public async Task AfgevallenBericht_WordtIdempotentGeregistreerd_EnOverschrijftNooitEenBeantwoordeRij()
+    {
+        await SchoonAsync();
+        var messageId = $"afgevallen-{Guid.NewGuid():N}";
+        var bericht = AfgevallenBericht.Van(Bericht(messageId), "c1", "De tekst", AfvalReden.UitgeslotenAdres, null);
+
+        await AfgevallenBerichtOpslag.RegistreerAsync(ConnectionString, ClubCode, bericht, "1.0.0.0");
+        await AfgevallenBerichtOpslag.RegistreerAsync(ConnectionString, ClubCode, bericht, "1.0.0.0");
+
+        var stand = await SqlEmailPersistenceRepository.HaalVerwerkingStandOpAsync(ConnectionString, messageId);
+        stand!.Status.Should().Be("BuitenScope");
+        stand.Pogingen.Should().Be(0);
+        (await ScalarAsync("SELECT emailbody FROM planner.emailverwerking WHERE id = @id", ("id", stand.VerwerkingId))).Should().Be("De tekst");
+        (await ScalarAsync("SELECT count(*)::int FROM planner.emailtrace WHERE verwerkingid = @id", ("id", stand.VerwerkingId))).Should().Be(1);
+
+        // Opnieuw aangeboden en nu wel verwerkt: de rij gaat uit de definitieve status.
+        (await SqlEmailPersistenceRepository.VerhoogPogingenAsync(ConnectionString, stand.VerwerkingId, 0, "BuitenScope")).Should().BeTrue();
+        (await SqlEmailPersistenceRepository.HaalVerwerkingStandOpAsync(ConnectionString, messageId))!.Status.Should().Be("Ontvangen");
+
+        await ExecAsync("UPDATE planner.emailverwerking SET status = 'AntwoordVerstuurd', isbeantwoord = TRUE WHERE id = @id", ("id", stand.VerwerkingId));
+        await AfgevallenBerichtOpslag.RegistreerAsync(ConnectionString, ClubCode, bericht, "1.0.0.0");
+        (await SqlEmailPersistenceRepository.HaalVerwerkingStandOpAsync(ConnectionString, messageId))!.Status.Should().Be("AntwoordVerstuurd");
     }
 
     // ── Hulpmethoden ──────────────────────────────────────────────────────────────────────────

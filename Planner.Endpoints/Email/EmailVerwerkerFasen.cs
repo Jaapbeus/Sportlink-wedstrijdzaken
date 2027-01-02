@@ -70,6 +70,12 @@ public interface IEmailVerwerkerPoort<TBericht> where TBericht : IInkomendBerich
     /// <summary>Labelt buiten-scope-berichten in Outlook en markeert ze als gelezen; fase 2 wordt overgeslagen.</summary>
     Task LabelBuitenScopeAsync(List<(TBericht Email, BerichtClassificatie Classificatie)> classificaties);
 
+    /// <summary>
+    /// Legt een in fase 1 afgevallen bericht vast in het e-maillog (#2107), idempotent op MessageId en zonder een
+    /// beantwoorde of afgeronde rij te overschrijven. Mag gooien: de aanroeper vangt dat af.
+    /// </summary>
+    Task RegistreerAfgevallenAsync(TBericht email, AfvalReden reden, BerichtClassificatie? classificatie);
+
     // ── Fase 2: database ───────────────────────────────────────────────────────────────────────
 
     /// <summary>Wacht tot de database bereikbaar is; gooit bij een verbindingsfout.</summary>
@@ -131,7 +137,7 @@ public static class EmailVerwerkerFasen
         IEmailVerwerkerPoort<TBericht> poort, UitsluitingslijstCache uitsluitingslijst, ILogger log)
         where TBericht : IInkomendBericht
     {
-        var emails = await poort.HaalOngelezenAsync();
+        var emails = ZonderVerlopenBerichten(await poort.HaalOngelezenAsync(), DateTime.UtcNow, log);
         if (emails.Count == 0)
         {
             log.LogInformation("Geen ongelezen emails");
@@ -155,6 +161,8 @@ public static class EmailVerwerkerFasen
 
         // BuitenScope-emails: alleen Outlook-label; de volledige databasefase wordt overgeslagen
         await poort.LabelBuitenScopeAsync(classificaties);
+        foreach (var (email, classificatie) in classificaties.Where(c => c.Classificatie.Type == VerzoekType.BuitenScope))
+            await RegistreerAfgevallenVeiligAsync(poort, email, AfvalReden.BuitenScope, classificatie, log);
 
         var teVerwerken = classificaties
             .Where(c => c.Classificatie.Type != VerzoekType.BuitenScope)
@@ -175,6 +183,27 @@ public static class EmailVerwerkerFasen
 
         return new LichteFaseResultaat<TBericht>(teVerwerken, mislukteClassificaties);
     }
+
+    /// <summary>
+    /// Vangnet naast het Graph-filter (#2107): een bericht ouder dan <see cref="EmailBewaartermijn.InnameDagen"/> dagen wordt
+    /// nooit verwerkt, want de rij die een tweede antwoord tegenhoudt kan dan verwijderd zijn. De mailbox blijft ongemoeid.
+    /// </summary>
+    private static List<TBericht> ZonderVerlopenBerichten<TBericht>(List<TBericht> emails, DateTime nuUtc, ILogger log)
+        where TBericht : IInkomendBericht
+    {
+        var actueel = emails.Where(e => !EmailBewaartermijn.IsTeOud(e.OntvangstDatum, nuUtc)).ToList();
+        if (actueel.Count < emails.Count)
+            log.LogWarning("{Aantal} bericht(en) ouder dan {Dagen} dagen niet verwerkt",
+                emails.Count - actueel.Count, EmailBewaartermijn.InnameDagen);
+        return actueel;
+    }
+
+    private static Task RegistreerAfgevallenVeiligAsync<TBericht>(
+        IEmailVerwerkerPoort<TBericht> poort, TBericht email, AfvalReden reden,
+        BerichtClassificatie? classificatie, ILogger log)
+        where TBericht : IInkomendBericht
+        => AfgevallenRegistratie.VeiligAsync(
+            () => poort.RegistreerAfgevallenAsync(email, reden, classificatie), email.MessageId, log);
 
     // Een lege goedgekeurde set is geldig; een laadfout mag nooit dezelfde betekenis krijgen.
     // Stop vóór AI en alle voorfilter-/buiten-scope-label/gelezen-mutaties en gebruik de bestaande DB-uitvalgrens.
@@ -220,6 +249,9 @@ public static class EmailVerwerkerFasen
 
         if (verseBatch is null)
             return null;
+
+        foreach (var uitgesloten in teClassificeren.Except(verseBatch))
+            await RegistreerAfgevallenVeiligAsync(poort, uitgesloten, AfvalReden.UitgeslotenAdres, null, log);
 
         if (verseBatch.Count == 0)
         {
@@ -380,6 +412,10 @@ public static class EmailVerwerkerFasen
 
         foreach (var (email, classificatie) in licht.TeVerwerken)
         {
+            // Tussen fase 1 en de herlaadde lijst uitgesloten: de verwerking slaat het bericht over; wel vastleggen.
+            if (uitsluitingslijst.Adressen.Contains(email.Afzender))
+                await RegistreerAfgevallenVeiligAsync(poort, email, AfvalReden.UitgeslotenAdres, null, log);
+
             try
             {
                 await poort.VerwerkEmailAsync(email, classificatie, uitsluitingslijst.Adressen);

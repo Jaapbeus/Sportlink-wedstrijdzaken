@@ -655,7 +655,7 @@ Deze regels gelden altijd, op beide tiers, ook voor geautomatiseerde processen.
 - GitHub issues, PR's en commits bevatten nooit echte e-mailadressen, namen, accounts of
   club-specifieke locaties. Gebruik placeholders: `<admin-account>`, `@uwclub.nl`,
   `[CoordinatorNaam]`, `[Accommodatienaam]`.
-- Retentiebeleid voor e-mailverwerking: anonimiseren na 30 dagen, verwijderen na 90 dagen.
+- Retentiebeleid voor e-mailverwerking en beslissingstrace: verwijderen na 30 dagen (#2107).
 
 **Git hooks activeren (verplicht bij elke nieuwe developer-machine):**
 ```bash

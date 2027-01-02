@@ -10,10 +10,11 @@ internal sealed class EmailBatchFilterService
         string eigenMailbox,
         IReadOnlySet<string> uitgeslotenCache,
         IEmailGraphService graphService,
-        ILogger log)
+        ILogger log,
+        Func<InkomendBericht, AfvalReden, Task>? registreerAfgevallen = null)
         => EmailBatchFilterKern.PreFilterVoorClassificatieAsync(
             emails, eigenMailbox, uitgeslotenCache, email => email.InternetHeaders,
-            graphService, new EmailMailboxAdapter(graphService), log);
+            graphService, new EmailMailboxAdapter(graphService), log, registreerAfgevallen);
 
     internal List<InkomendBericht> FilterUitgeslotenAdressen(
         IEnumerable<InkomendBericht> emails,

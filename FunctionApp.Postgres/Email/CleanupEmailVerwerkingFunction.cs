@@ -7,14 +7,14 @@ namespace FunctionApp.Postgres.Email;
 
 /// <summary>
 /// Postgres-tier-tegenhanger van <c>FunctionApp/Email/CleanupEmailVerwerkingFunction.cs</c> (#861).
-/// Zelfde schema (wekelijks, zondag 03:00 UTC) en zelfde volgorde (ClassificatieCorrectie vóór
+/// Zelfde schema (dagelijks 03:00 UTC, #2107) en zelfde volgorde (ClassificatieCorrectie vóór
 /// EmailVerwerking, #424) als de SQL Server-tier.
 /// </summary>
 public static class CleanupEmailVerwerkingFunction
 {
     [Function("CleanupEmailVerwerking")]
     public static async Task Run(
-        [TimerTrigger("0 0 3 * * 0")] TimerInfo myTimer,
+        [TimerTrigger("0 0 3 * * *")] TimerInfo myTimer,
         FunctionContext context)
     {
         var log = context.GetLogger("CleanupEmailVerwerking");

@@ -8,6 +8,9 @@ namespace SportlinkFunction.Email;
 public interface IEmailGraphService : IEmailPollGraph
 {
     Task<List<InkomendBericht>> GetUnreadEmailsAsync();
+
+    /// <summary>De Outlook-link van één bericht; <c>null</c> als Graph er geen geeft. Gooit als het bericht niet (meer) te vinden is.</summary>
+    Task<string?> HaalWebLinkAsync(string messageId);
     Task StuurTeamContactDoorAsync(
         IReadOnlyList<string> ontvangers,
         string subject,

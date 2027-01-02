@@ -48,4 +48,18 @@ public class VerwerkingsBesluitRegelsTests
     public void VolledigBesluit_BewaartPrioriteitVanOnbeslisteVerzendpoging()
         => VerwerkingsBesluitRegels.Bepaal(false, "Fout", true, VerwerkingsBesluitRegels.MaxPogingen)
             .Should().Be(VerwerkingsBesluit.OnbeslistNaVerzendPoging);
+
+    // #2107: een alleen geregistreerde rij (BuitenScope, nul pogingen) is nooit verwerkt.
+    [Fact]
+    public void AlleenGeregistreerdAfgevallenBericht_WordtBijOpnieuwAanbiedenAlsnogVerwerkt()
+        => VerwerkingsBesluitRegels.Bepaal(false, "BuitenScope", false, 0).Should().Be(VerwerkingsBesluit.HerhaalVerwerking);
+
+    [Theory]
+    [InlineData(false, "BuitenScope", 1)]
+    [InlineData(true, "BuitenScope", 0)]
+    [InlineData(false, "GeenAntwoordNodig", 0)]
+    [InlineData(false, "AntwoordVerstuurd", 0)]
+    public void AndereDefinitieveRijen_BlijvenOvergeslagen(bool antwoordVerstuurd, string status, int pogingen)
+        => VerwerkingsBesluitRegels.Bepaal(antwoordVerstuurd, status, false, pogingen)
+            .Should().Be(VerwerkingsBesluit.OverslaanAlAfgerond);
 }

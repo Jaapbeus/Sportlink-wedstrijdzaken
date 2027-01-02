@@ -56,8 +56,8 @@ Vóór beide fasen leest de timer alleen inboxmetadata. Ontbreekt Graph, is de i
 die probe, dan raakt hij database noch throttle. Bij ongelezen mail opent hij eerst uitsluitend
 een databaseverbinding en leest vervolgens verse clubinstellingen; zie de fail-safe standaard hieronder.
 
-De verwerking heeft daarna twee fasen. Voor een batch die na de voorfilters geclassificeerd wordt, laadt
-fase 1 eerst de goedgekeurde few-shot-voorbeelden via de bestaande database-/instellingenroute. De
+De verwerking heeft daarna twee fasen. Bij een niet-lege batch laadt fase 1 vóór de voorfilters eerst de
+goedgekeurde few-shot-voorbeelden via de bestaande database-/instellingenroute. De
 volledige verwerkingslus en idempotentie-check (§1d) blijven in fase 2. De instellingenpoort heeft
 bij een niet-lege inbox de database dan al geraakt, ook wanneer voorfilters later alle berichten
 uitsluiten. Een succesvol geladen lege voorbeeldset is geldig. Als de bron niet
@@ -67,45 +67,58 @@ database-noodmail met uitval-throttle meldt de storing.
 ```
 FASE 1 — Graph API, few-shot-context en AI
 ────────────────────────────────────────────────────────────────────────────────
-De 10 OUDSTE ongelezen berichten uit de inbox (Graph: top=10, orderby receivedDateTime)
-        │
+De 10 OUDSTE ongelezen berichten van de laatste 29 dagen (Graph: top=10, filter en orderby receivedDateTime),
+plus dezelfde leeftijdscontrole in code
+        │  niets → STOP
         ▼
-┌─ Voorfilters (EmailBatchFilterService) ───────────────────────────────────────┐
-│  1. Van eigen mailbox (GraphMailbox)?  → overslaan (mark as read)             │
-│  2. Afzender uitgesloten (cache)?      → overslaan (mark as read)             │
-│  3. Automatische afzender (headers)?   → label "Geen AI antwoord" + gelezen   │
-│     (Auto-Submitted ≠ no; Precedence bulk/junk/auto_reply; niet: list)        │
-│  Cold start: uitsluitingslijst eerst laden (fail-closed) en opnieuw filteren  │
-└──────────────────────────────────────────────────────────────────────────────┘
-        │
+   AI-client beschikbaar?  nee → STOP
         ▼
    Goedgekeurde few-shots laden (maximaal 20; database wake/settings-route)
         │  laadfout → stoppen vóór AI/label/gelezen; bestaande database-noodmail
         ▼
+┌─ Voorfilters per bericht (EmailBatchFilterKern), met de gecachede uitsluitingslijst ─────────┐
+│  1. Van eigen mailbox (GraphMailbox)?  → mark as read                   (geen rij)            │
+│  2. Afzender uitgesloten?              → mark as read → rij + korte trace (UitgeslotenAdres)  │
+│  3. Automatische afzender (headers)?   → label "Geen AI antwoord" + mark as read              │
+│     (Auto-Submitted ≠ no; Precedence bulk/junk/auto_reply; niet: list)                        │
+│                                        → rij + korte trace (AutomatischeAfzender)             │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+        │  niets over → STOP
+        ▼
+   Verouderde uitsluitingslijst verversen (fail-closed zolang hij nooit geladen is) en opnieuw filteren
+        │  nu pas uitgesloten → rij + korte trace; blijft ongelezen, de volgende poll markeert het (stap 2)
+        ▼
    AI-classificatie (BerichtAiService, met de geladen few-shots)
         │
-        ├─ BuitenScope ──────→ label "Geen AI antwoord" + mark as read → STOP
-        │                      (géén rij in planner.EmailVerwerking)
+        ├─ BuitenScope ──────→ label "Geen AI antwoord" + mark as read → rij + korte trace (BuitenScope) → STOP
         ├─ Classificatie mislukt → onthouden voor fase 2 (pogingenteller, §1d)
         └─ Overige types ─────→ door naar fase 2
         │
         ▼
-   Alles buiten scope én geen classificatiefouten? → STOP, fase 2 overslaan
+   Niets voor fase 2 (geen overige types en geen classificatiefouten)? → STOP
 
 FASE 2 — databaseverwerking
 ────────────────────────────────────────────────────────────────────────────────
    WaitForDatabaseAsync + AppSettings laden
         │  niet bereikbaar → eenmalig noodmail naar de mailbox → STOP
         ▼
-   Uitsluitingslijst verversen · mislukte classificaties vastleggen (pogingenteller)
+   Uitsluitingslijst verversen · teamlijst voorbereiden · mislukte classificaties vastleggen
+   (pogingenteller; het bericht blijft ongelezen)
         │
-        ▼  per bericht (VerwerkEmailAsync)
+        ▼  per bericht
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│  a. Hercheck uitsluitingslijst (verse DB-lijst)  → overslaan                  │
+│  a. Hercheck uitsluitingslijst (verse DB-lijst)                               │
+│       uitgesloten → rij + korte trace → mark as read → STOP                   │
 │  b. Idempotentie-besluit op de EINDSTATUS (§1d):                              │
-│       definitief afgerond → overslaan · te vaak mislukt → opgeven             │
-│       niet-definitief     → bestaande rij hergebruiken, poging +1             │
+│       definitief afgerond → mark as read → STOP                               │
+│       te vaak mislukt     → status Fout + label + mark as read → STOP         │
+│       verzenduitkomst onbekend → status Review + label + mark as read → STOP  │
+│       niet-definitief     → rij exclusief claimen, poging +1                  │
+│                             (claim verloren → STOP, niets wijzigen)           │
 │     nieuw                 → INSERT planner.EmailVerwerking                    │
+│                             (al geregistreerd door een ander → STOP)          │
+│  c. Antwoordlimiet per gesprek bereikt → status GeenAntwoordNodig + korte     │
+│     trace → label "Geen AI antwoord" + mark as read → STOP                    │
 └──────────────────────────────────────────────────────────────────────────────┘
         │
         ▼
@@ -127,8 +140,9 @@ FASE 2 — databaseverwerking
         ▼
 ┌─ Review-mode? (clubinstelling EmailReviewModusActief=true) ────────────────────────────────────────┐
 │  Er gaat NOOIT een mail uit. Het voorstel wordt opgebouwd en opgeslagen:      │
-│  status Review, AntwoordEmail gevuld, VerstuurdNaar leeg.                     │
-│  Bericht krijgt label "Geen AI antwoord" + mark as read. → STOP (§1a)         │
+│  status Review, AntwoordEmail gevuld, VerstuurdNaar leeg → mark as read.      │
+│  Label alleen als de zekerheidspoort het tegenhield ("Geen AI antwoord") of   │
+│  het antwoord onderdrukt is ("Handmatige planning"). → STOP (§1a)             │
 └──────────────────────────────────────────────────────────────────────────────┘
         │
         ▼
@@ -139,7 +153,7 @@ FASE 2 — databaseverwerking
 │  Andere verzoektypes                            → altijd antwoord             │
 └──────────────────────────────────────────────────────────────────────────────┘
         │
-        ├─ Onderdrukken → status GeenAntwoordNodig + label "Handmatige planning"
+        ├─ Onderdrukken → status GeenAntwoordNodig → label "Handmatige planning" + mark as read → STOP
         │
         ▼
 ┌─ Zekerheidspoort (#1568 deel D) — ZekerheidsPoort.Bepaal ────────────────────┐
@@ -154,7 +168,11 @@ FASE 2 — databaseverwerking
    Zonder ontvanger of bij onbekende uitkomst: Review, geen automatische reply.
         │
         ▼
-   Antwoord versturen naar de afzender (reply in dezelfde conversatie)
+   Verzendintentie vastleggen → antwoord versturen naar de afzender (reply in dezelfde conversatie)
+        │  aantoonbaar mislukt → status Fout, blijft ongelezen
+        │  uitkomst onbekend  → status Review → label "Geen AI antwoord" + mark as read
+        ▼
+   Antwoord vastleggen (status AntwoordVerstuurd) → mark as read
         │
         ▼  alleen NA een daadwerkelijk verstuurd antwoord:
         ├─ HerplanVerzoek      → interne notificatie naar de teamleider (#66)
@@ -416,9 +434,11 @@ Deze emails worden overgeslagen zonder antwoord (mark as read; een automatische 
 
 | Reden | Conditie | Rij in de DB? |
 |---|---|---|
+| Ouder dan 29 dagen (#2107) | `receivedDateTime` ligt meer dan 29 dagen terug: de innamegrens `EmailBewaartermijn.InnameDagen`, één dag korter dan de bewaartermijn, zodat de rij van een eerder antwoord niet tijdens de verwerking kan verdwijnen. Het bericht wordt niet opgehaald en blijft in de mailbox zoals het is | Nee |
 | Eigen mailbox | Afzender = de mailbox zelf (`GraphMailbox`) — voorkomt loops | Nee |
-| Uitgesloten adres | Afzender staat in `dbo.UitgeslotenEmailAdressen` (`Actief = 1`) | Nee |
-| Automatische afzender (#1674) | Header `Auto-Submitted` met een andere waarde dan `no`, of `Precedence` = `bulk`/`junk`/`auto_reply` (`AutomatischeAfzenderHerkenning`). Het bericht krijgt het label "Geen AI antwoord" en een logregel met de headernaam, zodat de coördinator het terugvindt; mislukt het labelen, dan blijft het ongelezen voor de volgende poll. `Precedence: list` en een inkomende `X-Auto-Response-Suppress` tellen bewust niet: een lijstalias of ticketsysteem kan een gewoon verzoek doorsturen | Nee |
+| Uitgesloten adres | Afzender staat in `dbo.UitgeslotenEmailAdressen` (`Actief = 1`) | Ja (#2107): `BuitenScope`, type `UitgeslotenAdres` |
+| Automatische afzender (#1674) | Header `Auto-Submitted` met een andere waarde dan `no`, of `Precedence` = `bulk`/`junk`/`auto_reply` (`AutomatischeAfzenderHerkenning`). Het bericht krijgt het label "Geen AI antwoord" en een logregel met de headernaam, zodat de coördinator het terugvindt; mislukt het labelen, dan blijft het ongelezen voor de volgende poll. `Precedence: list` en een inkomende `X-Auto-Response-Suppress` tellen bewust niet: een lijstalias of ticketsysteem kan een gewoon verzoek doorsturen | Ja (#2107): `BuitenScope`, type `AutomatischeAfzender` |
+| Buiten scope volgens de AI | Classificatie `BuitenScope` in fase 1 (krijgt het label "Geen AI antwoord", §1b) | Ja (#2107): `BuitenScope`, type `BuitenScope` |
 | Al afgerond | Het MessageId staat in `planner.EmailVerwerking` **met een definitieve eindstatus** (idempotent) | Ja — die bestond al |
 
 > Drie correcties op een eerdere versie van deze tabel:
@@ -428,6 +448,19 @@ Deze emails worden overgeslagen zonder antwoord (mark as read; een automatische 
 >   een niet-definitieve status wordt juist opnieuw verwerkt (#712).
 > - "Al afgerond" is géén voorfilter: die check zit in fase 2, ná de AI-classificatie. Zo'n bericht
 >   kost dus nog wel een AI-call. De eerste twee filters draaien wél vóór de AI (#708).
+
+**Registratie van afgevallen berichten (#2107).** Een bericht dat in fase 1 afvalt, wordt vastgelegd in
+`planner.EmailVerwerking` met afzender, onderwerp en berichttekst, status `BuitenScope`, `Pogingen = 0` en een
+korte trace met een vaste reden, zodat de beheerder in *E-maillog* ziet dat het is binnengekomen. Berichten van de
+eigen mailbox worden niet vastgelegd. De registratie is idempotent op `MessageId`, overschrijft nooit een
+beantwoorde, afgeronde of al getraceerde rij, legt rij en trace in één transactie vast (mislukt alleen de trace,
+dan blijft de rij bestaan) en is best effort: mislukt ze, dan logt de verwerker alleen het id en het fouttype en gaat het
+labelen en als gelezen markeren gewoon door. Uitgesloten en automatische berichten gaan niet naar de AI. Wordt
+zo'n bericht later weer ongelezen gezet en komt het dan wel door de filters, dan wordt het alsnog verwerkt.
+
+**Bekende beperking (#2107).** De inboxprobe vóór elke poll telt alle ongelezen berichten, ook die van ouder
+dan 29 dagen. Blijft zo'n bericht ongelezen staan, dan wordt de database bij elke poll gewekt zonder dat er iets
+te verwerken is; markeer het als gelezen of verplaats het.
 
 Omgekeerd krijgt elke uitgaande mail van de pijplijn de header `X-Auto-Response-Suppress: OOF, AutoReply`
 (`AutomatischeAfzenderHerkenning.UitgaandeHeaders`): de ontvanger stuurt dan geen afwezigheidsmelding of
@@ -450,13 +483,18 @@ verwerking een **definitieve** eindstatus heeft (`AntwoordVerstuurd`, `GeenAntwo
 `BuitenScope`) of `IsBeantwoord` gezet is. Staat er een niet-definitieve status, dan wordt de
 bestaande rij hergebruikt en de verwerking opnieuw uitgevoerd.
 
-> **`IsBeantwoord` en niet `VerstuurdNaar` (#718).** Tot deze wijziging was `VerstuurdNaar` de grens.
-> Die kolom bevat een e-mailadres en wordt door de AVG-retentie na 30 dagen op `NULL` gezet, terwijl
-> dezelfde kolom óók de replydetectie aanstuurde. Een reply op dag 31 — normaal bij een verzoek dat
-> weken vooruit ligt — werd daardoor niet meer als reply herkend, dus werd er ook geen leermoment
-> meer vastgelegd: het zelflerende deel werkte alleen binnen 30 dagen. `IsBeantwoord` is een boolean
-> zonder persoonsgegeven en overleeft de anonimisering bewust; `VerstuurdNaar` blijft alleen als
-> terugvalpad meedoen voor rijen van vóór de migratie.
+**Exclusieve claim (#2107).** Het hervatten van een bestaande rij is één voorwaardelijke `UPDATE`: pogingen en
+status moeten nog zijn zoals gelezen, er is niet geantwoord en er staat geen verzendpoging open. Lezen twee
+invocaties dezelfde stand, dan gaat er precies één door; de andere logt alleen het id en wijzigt geen status,
+label of leesstatus.
+
+> **`IsBeantwoord` en niet `VerstuurdNaar` (#718).** De grens is een boolean zonder persoonsgegeven;
+> `VerstuurdNaar` blijft alleen als terugvalpad meedoen voor rijen van vóór die migratie.
+>
+> **Bereik sinds #2107.** De hele rij verdwijnt na 30 dagen. Replyherkenning, de antwoordlimiet per
+> gesprek en het leren van replies kijken daarom hoogstens 30 dagen terug: een reply daarna wordt als
+> nieuw bericht behandeld. Een oud bericht dat opnieuw ongelezen wordt gezet, wordt niet opgehaald en
+> krijgt dus geen tweede antwoord.
 
 `planner.EmailVerwerking.Pogingen` houdt bij hoe vaak dat is gebeurd. Na drie pogingen geeft de
 verwerking op: status `Fout` met de melding dat er is opgegeven, best-effort het Outlook-label
@@ -1022,8 +1060,8 @@ vindt geen automatische herhaling plaats. Het reviewvoorstel bevestigt daarom ge
 > **Wat er van een handmatige doorstuur-actie bewaard blijft — twee sporen.**
 > 1. **De audit-rij** in `planner.EmailVerwerking`: het e-mailadres van de aanvrager (`Afzender`), alle
 >    ontvangers (`VerstuurdNaar`), het team in het vaste onderwerp `[team] Vraag doorgestuurd` en het tijdstip.
->    **Niet** de berichttekst en niet het onderwerp dat de aanvrager typte. Termijn: na 30 dagen geanonimiseerd
->    (adressen en onderwerp), na 90 dagen verwijderd (SECURITY.md, Laag 6).
+>    **Niet** de berichttekst en niet het onderwerp dat de aanvrager typte. Termijn: na 30 dagen verwijderd,
+>    net als elke andere rij in deze tabel (#2107; SECURITY.md, Laag 6).
 > 2. **De BCC-kopie** van het volledige bericht aan het *Planner e-mailadres* (`plannerEmailAdres`), net als
 >    bij de automatische doorsturing hierboven. Die staat in de mailbox van de coördinator; de bewaartermijnen
 >    van de applicatie gelden daar niet.
@@ -1253,12 +1291,13 @@ bewaakt namen en volgorde. De acht waarden:
 | `AntwoordVerstuurd` | Antwoord de deur uit; `IsBeantwoord` = 1 | **Ja** |
 | `Review` | Voorstel opgeslagen in `AntwoordEmail`, niets verstuurd — review-mode, onbekende verzenduitkomst (#716, #1133) of door de zekerheidspoort tegengehouden (§1e, #1568) | Nee |
 | `Fout` | Verwerking mislukt of opgegeven na 3 pogingen | Nee |
-| `BuitenScope` | Buiten scope bevonden ná herclassificatie | **Ja** |
+| `BuitenScope` | Buiten scope bevonden ná herclassificatie, of in fase 1 afgevallen en alleen geregistreerd (§1c, `Pogingen` = 0) | **Ja**; een alleen geregistreerde rij mag alsnog verwerkt worden |
 | `GeenAntwoordNodig` | Bewust geen antwoord: planning is mogelijk (#572) | **Ja** |
 
 "Definitief" bepaalt of een volgende poll het bericht overslaat (§1d). `IsBeantwoord` is daarbij óók
-leidend: staat die op 1, dan wordt er nooit een tweede antwoord gestuurd, ongeacht de status. Die
-kolom overleeft de AVG-anonimisering, `VerstuurdNaar` niet (#718).
+leidend: staat die op 1, dan wordt er nooit een tweede antwoord gestuurd, ongeacht de status.
+Elke rij verdwijnt na 30 dagen (#2107); het ontvangstfilter uit §1c voorkomt dat een ouder bericht
+daarna opnieuw wordt verwerkt.
 
 ---
 
@@ -1268,7 +1307,7 @@ Een mail kan een antwoord krijgen dat "verkeerd" voelt (bijvoorbeeld het sjabloo
 bij een oefenwedstrijd tussen twee teams in een niet-herkende schrijfwijze) zonder dat zichtbaar is
 *waarom*. De beslissingstrace legt de keuzes van de pipeline vast als geordende stappen.
 
-**Deel A: in-memory model, instrumentatie, e-mailtester. Deel B: permanente opslag, endpoint en
+**Deel A: in-memory model, instrumentatie, e-mailtester. Deel B: opslag (30 dagen), endpoint en
 weergave per e-maillog-regel (zie "Opslag" hieronder).**
 
 | Onderdeel | Plek |
@@ -1302,17 +1341,19 @@ Toegestane detailsleutels per stapcode in de bewaarde trace:
 | `leermomenten` | `aantal` |
 | `team-herkenning`, `tegenstander-herkenning`, `opponent-team-herkenning` | `bron`, `confidence`, `aantalKandidaten`, `kandidaten` (clubteams), `canoniekeNaam`, `vorm`, `reden` (alleen `geen clubcode`) |
 | `team-wissel` | `team` (canoniek), `tegenstanderVorm` |
+| `begeleiding-afzender` | aantal teams (`0`, `1`, `meer`), `bron` (`MeerdereKandidaten`), of het genoemde team afwijkt (`ja`), `reden` (alleen de vaste redenen voor overslaan) |
 | `opponent-pad` | `tak`, `wedstrijdGevonden` |
 | `speelduur` | `categorieGenoemd` (ja/nee; nooit de categorietekst zelf) |
 | `datum` | `aantalDatums`, `datums` (alleen `yyyy-MM-dd`) |
-| `tak` | `plannerResponseVlag`, `reden` (alleen de vaste buiten-scope-reden) |
+| `tak` | `plannerResponseVlag`, `reden` (alleen de vaste redenen: buiten scope, antwoordlimiet, bevestiging op ons antwoord, automatische afzender, uitgesloten adres) |
 | `herplan-uitkomst` | `uitkomst`, `wedstrijdGevonden`, `datumAanwezig`, `sjabloon` |
 | `sjabloon` | `sjabloon`, `bron` |
 | `eindoordeel`, `zekerheidspoort` | `redenen` (opnieuw afgeleid uit de bewaarde stappen), `poortActief` |
 | `verwerking-fout` | geen |
 
 `vorm` en `tegenstanderVorm` zijn vormkenmerken zonder tekst (`6 tekens: letters+cijfers+streepje`). De
-niet-herkende teamtekst zelf staat alleen in de wachtrij met begrensde retentie (§3d).
+niet-herkende teamtekst zelf staat alleen in de wachtrij met begrensde retentie (§3d). Een test bewaakt dat elke
+code in `TraceCodes` een allowlist-regel heeft.
 
 **Zekerheidsoordeel.** `ZekerheidsBeoordeling` markeert een resultaat als onzeker bij: een verzoektype
 dat een team nodig heeft (beschikbaarheid, herplannen) zonder herkend team (ook bij
@@ -1332,22 +1373,24 @@ vervangt de eerdere trace. Kolommen: `VerwerkingId`, `ClubCode`, `Aangemaakt` (U
 `Zekerheid` (`Zeker`/`Onzeker`/`Mislukt`), `SjabloonSleutel`, `TraceJson` en `AppVersie` (voor
 reproduceerbaarheid: welke code nam de beslissing).
 
-* **Permanent en PII-arm (besluit eigenaar 2026-10-06).** Anders dan `planner.EmailVerwerking`, die na
-  30 dagen wordt geanonimiseerd en na 90 dagen wordt verwijderd, wordt `planner.EmailTrace` nooit
-  opgeruimd: de bewaarde trace bevat alleen allowlist-velden (`BeslissingsTrace.VoorOpslag()`), nooit body,
-  afzender, onderwerp of de ruwe teamtekst uit de mail, en is daarmee geen persoonsgegeven. Dat maakt hem bruikbaar om maanden later te
-  beoordelen waarom een antwoord zo uitviel. Er is bewust geen retentietimer.
-* **Geen foreign key naar `EmailVerwerking`.** Een FK zou de cleanup van de verwerking laten falen of
-  de trace meenemen (CASCADE); `VerwerkingId` is een identity-waarde die nooit hergebruikt wordt. Het
-  endpoint leest de status via een LEFT JOIN, dus na de cleanup is die `null` en blijft de trace
-  zelf beschikbaar.
+* **30 dagen, en PII-arm (besluit eigenaar #2107).** `planner.EmailTrace` wordt net als
+  `planner.EmailVerwerking` na 30 dagen verwijderd. Ook binnen die termijn bevat de bewaarde trace alleen
+  allowlist-velden (`BeslissingsTrace.VoorOpslag()`), nooit body, afzender, onderwerp of de ruwe teamtekst uit
+  de mail; die gegevens staan uitsluitend in de verwerkingsrij.
+* **Geen foreign key naar `EmailVerwerking`.** Een FK zou de cleanup van de verwerking laten falen;
+  `VerwerkingId` is een identity-waarde die nooit hergebruikt wordt. De cleanup verwijdert de trace zelf,
+  vóór de verwerkingsrij.
 * **Een mislukte opslag laat de verwerking nooit falen.** `EmailTraceOpslag.BewaarVeiligAsync`
   (`Planner.Shared`) vangt elke fout af en logt alleen het fouttype.
-* **Endpoint:** `GET /api/beheer/email-log/{id}/trace` (admin, beide tiers); `id` is het `Id` uit
-  `GET /api/beheer/email-log`, dat sinds #1568 per regel `HeeftTrace` meegeeft. Zie docs/API.md.
+* **Endpoints** (admin, beide tiers): `GET /api/beheer/email-log` (lijst met afzender en onderwerp),
+  `GET /api/beheer/email-log/{id}` (alle velden plus trace, #2107), `.../{id}/outlook-link` (de `webLink` op
+  aanvraag uit Graph, niet opgeslagen) en `.../{id}/trace`. Zie docs/API.md.
 * **Weergave:** menu-item *E-maillog* (`/email-log`, admin-only, #1583: filter op status en periode) en, als
-  oudere ingang, Instellingen → kaart "Email verwerking" → knop *Toon berichten en traces*; per regel de
-  knop *Trace*. Beide gebruiken het component `EmailLogLijst`; `TraceWeergave` wordt ook door de e-mailtester gebruikt.
+  oudere ingang, Instellingen → kaart "Email verwerking" → knop *Toon berichten en traces*. Beide gebruiken
+  `EmailLogLijst`; de knop *Details* toont `EmailLogDetail` (#2107): het bericht, het verloop in gewone taal
+  (`EmailVerloop`), *Technisch* met `TraceWeergave` (ook in de e-mailtester) en *Kopieer voor Claude*
+  (`EmailKopieTekst`). In de kopie staat alles uit de mail tussen BEGIN- en EIND-regels met een eenmalig
+  kenmerk, gemarkeerd als data en niet als instructie.
 
 **Opgelost verschil tussen de tiers (#1568 deel D):** `BouwTemplateAntwoord` op de Postgres-tier kende de
 plannerresponse-tak `wedstrijdAlIngepland` niet, terwijl `VerwerkMetPlannerAsync` hem bij het opponent-pad
@@ -1378,7 +1421,7 @@ code of SQL van laten leren. De lus:
 |---|---|
 | **Alias aanmaken** (`POST /api/beheer/teamaliassen`) | Bron `CoordinatorCorrectie`, direct `validated`. De sleutel komt uitsluitend uit `TeamNaamNormalisatie`. Bestaat de sleutel al voor een ander team → `409`; herkoppelen gebeurt alleen als de beheerder dat expliciet aangeeft. Audit: `AangemaaktDoor` (object-ID), `AangemaaktDoorNaam` (momentopname), `AangemaaktOp` (UTC), `HerkomstVerwerkingId`, `Reden`; valideren/afwijzen legt `BeoordeeldDoor(Naam)`/`BeoordeeldOp` vast. Alles uit het Easy Auth-principal, nooit uit de body, geen e-mailadres. |
 | **Wachtrij onbekende teamteksten** (`planner.OnbekendeTeamTekst`) | De processor schrijft na elke verwerking elke onbekende teamtekst die de vormguard `ZietEruitAlsTeamlabel` passeert (kort, alleen letters/cijfers/spatie/`-`/`/`/`.`/`+`, hoogstens twee tokens met letters, minstens één cijfer; ook de genormaliseerde sleutel — zinnen en namen vallen af; gesaneerd, afgekapt op 80 tekens, geen mailbody) als upsert op (club, genormaliseerde tekst): aantal, eerst/laatst gezien, laatste verwerking (geen FK). Een retry telt niet dubbel. Een fout bij het schrijven laat de verwerking nooit falen. Een alias met dezelfde sleutel zet de open regel automatisch op `afgehandeld`; een afgehandelde regel die terugkomt gaat weer open, een genegeerde blijft genegeerd. Regels die 90 dagen niet meer zijn gezien worden door de e-mail-cleanup verwijderd. |
-| **Admin-leermoment** (`POST /api/beheer/leermomenten`) | Herkomst `Admin`, direct gevalideerd, zonder reply-paar (`OrigineleVerwerkingId`/`CorrectionVerwerkingId` zijn `NULL`; `HerkomstVerwerkingId` is een los getal zonder FK, zodat de retentie-DELETE van de verwerking (#424) nooit blokkeert of meeneemt). De samenvatting (max 500) gaat door `TraceBuilder.Saneer` — dezelfde PII-arme sanering als de trace, geen tweede sanitizer. **Permanent**: de cleanup (`sp_CleanupClassificatieCorrectie`, `sp_CleanupEmailVerwerking` fase 2a, en `PostgresCleanupProcedures`) raakt alleen herkomst `Reply`. |
+| **Admin-leermoment** (`POST /api/beheer/leermomenten`) | Herkomst `Admin`, direct gevalideerd, zonder reply-paar (`OrigineleVerwerkingId`/`CorrectionVerwerkingId` zijn `NULL`; `HerkomstVerwerkingId` is een los getal zonder FK, zodat de retentie-DELETE van de verwerking (#424) nooit blokkeert of meeneemt). De samenvatting (max 500) gaat door `TraceBuilder.Saneer` — dezelfde PII-arme sanering als de trace, geen tweede sanitizer. **Blijft bewaard**: de cleanup (`sp_CleanupClassificatieCorrectie`, `sp_CleanupEmailVerwerking` en `PostgresCleanupProcedures`) raakt alleen herkomst `Reply`, na 30 dagen. |
 | **Few-shot** | Vóór fase-1-classificatie laadt `HaalVoorbeeldenOpAsync` alle gevalideerde, niet-afgewezen leermomenten (limiet 20); admin-voorbeelden staan eerst. De provider krijgt beide samenvattingen na `ProviderSamenvatting`-maskering. Een admin-leermoment staat in de prompt als `Samenvatting "…" → is een <type>.` (of "was geclassificeerd als X, maar was eigenlijk Y" als het oorspronkelijke type bekend is). |
 | **Tester-pariteit** | De tester classificeert met dezelfde leermomenten als de processor (de trace meldt het aantal in de stap `leermomenten`) en schrijft niets. De enige uitzondering: is de teamlijst van de gekozen club nog helemaal leeg (bijvoorbeeld een democlub die nooit gesynchroniseerd is), dan bouwt de tester hem eenmalig op — anders resolvet niets. Een gevulde lijst blijft onaangeroerd; de nachtelijke sync en de processor houden hem actueel. |
 
@@ -1510,8 +1553,8 @@ Toelichting bij de bewerkingen:
   onderwerp en berichttekst, op de bewerkingen hierboven na, ongewijzigd mee. Uitvoer wordt apart
   gesaneerd voor opslag of weergave: `AiVeldSanering` (vrije modelvelden vóór gebruik in
   een antwoord), `ModelDatum.Grens` (alle datumvelden van de classificatie, strikt `jjjj-MM-dd`, eenmalig
-  vóór trace en verwerking, #1730), `TraceBuilder.Saneer` (samenvattingen, leermomenten, trace) en `AvgMaskering`
-  (afzender- en ontvangeradres in het e-maillog van de beheerinterface).
+  vóór trace en verwerking, #1730), en `TraceBuilder.Saneer` (samenvattingen, leermomenten, trace). Het e-maillog
+  van de beheerinterface toont de beheerder afzender, ontvanger, onderwerp en tekst ongemaskeerd (#2107).
 
 **Voorwaarden van de doorgifte** (gelden voor alle velden hierboven):
 
@@ -1538,7 +1581,7 @@ Toelichting bij de bewerkingen:
 | Bijzondere categorieën | Niet gevraagd en niet gestructureerd verwerkt. Vrije tekst kan er toevallig een bevatten (bijvoorbeeld een blessure in een afmelding); die gaat dan mee in de berichttekst |
 | Ontvangers | OpenAI (verwerker, §5c) · Microsoft (mailbox via Graph, hosting van de Function App) · de databasedienst van de actieve tier (opslag van de verwerkingsrij) |
 | Doorgifte buiten de EER | Ja, naar de Verenigde Staten; instrument: standaardcontractbepalingen, volgens opgave van de eigenaar en nog te verifiëren (§5c) |
-| Bewaartermijnen | In de applicatie: `planner.EmailVerwerking` geanonimiseerd na 30–90 dagen en verwijderd na 90 dagen (SECURITY.md, Laag 6); leermomenten met herkomst `Reply` volgen die retentie, admin-leermomenten zijn permanent maar verwijderbaar (§3d); de bewaarde trace bevat geen ruwe mailtekst (§3c). Bij de provider: volgens opgave van de eigenaar geen bewaring (zero data retention), nog te verifiëren (§5c) |
+| Bewaartermijnen | In de applicatie: `planner.EmailVerwerking` en `planner.EmailTrace` verwijderd na 30 dagen (SECURITY.md, Laag 6); leermomenten met herkomst `Reply` volgen die retentie, admin-leermomenten blijven tot de beheerder ze verwijdert (§3d); de bewaarde trace bevat geen ruwe mailtekst (§3c). Bij de provider: volgens opgave van de eigenaar geen bewaring (zero data retention), nog te verifiëren (§5c) |
 | Beveiliging | Aanroepen alleen waar `EgressGuard` uitgaande integraties toestaat · sleutel als app setting · voorfilters en uitsluitingslijst vóór de aanroep · begrenzing van de tekst · datablok met willekeurige markers · geen berichtinhoud, onderwerp of adres in logs (SECURITY.md, Laag 5) · modeluitvoer gesaneerd vóór gebruik · antwoord uit sjablonen |
 
 Bij een nieuwe club-installatie: neem deze rij en de voorwaarden uit §5c over in het eigen register en

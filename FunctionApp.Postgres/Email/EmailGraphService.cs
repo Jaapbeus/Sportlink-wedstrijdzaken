@@ -26,6 +26,9 @@ public interface IEmailGraphService : IEmailPollGraph
     /// <summary>Haalt maximaal 10 ongelezen emails op uit de inbox van de coördinator-mailbox.</summary>
     Task<List<InkomendBericht>> GetUnreadEmailsAsync();
 
+    /// <summary>De Outlook-link van één bericht; <c>null</c> als Graph er geen geeft. Gooit als het bericht niet (meer) te vinden is.</summary>
+    Task<string?> HaalWebLinkAsync(string messageId);
+
     /// <summary>
     /// Stuurt een vraag over teambegeleiding door naar de begeleider(s).
     /// <c>Reply-To</c> wijst naar de vraagsteller zodat een antwoord rechtstreeks bij hem
@@ -68,67 +71,20 @@ public sealed class EmailGraphService : IEmailGraphService
         EmailInboxMetadata.LeesOngelezenAantal((await _graphClient.Users[_mailbox].MailFolders["inbox"]
             .GetAsync(config => config.QueryParameters.Select = ["unreadItemCount"]))?.UnreadItemCount);
 
-    public async Task<List<InkomendBericht>> GetUnreadEmailsAsync()
-    {
-        var resultaat = new List<InkomendBericht>();
-
-        try
+    public Task<List<InkomendBericht>> GetUnreadEmailsAsync()
+        => SportlinkFunction.Email.GraphMailboxMutations.HaalOngelezenAsync(_graphClient, _logger, _mailbox, message => new InkomendBericht
         {
-            var messages = await _graphClient.Users[_mailbox]
-                .MailFolders["inbox"]
-                .Messages
-                .GetAsync(config =>
-                {
-                    config.QueryParameters.Filter = "isRead eq false";
-                    config.QueryParameters.Top = 10;
-                    config.QueryParameters.Orderby = ["receivedDateTime"];
-                    config.QueryParameters.Select = ["id", "conversationId", "from", "subject", "receivedDateTime", "body", "internetMessageHeaders"];
-                });
-
-            if (messages?.Value is null)
-            {
-                _logger.LogInformation("Geen ongelezen emails gevonden in coordinator-mailbox");
-                return resultaat;
-            }
-
-            foreach (var message in messages.Value)
-            {
-                try
-                {
-                    var email = new InkomendBericht
-                    {
-                        MessageId = message.Id ?? "",
-                        ConversationId = message.ConversationId ?? "",
-                        Afzender = message.From?.EmailAddress?.Address ?? "",
-                        AfzenderNaam = message.From?.EmailAddress?.Name ?? "",
-                        Onderwerp = message.Subject ?? "",
-                        // .UtcDateTime (niet .DateTime): dat laatste geeft Kind=Unspecified en bij een
-                        // niet-nul offset de lokale tijd van die offset. Projectregel: UTC in de DB.
-                        OntvangstDatum = message.ReceivedDateTime?.UtcDateTime ?? DateTime.MinValue,
-                        Body = EmailSanitizer.StripHtml(message.Body?.Content ?? ""),
-                        InternetHeaders = [.. (message.InternetMessageHeaders ?? []).Select(h => new KeyValuePair<string, string>(h.Name ?? "", h.Value ?? ""))]
-                    };
-
-                    resultaat.Add(email);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Fout bij verwerken van email {MessageId}, wordt overgeslagen",
-                        message.Id);
-                }
-            }
-
-            _logger.LogInformation("{Aantal} ongelezen email(s) opgehaald uit coordinator-mailbox",
-                resultaat.Count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Fout bij ophalen van ongelezen emails uit coordinator-mailbox");
-            throw;
-        }
-
-        return resultaat;
-    }
+            MessageId = message.Id ?? "",
+            ConversationId = message.ConversationId ?? "",
+            Afzender = message.From?.EmailAddress?.Address ?? "",
+            AfzenderNaam = message.From?.EmailAddress?.Name ?? "",
+            Onderwerp = message.Subject ?? "",
+            // .UtcDateTime (niet .DateTime): dat laatste geeft Kind=Unspecified en bij een
+            // niet-nul offset de lokale tijd van die offset. Projectregel: UTC in de DB.
+            OntvangstDatum = message.ReceivedDateTime?.UtcDateTime ?? DateTime.MinValue,
+            Body = EmailSanitizer.StripHtml(message.Body?.Content ?? ""),
+            InternetHeaders = [.. (message.InternetMessageHeaders ?? []).Select(h => new KeyValuePair<string, string>(h.Name ?? "", h.Value ?? ""))]
+        });
 
     public Task SetCategoriesAsync(string messageId, params string[] categories)
         => SportlinkFunction.Email.GraphMailboxMutations.SetCategoriesAsync(
@@ -182,6 +138,10 @@ public sealed class EmailGraphService : IEmailGraphService
             ? color
             : CategoryColor.Preset0;
     }
+
+    /// <summary>Alleen de <c>webLink</c> van het bericht, op aanvraag van een beheerder; wordt niet opgeslagen (#2107).</summary>
+    public Task<string?> HaalWebLinkAsync(string messageId)
+        => SportlinkFunction.Email.GraphMailboxMutations.HaalWebLinkAsync(_graphClient, _mailbox, messageId);
 
     public Task MarkAsReadAsync(string messageId)
         => SportlinkFunction.Email.GraphMailboxMutations.MarkAsReadAsync(

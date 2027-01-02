@@ -204,7 +204,7 @@ public class EmailProcessorFunctionIntegrationTests
         var messageId = $"msg-classfout-max-{Guid.NewGuid():N}";
         var id = await SqlEmailPersistenceRepository.InsertEmailVerwerkingAsync(ConnectionString, Bericht(messageId), ClubCode);
         for (var i = 1; i < EmailIdempotentie.MaxPogingen; i++)
-            await SqlEmailPersistenceRepository.VerhoogPogingenAsync(ConnectionString, id);
+            await SqlEmailPersistenceRepository.VerhoogPogingenAsync(ConnectionString, id, i, "Ontvangen");
 
         await EmailProcessorFunction.RegistreerClassificatieFoutAsync(
             ConnectionString, ClubCode, Bericht(messageId), graph, NullLogger.Instance);

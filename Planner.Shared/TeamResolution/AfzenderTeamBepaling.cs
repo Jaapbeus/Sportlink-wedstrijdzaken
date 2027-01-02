@@ -24,6 +24,8 @@ public static class AfzenderTeamBepaling
 {
     public const string AantalSleutel = "aantalTeams";
     public const string AfwijkendTeamSleutel = "afzenderBegeleidtAnderTeam";
+    /// <summary>Vaste reden in de trace als de opzoeking om het antwoordadres is overgeslagen.</summary>
+    public const string RedenAntwoordadresWijktAf = "antwoordadres wijkt af van afzender";
 
     /// <summary>
     /// Past de afzender-opzoeking toe na de gewone teambepaling. Geeft <c>true</c> als er daarna een eigen team
@@ -45,7 +47,7 @@ public static class AfzenderTeamBepaling
         }
         if (AntwoordadresWijktAf(opzoeking))
         {
-            trace?.BegeleidingAfzenderOvergeslagen("antwoordadres wijkt af van afzender");
+            trace?.BegeleidingAfzenderOvergeslagen(RedenAntwoordadresWijktAf);
             return herkend;
         }
 
