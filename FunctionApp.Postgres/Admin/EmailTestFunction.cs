@@ -109,8 +109,8 @@ public static class EmailTestFunction
         // is) — anders resolvet niets. Is hij gevuld, dan blijft hij onaangeroerd; de nachtelijke sync en de
         // processor houden hem actueel.
         var teamRepository = context.InstanceServices.GetRequiredService<ITeamCandidateRepository>();
-        if (!await teamRepository.HeeftActieveTeamsAsync(clubCode))
-            await TeamCanonicalisatieService.RefreshAsync(PostgresDatabaseConfig.ConnectionString, clubCode, log);
+        await EmailTestEndpointCore.ZorgVoorTeamlijstAsync(dto, () => teamRepository.HeeftActieveTeamsAsync(clubCode),
+            () => TeamCanonicalisatieService.RefreshAsync(PostgresDatabaseConfig.ConnectionString, clubCode, log));
 
         // #1862: geen afzender-opzoeking in de proefverwerking; een vrij ingetypt adres mag niet tonen welk team iemand begeleidt.
         var plannerResponseJson = await BerichtPipeline.VerwerkMetPlannerAsync(

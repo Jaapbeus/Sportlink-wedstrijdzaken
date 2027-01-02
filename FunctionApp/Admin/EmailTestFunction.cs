@@ -111,8 +111,9 @@ public static class EmailTestFunction
         // blijft hij onaangeroerd; de nachtelijke sync en de processor houden hem actueel.
         var gereedheid = context.InstanceServices.GetService<TeamlijstGereedheid>();
         var teamRepository = context.InstanceServices.GetService<ITeamCandidateRepository>();
-        if (gereedheid != null && teamRepository != null && !await teamRepository.HeeftActieveTeamsAsync(clubCode))
-            await gereedheid.ZorgVoorTeamlijstAsync(clubCode);
+        if (gereedheid != null && teamRepository != null)
+            await EmailTestEndpointCore.ZorgVoorTeamlijstAsync(dto, () => teamRepository.HeeftActieveTeamsAsync(clubCode),
+                () => gereedheid.ZorgVoorTeamlijstAsync(clubCode));
 
         // #1862: geen afzender-opzoeking in de proefverwerking; een vrij ingetypt adres mag niet tonen welk team iemand begeleidt.
         var plannerResponseJson = await BerichtPipeline.VerwerkMetPlannerAsync(

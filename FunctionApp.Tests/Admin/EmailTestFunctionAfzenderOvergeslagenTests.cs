@@ -36,4 +36,17 @@ public class EmailTestFunctionAfzenderOvergeslagenTests
         bron[start..einde].Should().Contain("afzenderTeamBron: OvergeslagenAfzenderTeamBron.Proefverwerking",
             "de tester doet nooit een opzoeking van de afzender in de begeleiding (#1862)");
     }
+
+    /// <summary>#2112: de enige schrijfactie van de dry-run loopt via de gedeelde keuze die opgeslagen berichten overslaat.</summary>
+    [Fact]
+    public void TeamlijstOpbouw_LooptAlleenViaDeGedeeldeKeuze()
+    {
+        var bron = Bron();
+        var opbouw = bron.IndexOf("gereedheid.ZorgVoorTeamlijstAsync(", StringComparison.Ordinal);
+        bron.LastIndexOf("gereedheid.ZorgVoorTeamlijstAsync(", StringComparison.Ordinal).Should().Be(opbouw).And.BeGreaterThan(-1);
+
+        var keuze = bron.LastIndexOf("EmailTestEndpointCore.ZorgVoorTeamlijstAsync(dto,", opbouw, StringComparison.Ordinal);
+        keuze.Should().BeGreaterThan(-1);
+        bron[keuze..opbouw].Should().NotContain(";");
+    }
 }

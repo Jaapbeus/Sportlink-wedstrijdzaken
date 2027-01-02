@@ -139,6 +139,17 @@ public static class EmailTestEndpointCore
     }
 
     /// <summary>
+    /// Bouwt een nog lege teamlijst eenmalig op voor vrije invoer in de tester. Dat is de enige schrijfactie van de
+    /// dry-run; een bericht uit het e-maillog (#2112) slaat haar over en schrijft dus nooit iets.
+    /// </summary>
+    public static async Task ZorgVoorTeamlijstAsync(
+        TestEmailRequest dto, Func<Task<bool>> heeftActieveTeams, Func<Task> bouwOp)
+    {
+        if (dto.VerwerkingId is null && !await heeftActieveTeams())
+            await bouwOp();
+    }
+
+    /// <summary>
     /// Lokaal is het exceptietype in de melding het enige diagnosemiddel van de e-mailtester; in productie blijft de
     /// tekst generiek (#1350). "Lokaal" betekent sinds #1700 de expliciete lokale bypass, niet het ontbreken van een
     /// platformvariabele: zonder schakelaar blijft de tekst generiek.

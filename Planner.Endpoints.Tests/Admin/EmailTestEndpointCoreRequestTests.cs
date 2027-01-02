@@ -92,6 +92,21 @@ public class EmailTestEndpointCoreRequestTests
         fout.Should().BeOfType<ConflictObjectResult>();
     }
 
+    [Theory]
+    [InlineData(null, false, 1)]
+    [InlineData(null, true, 0)]
+    [InlineData(7, false, 0)]
+    [InlineData(7, true, 0)]
+    public async Task LegeTeamlijst_WordtAlleenBijVrijeInvoerOpgebouwd(int? verwerkingId, bool heeftTeams, int verwacht)
+    {
+        var opgebouwd = 0;
+
+        await EmailTestEndpointCore.ZorgVoorTeamlijstAsync(new TestEmailRequest { VerwerkingId = verwerkingId },
+            () => Task.FromResult(heeftTeams), () => { opgebouwd++; return Task.CompletedTask; });
+
+        opgebouwd.Should().Be(verwacht, "een bericht uit het e-maillog schrijft nooit iets (#2112)");
+    }
+
     private static Dictionary<string, object?> Rij() => new()
     {
         ["Afzender"] = "trainer@allstars-fc.test", ["Onderwerp"] = "Oefenwedstrijd", ["EmailBody"] = "Kunnen we zaterdag spelen?",

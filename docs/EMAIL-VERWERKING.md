@@ -1395,7 +1395,7 @@ reproduceerbaarheid: welke code nam de beslissing).
   (`POST /api/test/email` met `verwerkingId`) en zet verzoektype, team, zekerheid, sjabloon en antwoord van toen en nu
   naast elkaar. De server leest het bericht zelf, met clubfilter. `NederlandseBedrijfsKlok.RekenVanaf` laat de datums
   vanaf de ontvangst tellen; de wedstrijden en velden zijn die van nu. Er wordt niets verstuurd of opgeslagen en de mailbox
-  blijft ongemoeid. Uitgesloten (ook later uitgesloten) en automatische afzenders gaan niet naar de AI (`409`). Verschillen met
+  blijft ongemoeid; ook een lege teamlijst wordt hier niet opgebouwd. Uitgesloten (ook later uitgesloten) en automatische afzenders gaan niet naar de AI (`409`). Verschillen met
   een echte verwerking: geen opzoeking van de afzender in de begeleiding (§5e), geen replyherkenning of antwoordlimiet, en
   de aanhef gebruikt het deel van het adres vóór de @, omdat de naam van de afzender niet wordt bewaard.
 
