@@ -123,11 +123,9 @@
         # canonieke lijst leeg is — nooit een foutcode. Zonder telling zou de assertie precies de
         # toestand groen melden die zij moet uitsluiten.
         @{ Path = 'api/beheer/teams';                Assert = 'Exact 28 teamnamen uit public.teams voor de democlub — evenveel als de demoseed aan teams neerzet. Een lege lijst geeft hier 200, dus zonder telling meet deze poort niets.'; Context = 'demo' }
-        # Niet langer geblokkeerd (#858 opgelost): de maskering loopt nu via het gedeelde
-        # Planner.Shared.AvgMaskering — hoofdletterongevoelig, en het gooit als er niets te
-        # maskeren viel. De demoseed levert sinds dezelfde wijziging twee e-maillogrijen, zodat
-        # deze assertie iets meet in plaats van een lege lijst te bevestigen.
-        @{ Path = 'api/beheer/email-log';            Assert = 'Minstens 2 rijen, en ELK afzenderveld is gemaskeerd (begint met ***). Een onvermaskerd adres is een AVG-bevinding, geen cosmetisch defect.'; Context = 'demo' }
+        # #2107 (besluit eigenaar): de beheerder ziet afzender en onderwerp volledig; de lijst bevat nooit
+        # de inhoud van een bericht. De demoseed levert twee e-maillogrijen, zodat deze assertie iets meet.
+        @{ Path = 'api/beheer/email-log';            Assert = 'Minstens 2 rijen met een afzender- en onderwerpveld, en GEEN rij met een berichttekst of antwoordtekst (EmailBody, AntwoordEmail). Inhoud in de lijst is een AVG-bevinding.'; Context = 'demo' }
         # #911: de demodata-seed levert nu twee sjablonen voor de democlub op BEIDE tiers, dus deze
         # assertie meet weer iets in plaats van een lege lijst die twee heel verschillende oorzaken
         # kan hebben (geen seed vs. een stilgevallen sjabloonquery).
