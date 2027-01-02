@@ -9,6 +9,7 @@ internal sealed record TestBericht(string MessageId, string Afzender = "trainer@
 {
     public string AfzenderNaam => "Jan de Vries";
     public string Onderwerp => "Test";
+    public DateTime OntvangstDatum { get; init; }
 }
 
 internal sealed class FakeGraph : IReplyGraph
@@ -147,6 +148,17 @@ internal sealed class FakePoort : IEmailVerwerkerPoort<TestBericht>
     public Task LabelBuitenScopeAsync(List<(TestBericht Email, BerichtClassificatie Classificatie)> classificaties)
     {
         Stappen.Add("label");
+        return Task.CompletedTask;
+    }
+
+    public List<(string MessageId, AfvalReden Reden, BerichtClassificatie? Classificatie)> Geregistreerd { get; } = new();
+    public Exception? RegistratieFout { get; set; }
+
+    public Task RegistreerAfgevallenAsync(TestBericht email, AfvalReden reden, BerichtClassificatie? classificatie)
+    {
+        if (RegistratieFout is not null)
+            return Task.FromException(RegistratieFout);
+        Geregistreerd.Add((email.MessageId, reden, classificatie));
         return Task.CompletedTask;
     }
 

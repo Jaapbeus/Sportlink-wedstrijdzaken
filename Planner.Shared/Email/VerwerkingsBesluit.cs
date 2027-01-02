@@ -48,7 +48,17 @@ public static class VerwerkingsBesluitRegels
     /// <summary>Neemt het volledige idempotentiebesluit uit een tier-neutrale rijstand.</summary>
     public static VerwerkingsBesluit Bepaal(bool antwoordVerstuurd, string status,
         bool verzendPogingOnbeslist, int pogingen) =>
-        BepaalVoorBestaandeRij(IsDefinitief(antwoordVerstuurd, status), verzendPogingOnbeslist, pogingen);
+        BepaalVoorBestaandeRij(
+            IsDefinitief(antwoordVerstuurd, status) && !IsAlleenGeregistreerd(antwoordVerstuurd, status, pogingen),
+            verzendPogingOnbeslist, pogingen);
+
+    /// <summary>
+    /// Een rij die alleen bestaat omdat het bericht in de eerste fase afviel (#2107, <see cref="AfvalReden"/>):
+    /// <c>BuitenScope</c> met nul pogingen. Het bericht is nooit verwerkt, dus zet iemand het weer op ongelezen
+    /// en valt het dan niet meer af, dan wordt het alsnog gewoon verwerkt.
+    /// </summary>
+    public static bool IsAlleenGeregistreerd(bool antwoordVerstuurd, string status, int pogingen) =>
+        !antwoordVerstuurd && pogingen == 0 && status == nameof(EmailStatus.BuitenScope);
 
     /// <summary>Besluit voor een bericht waarvan al een verwerkingsrij bestaat.</summary>
     public static VerwerkingsBesluit BepaalVoorBestaandeRij(bool isDefinitief, bool verzendPogingOnbeslist, int pogingen)

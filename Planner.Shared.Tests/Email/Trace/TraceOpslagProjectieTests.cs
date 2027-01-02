@@ -181,6 +181,65 @@ public class TraceOpslagProjectieTests
         TraceOpslagProjectie.ToegestaneSleutels("onbekend").Should().BeEmpty();
     }
 
+    // #2107: een nieuwe stapcode zonder allowlist-regel verdwijnt stil bij opslag.
+    [Fact]
+    public void ElkeStapcode_StaatOpDeAllowlist()
+    {
+        var codes = typeof(TraceCodes)
+            .GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+            .Where(f => f.IsLiteral)
+            .Select(f => (string)f.GetRawConstantValue()!);
+
+        TraceOpslagProjectie.ToegestaneStappen.Should().BeEquivalentTo(codes);
+    }
+
+    [Theory]
+    [InlineData("1", true, "Eigen team afgeleid")]
+    [InlineData("meer", false, "Afzender begeleidt meerdere teams, niets gekozen")]
+    [InlineData("0", false, "Afzender niet gevonden in de begeleiding")]
+    [InlineData("1", false, "Eén team, maar niet herkend")]
+    public void BegeleidingAfzender_BlijftBewaard_EnHetOordeelVerandertNiet(string aantal, bool afgeleid, string uitkomst)
+    {
+        var trace = Basis()
+            .BegeleidingAfzender(aantal, afgeleid, afgeleid ? ZekerheidsNiveau.Zeker : ZekerheidsNiveau.Onzeker, afwijktVanGenoemdTeam: true)
+            .Bouw();
+
+        var opslag = trace.VoorOpslag();
+
+        var stap = opslag.Stappen.Single(s => s.Code == TraceCodes.BegeleidingAfzender);
+        stap.Uitkomst.Should().Be(uitkomst);
+        stap.Details["aantalTeams"].Should().Be(aantal);
+        stap.Details["afzenderBegeleidtAnderTeam"].Should().Be("ja");
+        stap.Details.ContainsKey("bron").Should().Be(aantal == "meer");
+        opslag.Oordeel.IsZeker.Should().Be(trace.Oordeel.IsZeker);
+        opslag.Oordeel.Redenen.Should().Equal(trace.Oordeel.Redenen);
+    }
+
+    [Theory]
+    [InlineData("proefverwerking door een beheerder")]
+    [InlineData("antwoordadres wijkt af van afzender")]
+    public void BegeleidingAfzenderOvergeslagen_BewaartDeVasteReden(string reden)
+    {
+        var opslag = Basis().BegeleidingAfzenderOvergeslagen(reden).Bouw().VoorOpslag();
+
+        var stap = opslag.Stappen.Single(s => s.Code == TraceCodes.BegeleidingAfzender);
+        stap.Uitkomst.Should().Be("Overgeslagen");
+        stap.Details["reden"].Should().Be(reden);
+    }
+
+    [Theory]
+    [InlineData(Planner.Shared.Email.AntwoordLimiet.RedenConversatieLimiet)]
+    [InlineData(Planner.Shared.Email.AntwoordLimiet.RedenBevestigingOpAntwoord)]
+    [InlineData(Planner.Shared.Email.AutomatischeAfzenderHerkenning.Reden)]
+    [InlineData(Planner.Shared.Email.AfgevallenBericht.UitgeslotenAdresTekst)]
+    [InlineData(EmailTraceOpslag.BuitenScopeReden)]
+    public void VasteRedenInDeTak_BlijftBewaard(string reden)
+    {
+        var trace = EmailTraceOpslag.BouwKorteTrace("BeschikbaarheidCheck", null, null, 0, null, reden);
+
+        trace.VoorOpslag().Stappen.Single(s => s.Code == TraceCodes.Tak).Details["reden"].Should().Be(reden);
+    }
+
     [Fact]
     public void Vormkenmerk_BevatGeenTekst()
     {

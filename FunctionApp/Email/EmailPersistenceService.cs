@@ -42,6 +42,9 @@ internal interface IEmailPersistenceService : IReplyPersistentie
 
     /// <summary>Slaat de PII-arme beslissingstrace van een verwerking idempotent op (#1568, deel B).</summary>
     Task UpsertTraceAsync(int verwerkingId, string verzoekType, BeslissingsTrace trace, string appVersie);
+
+    /// <summary>Legt een in fase 1 afgevallen bericht vast, met zijn korte trace (#2107).</summary>
+    Task RegistreerAfgevallenAsync(AfgevallenBericht bericht, string appVersie);
     string ResolveClubCode();
 }
 
@@ -142,4 +145,13 @@ internal sealed class EmailPersistenceService : IEmailPersistenceService
     public Task UpsertTraceAsync(int verwerkingId, string verzoekType, BeslissingsTrace trace, string appVersie)
         => _repository.UpsertTraceAsync(
             EmailTraceRecord.Van(verwerkingId, ResolveClubCode(), verzoekType, trace, appVersie));
+
+    public async Task RegistreerAfgevallenAsync(AfgevallenBericht bericht, string appVersie)
+    {
+        var clubCode = ResolveClubCode();
+        var id = await _repository.RegistreerAfgevallenAsync(bericht, clubCode);
+        if (id is int verwerkingId)
+            await _repository.UpsertTraceAsync(
+                EmailTraceRecord.Van(verwerkingId, clubCode, bericht.VerzoekType, bericht.Trace, appVersie));
+    }
 }

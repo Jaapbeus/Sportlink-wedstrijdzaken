@@ -1,11 +1,12 @@
 using System.Text;
 using System.Text.RegularExpressions;
+using Planner.Shared.TeamResolution;
 
 namespace Planner.Shared.Email.Trace;
 
 /// <summary>
-/// De ene plek die bepaalt wat van een <see cref="BeslissingsTrace"/> PERMANENT wordt bewaard
-/// (<c>planner.EmailTrace</c>, #1568, Codex R1-F1). Een allowlist: per stapcode de toegestane
+/// De ene plek die bepaalt wat van een <see cref="BeslissingsTrace"/> wordt opgeslagen
+/// (<c>planner.EmailTrace</c>, #1568, Codex R1-F1; 30 dagen bewaard, <see cref="EmailBewaartermijn"/>, #2107). Een allowlist: per stapcode de toegestane
 /// detailsleutels, elk met een strikte waardevorm. Alles wat niet op de lijst staat, of niet in
 /// de verwachte vorm past, wordt bij opslag weggelaten — dus ook ruwe, door de AI uit de mail
 /// gehaalde tekst (teamschrijfwijzen, tegenstander). Daarvoor in de plaats komt een vormkenmerk
@@ -57,6 +58,15 @@ public static class TraceOpslagProjectie
         [TraceCodes.OpponentTeamHerkenning] = new(["Eigen team uit gevonden wedstrijd"], HerkenningUitkomst, Herkenningsdetails),
         [TraceCodes.TeamWissel] = new(["Team en tegenstander verwisseld"], Vast("Genoemd team was de tegenstander"),
             new Dictionary<string, Regex> { ["team"] = CanoniekeNaam, ["tegenstanderVorm"] = VormPatroon }),
+        [TraceCodes.BegeleidingAfzender] = new(["Eigen team via de afzender"],
+            Vast("Eigen team afgeleid", "Afzender begeleidt meerdere teams, niets gekozen",
+                "Afzender niet gevonden in de begeleiding", "Eén team, maar niet herkend", "Overgeslagen"),
+            new Dictionary<string, Regex>
+            {
+                [AfzenderTeamBepaling.AantalSleutel] = new("^(0|1|meer)$", RegexOptions.Compiled),
+                ["bron"] = Vast("MeerdereKandidaten"), [AfzenderTeamBepaling.AfwijkendTeamSleutel] = Vast(TraceBuilder.Ja),
+                ["reden"] = Vast(OvergeslagenAfzenderTeamBron.Proefverwerking.Reden, AfzenderTeamBepaling.RedenAntwoordadresWijktAf)
+            }),
         [TraceCodes.OpponentPad] = new(["Wedstrijd zoeken via tegenstander (#1139)"],
             Vast("Wedstrijd gevonden", "Geen wedstrijd gevonden"),
             new Dictionary<string, Regex>
@@ -70,7 +80,10 @@ public static class TraceOpslagProjectie
         [TraceCodes.Tak] = new(["Gekozen verwerkingstak"], new("^([A-Za-z_]{1,40}|Niet verwerkt door de planner)$", RegexOptions.Compiled),
             new Dictionary<string, Regex>
             {
-                ["plannerResponseVlag"] = Woord, ["reden"] = Vast(EmailTraceOpslag.BuitenScopeReden)
+                ["plannerResponseVlag"] = Woord,
+                ["reden"] = Vast(EmailTraceOpslag.BuitenScopeReden, AntwoordLimiet.RedenConversatieLimiet,
+                    AntwoordLimiet.RedenBevestigingOpAntwoord, AutomatischeAfzenderHerkenning.Reden,
+                    AfgevallenBericht.UitgeslotenAdresTekst)
             }),
         [TraceCodes.HerplanUitkomst] = new(["Herplanverzoek: wedstrijd en datum"],
             Vast("Geen wedstrijd gevonden voor team en datum", "Team of datum ontbreekt voor het herplanverzoek", "Wedstrijd gevonden", "Meerdere wedstrijden komen in aanmerking"),

@@ -144,6 +144,14 @@ internal sealed class RecordingEmailPersistenceService : IEmailPersistenceServic
         return Task.CompletedTask;
     }
 
+    public List<AfgevallenBericht> Afgevallen { get; } = new();
+
+    public Task RegistreerAfgevallenAsync(AfgevallenBericht bericht, string appVersie)
+    {
+        Afgevallen.Add(bericht);
+        return Task.CompletedTask;
+    }
+
     public Task<List<ClassificatieCorrectieVoorbeeld>> HaalLeermomentVoorbeeldenOpAsync(ILogger log)
         => Task.FromResult(new List<ClassificatieCorrectieVoorbeeld>());
 

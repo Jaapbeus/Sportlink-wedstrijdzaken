@@ -73,7 +73,9 @@ internal static class SqlEmailPersistenceRepository
         await conn.OpenAsync();
         await using var cmd = new NpgsqlCommand(@"
             UPDATE planner.emailverwerking
-            SET pogingen = pogingen + 1, mta_modified = NOW()
+            SET pogingen = pogingen + 1, mta_modified = NOW(),
+                -- Alleen geregistreerd en nu toch in verwerking (#2107): niet meer definitief.
+                status = CASE WHEN status = 'BuitenScope' AND pogingen = 0 THEN 'Ontvangen' ELSE status END
             WHERE id = @id", conn);
         cmd.Parameters.AddWithValue("id", verwerkingId);
         await cmd.ExecuteNonQueryAsync();

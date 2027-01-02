@@ -29,6 +29,12 @@ internal interface IEmailPersistenceRepository
 {
     Task<HashSet<string>> GetExcludedEmailAddressesAsync(string clubCode);
     Task<EmailVerwerkingStand?> HaalVerwerkingStandOpAsync(string messageId);
+
+    /// <summary>
+    /// Legt een afgevallen bericht vast (#2107), idempotent op MessageId. <c>null</c> als er niets is geschreven
+    /// omdat de bestaande rij al beantwoord of afgerond is (of van een andere club is).
+    /// </summary>
+    Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode);
     Task<int> InsertEmailVerwerkingAsync(InkomendBericht email);
     Task VerhoogPogingenAsync(int verwerkingId);
     Task UpdateStatusAsync(int verwerkingId, EmailStatus status, string? geextraheerdeData);
@@ -157,18 +163,23 @@ internal sealed class SqlEmailPersistenceRepository : IEmailPersistenceRepositor
         await conn.OpenAsync();
         using var cmd = new SqlCommand(@"
             UPDATE [planner].[EmailVerwerking]
-            SET [Pogingen] = [Pogingen] + 1, [mta_modified] = GETUTCDATE()
+            SET [Pogingen] = [Pogingen] + 1, [mta_modified] = GETUTCDATE(),
+                -- Alleen geregistreerd en nu toch in verwerking (#2107): niet meer definitief.
+                [Status] = CASE WHEN [Status] = 'BuitenScope' AND [Pogingen] = 0 THEN 'Ontvangen' ELSE [Status] END
             WHERE [Id] = @Id", conn);
         cmd.Parameters.AddWithValue("@Id", verwerkingId);
         await cmd.ExecuteNonQueryAsync();
     }
 
+    public Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode)
+        => AfgevallenBerichtOpslag.RegistreerAsync(Cs, clubCode, bericht);
+
     /// <summary>
     /// Audit-trail voor een handmatige teambegeleiding-doorstuur (#765). Een door de beheerder
     /// ingetypt ontvangersadres is een nieuw persoonsgegeven; door deze rij in dezelfde tabel als
     /// de e-mailpipeline te zetten (synthetische <c>MessageId</c>, kolom is <c>NOT NULL UNIQUE</c>)
-    /// verschijnt de verzending in de bestaande Email-log-pagina én erft ze automatisch de
-    /// 30-dagen-anonimisering van <c>sp_CleanupEmailVerwerking</c> — geen aparte bewaartermijn nodig.
+    /// verschijnt de verzending in de bestaande Email-log-pagina én wordt ze met die tabel na 30 dagen
+    /// verwijderd door <c>sp_CleanupEmailVerwerking</c> — geen aparte bewaartermijn nodig.
     /// </summary>
     public async Task InsertTeambegeleidingDoorsturenAuditAsync(
         string teamNaam, string aanvragerEmail, string ontvangersRegel, string clubCode)

@@ -47,7 +47,8 @@ internal sealed class EmailVerwerkerPoort(
 
     public Task<List<InkomendBericht>> PreFilterAsync(
         List<InkomendBericht> emails, string eigenMailbox, IReadOnlySet<string> uitgeslotenCache)
-        => _batchFilter.PreFilterVoorClassificatieAsync(emails, eigenMailbox, uitgeslotenCache, graph, log);
+        => _batchFilter.PreFilterVoorClassificatieAsync(emails, eigenMailbox, uitgeslotenCache, graph, log,
+            (email, reden) => RegistreerAfgevallenAsync(email, reden, null));
 
     public List<InkomendBericht> FilterUitgesloten(List<InkomendBericht> emails, IReadOnlySet<string> uitgeslotenAdressen)
         => _batchFilter.FilterUitgeslotenAdressen(emails, uitgeslotenAdressen);
@@ -94,6 +95,13 @@ internal sealed class EmailVerwerkerPoort(
 
     public Task LabelBuitenScopeAsync(List<(InkomendBericht Email, BerichtClassificatie Classificatie)> classificaties)
         => _batchFilter.LabelBuitenScopeAsync(classificaties, graph, log);
+
+    // Fase 1: de database is al gewekt en de instellingen zijn geladen door HaalFewShotVoorbeeldenOpAsync.
+    public Task RegistreerAfgevallenAsync(InkomendBericht email, AfvalReden reden, BerichtClassificatie? classificatie)
+        => AfgevallenBerichtOpslag.RegistreerAsync(
+            cs, PostgresClubScope.Primary,
+            AfgevallenBericht.Van(email, email.ConversationId, email.Body, reden, classificatie),
+            typeof(EmailVerwerkerPoort).Assembly);
 
     public Task WachtOpDatabaseAsync() => PostgresSystemUtilities.WaitForDatabaseAsync(log);
 

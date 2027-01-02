@@ -93,6 +93,17 @@ internal sealed class FakeEmailPersistenceRepository : IEmailPersistenceReposito
 
     public Task UpdateReplyStatusAsync(int verwerkingId, bool isReply, int replyOpVerwerkingId) => throw new NotImplementedException();
 
+    public List<(AfgevallenBericht Bericht, string ClubCode)> Afgevallen { get; } = new();
+
+    /// <summary>Id dat de registratie teruggeeft; <c>null</c> = niets geschreven (rij al afgerond).</summary>
+    public int? AfgevallenId { get; set; } = 7;
+
+    public Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode)
+    {
+        Afgevallen.Add((bericht, clubCode));
+        return Task.FromResult(AfgevallenId);
+    }
+
     public List<EmailTraceRecord> Traces { get; } = new();
 
     public Task UpsertTraceAsync(EmailTraceRecord record)
