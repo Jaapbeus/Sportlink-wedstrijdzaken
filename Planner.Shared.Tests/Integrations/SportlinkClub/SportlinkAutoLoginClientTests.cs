@@ -104,7 +104,7 @@ public sealed class SportlinkAutoLoginClientTests
         var matchCalls = 0;
         var http = new RecordingHandler((request, _) =>
         {
-            if (request.RequestUri!.Host == "club.sportlink.com")
+            if (request.RequestUri!.Host == "clubweb.sportlink.com")
             {
                 matchCalls++;
                 authorizationValues.Add(request.Headers.Authorization?.Parameter);
@@ -135,7 +135,7 @@ public sealed class SportlinkAutoLoginClientTests
         var downstreamCalls = 0;
         var http = new RecordingHandler((request, _) =>
         {
-            if (request.RequestUri!.Host == "club.sportlink.com") downstreamCalls++;
+            if (request.RequestUri!.Host == "clubweb.sportlink.com") downstreamCalls++;
             return Task.FromResult(Json(ClubMatchBody));
         });
         var sut = CreateClient(store, provider, http);

@@ -690,7 +690,7 @@ Een wachtwoord, token of sleutel is gevonden in code of git-geschiedenis.
    |---|---|
    | GitHub PAT | github.com → Settings → Developer settings → Personal access tokens |
    | Azure credentials | Azure Portal → App registrations of Key Vault |
-   | Sportlink wachtwoord | club.sportlink.com → Accountinstellingen |
+   | Sportlink wachtwoord | clubweb.sportlink.com → Accountinstellingen |
    | Database wachtwoord (Postgres-tier) | Dashboard van je provider (bijv. Supabase → Project Settings → Database → Reset database password). Werk daarna **zowel** het GitHub Secret `POSTGRES_CONNECTION_STRING` **als** de gelijknamige Function App-instelling bij |
 | Database wachtwoord (SQL Server-tier) | SQL Server Management Studio → Security → Logins; daarna het Secret `SQL_CONNECTION_STRING` en de Function App-instelling `SqlConnectionString` bijwerken |
    | 1Password TOTP-seed | Verwijder en herregistreer 2FA in de betreffende applicatie |

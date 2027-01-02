@@ -1864,7 +1864,7 @@
           },
           "SportlinkExtensionEnabled": {
             "type": "boolean",
-            "description": "Schakelaar voor de Sportlink Web Extension (epic #986, issue #988) — schrijft\nwedstrijdwijzigingen terug naar club.sportlink.com op naam van een rol-gebonden\nSportlink-serviceaccount. Standaard uit.\n",
+            "description": "Schakelaar voor de Sportlink Web Extension (epic #986, issue #988) — schrijft\nwedstrijdwijzigingen terug naar clubweb.sportlink.com op naam van een rol-gebonden\nSportlink-serviceaccount. Standaard uit.\n",
             "default": false
           },
           "fetchScheduleLeesbaar": {
@@ -5169,7 +5169,7 @@
         "properties": {
           "csvContent": {
             "type": "string",
-            "description": "Volledige inhoud van de CSV-export uit club.sportlink.com. Wordt in-memory verwerkt\nen nooit opgeslagen (AVG).\n"
+            "description": "Volledige inhoud van de CSV-export uit clubweb.sportlink.com. Wordt in-memory verwerkt\nen nooit opgeslagen (AVG).\n"
           },
           "bestandsnaam": {
             "type": "string",
@@ -7286,7 +7286,7 @@
         ],
         "operationId": "getSportlinkPublicMatchId",
         "summary": "PublicMatchId opzoeken voor de deep-link-knop (#989, epic",
-        "description": "Lichtgewicht variant van `/sportlink/match/{wedstrijdcode}`: zoekt uitsluitend het\n`PublicMatchId` op (gecached, zie `public.sportlinkpublicmatchidcache`; reverse-lookup bij\nSportlink zelf bij een cache-miss — #987/#1016) zonder de volledige `Match`-aanroep bij\nSportlink te doen. Gebruikt door de \"Open in Sportlink\"-knop in Dagplanning om\n`https://club.sportlink.com/competition-affairs/match-details/{PublicMatchId}` te openen.\nVereist sinds #1400 alleen `admin` óf `user` (voorheen uitsluitend `Wedstrijdzaken`/`admin`).\n",
+        "description": "Lichtgewicht variant van `/sportlink/match/{wedstrijdcode}`: zoekt uitsluitend het\n`PublicMatchId` op (gecached, zie `public.sportlinkpublicmatchidcache`; reverse-lookup bij\nSportlink zelf bij een cache-miss — #987/#1016) zonder de volledige `Match`-aanroep bij\nSportlink te doen. Gebruikt door de \"Open in Sportlink\"-knop in Dagplanning om\n`https://clubweb.sportlink.com/competition-affairs/match-details/{PublicMatchId}` te openen.\nVereist sinds #1400 alleen `admin` óf `user` (voorheen uitsluitend `Wedstrijdzaken`/`admin`).\n",
         "security": [
           {
             "easyAuth": []
@@ -13754,7 +13754,7 @@
         ],
         "operationId": "importTeambegeleiding",
         "summary": "Teambegeleiding importeren uit CSV",
-        "description": "Importeert begeleidersgegevens uit een CSV-export van club.sportlink.com naar\n`avg.Teambegeleiding`. De bestaande rijen van de betrokken club worden vervangen: een\nclub-scoped DELETE (nooit een TRUNCATE, dat zou andere clubs' rijen ook wissen), gevolgd\ndoor de nieuwe rijen en de audit-regel in `avg.ImportLog` — allemaal in één transactie met\nrollback bij elke fout (#1131/#1132). Kolomlengtes worden vóórdat er iets destructiefs\ngebeurt gevalideerd; een overtreding levert een `400` op en laat de vorige import ongemoeid.\nDe Postgres-tier serialiseert bovendien vervangingen per club (`pg_advisory_xact_lock`), zodat\ntwee gelijktijdige imports voor dezelfde club nooit tot een vereniging van beide batches\nkunnen leiden.\n\n**AVG:** de CSV-inhoud wordt in-memory verwerkt en nooit op schijf opgeslagen. De audit-regel\nin `avg.ImportLog` bevat alleen metadata (aantal rijen, bestandsnaam, duur) — geen\npersoonsgegevens.\n",
+        "description": "Importeert begeleidersgegevens uit een CSV-export van clubweb.sportlink.com naar\n`avg.Teambegeleiding`. De bestaande rijen van de betrokken club worden vervangen: een\nclub-scoped DELETE (nooit een TRUNCATE, dat zou andere clubs' rijen ook wissen), gevolgd\ndoor de nieuwe rijen en de audit-regel in `avg.ImportLog` — allemaal in één transactie met\nrollback bij elke fout (#1131/#1132). Kolomlengtes worden vóórdat er iets destructiefs\ngebeurt gevalideerd; een overtreding levert een `400` op en laat de vorige import ongemoeid.\nDe Postgres-tier serialiseert bovendien vervangingen per club (`pg_advisory_xact_lock`), zodat\ntwee gelijktijdige imports voor dezelfde club nooit tot een vereniging van beide batches\nkunnen leiden.\n\n**AVG:** de CSV-inhoud wordt in-memory verwerkt en nooit op schijf opgeslagen. De audit-regel\nin `avg.ImportLog` bevat alleen metadata (aantal rijen, bestandsnaam, duur) — geen\npersoonsgegevens.\n",
         "security": [
           {
             "easyAuth": []

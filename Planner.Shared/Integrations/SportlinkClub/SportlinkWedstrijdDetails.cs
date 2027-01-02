@@ -20,13 +20,13 @@ internal sealed class SportlinkWedstrijdDetails
         _uitvoerder = uitvoerder;
     }
 
-    private const string UpdateMatchDressingRoomsEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/UpdateMatchDressingRooms";
+    private const string UpdateMatchDressingRoomsEndpoint = ApiBasis + "competition/match/UpdateMatchDressingRooms";
 
     // Live vastgesteld (2026-09-06, netwerktrace door de eigenaar, #1047): Sportlinks eigen UI
     // roept voor een veldwijziging niet "UpdateMatchField" aan (dat endpoint bestaat niet — gaf
     // HTTP 602 "no valid entity key found") maar "UpdateMatchDetails", met het VOLLEDIGE
     // wedstrijdrecord als payload. Zie UpdateFieldAsync/PutMatchDetailsAsync hieronder.
-    private const string UpdateMatchDetailsEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/UpdateMatchDetails";
+    private const string UpdateMatchDetailsEndpoint = ApiBasis + "competition/match/UpdateMatchDetails";
 
     // #995: idem, maar voor het datum/tijd/accommodatie-wijzigingsverzoek — hier bovendien de enige
     // mutatie die een ECHTE tegenstander raakt (Sportlink stuurt bij bevestiging een goedkeurings-

@@ -153,9 +153,9 @@ public class OefenwedstrijdFormulierStateTests
     public void SportlinkWedstrijdUrl_VerwijstNaarDeWedstrijddetailsEnMaaktDeIdVeilig()
     {
         OefenwedstrijdFormulierState.SportlinkWedstrijdUrl("abc123")
-            .Should().Be("https://club.sportlink.com/competition-affairs/match-details/abc123");
+            .Should().Be("https://clubweb.sportlink.com/competition-affairs/match-details/abc123");
         OefenwedstrijdFormulierState.SportlinkWedstrijdUrl("a/b?c")
-            .Should().Be("https://club.sportlink.com/competition-affairs/match-details/a%2Fb%3Fc");
+            .Should().Be("https://clubweb.sportlink.com/competition-affairs/match-details/a%2Fb%3Fc");
     }
 
     [Fact]

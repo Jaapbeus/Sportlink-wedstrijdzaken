@@ -19,12 +19,12 @@ internal sealed class SportlinkWedstrijdLezer
         _logger = transport.Logger;
     }
 
-    private const string MatchProgramOverviewEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/MatchProgramOverview";
+    private const string MatchProgramOverviewEndpoint = ApiBasis + "competition/match/MatchProgramOverview";
 
     private const string FacilityOccupationEndpoint =
-        "https://club.sportlink.com/navajo/entity/common/clubweb/competition/facilityoccupation/FacilityOccupation";
+        ApiBasis + "competition/facilityoccupation/FacilityOccupation";
 
-    private const string MatchChangeRequestsEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/changerequest/MatchChangeRequests";
+    private const string MatchChangeRequestsEndpoint = ApiBasis + "competition/match/changerequest/MatchChangeRequests";
 
     public async Task<SportlinkClubResponse<SportlinkMatch>> GetMatchAsync(
         string functioneleRol,
