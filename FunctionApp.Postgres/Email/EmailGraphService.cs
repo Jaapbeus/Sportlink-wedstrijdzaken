@@ -71,68 +71,20 @@ public sealed class EmailGraphService : IEmailGraphService
         EmailInboxMetadata.LeesOngelezenAantal((await _graphClient.Users[_mailbox].MailFolders["inbox"]
             .GetAsync(config => config.QueryParameters.Select = ["unreadItemCount"]))?.UnreadItemCount);
 
-    public async Task<List<InkomendBericht>> GetUnreadEmailsAsync()
-    {
-        var resultaat = new List<InkomendBericht>();
-
-        try
+    public Task<List<InkomendBericht>> GetUnreadEmailsAsync()
+        => SportlinkFunction.Email.GraphMailboxMutations.HaalOngelezenAsync(_graphClient, _logger, _mailbox, message => new InkomendBericht
         {
-            var messages = await _graphClient.Users[_mailbox]
-                .MailFolders["inbox"]
-                .Messages
-                .GetAsync(config =>
-                {
-                    // #2107: nooit een bericht van vóór de bewaartermijn — de rij die een tweede antwoord tegenhoudt is dan weg.
-                    config.QueryParameters.Filter = EmailBewaartermijn.OngelezenFilter(DateTime.UtcNow);
-                    config.QueryParameters.Top = 10;
-                    config.QueryParameters.Orderby = ["receivedDateTime"];
-                    config.QueryParameters.Select = ["id", "conversationId", "from", "subject", "receivedDateTime", "body", "internetMessageHeaders"];
-                });
-
-            if (messages?.Value is null)
-            {
-                _logger.LogInformation("Geen ongelezen emails gevonden in coordinator-mailbox");
-                return resultaat;
-            }
-
-            foreach (var message in messages.Value)
-            {
-                try
-                {
-                    var email = new InkomendBericht
-                    {
-                        MessageId = message.Id ?? "",
-                        ConversationId = message.ConversationId ?? "",
-                        Afzender = message.From?.EmailAddress?.Address ?? "",
-                        AfzenderNaam = message.From?.EmailAddress?.Name ?? "",
-                        Onderwerp = message.Subject ?? "",
-                        // .UtcDateTime (niet .DateTime): dat laatste geeft Kind=Unspecified en bij een
-                        // niet-nul offset de lokale tijd van die offset. Projectregel: UTC in de DB.
-                        OntvangstDatum = message.ReceivedDateTime?.UtcDateTime ?? DateTime.MinValue,
-                        Body = EmailSanitizer.StripHtml(message.Body?.Content ?? ""),
-                        InternetHeaders = [.. (message.InternetMessageHeaders ?? []).Select(h => new KeyValuePair<string, string>(h.Name ?? "", h.Value ?? ""))]
-                    };
-
-                    resultaat.Add(email);
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogWarning(ex, "Fout bij verwerken van email {MessageId}, wordt overgeslagen",
-                        message.Id);
-                }
-            }
-
-            _logger.LogInformation("{Aantal} ongelezen email(s) opgehaald uit coordinator-mailbox",
-                resultaat.Count);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogError(ex, "Fout bij ophalen van ongelezen emails uit coordinator-mailbox");
-            throw;
-        }
-
-        return resultaat;
-    }
+            MessageId = message.Id ?? "",
+            ConversationId = message.ConversationId ?? "",
+            Afzender = message.From?.EmailAddress?.Address ?? "",
+            AfzenderNaam = message.From?.EmailAddress?.Name ?? "",
+            Onderwerp = message.Subject ?? "",
+            // .UtcDateTime (niet .DateTime): dat laatste geeft Kind=Unspecified en bij een
+            // niet-nul offset de lokale tijd van die offset. Projectregel: UTC in de DB.
+            OntvangstDatum = message.ReceivedDateTime?.UtcDateTime ?? DateTime.MinValue,
+            Body = EmailSanitizer.StripHtml(message.Body?.Content ?? ""),
+            InternetHeaders = [.. (message.InternetMessageHeaders ?? []).Select(h => new KeyValuePair<string, string>(h.Name ?? "", h.Value ?? ""))]
+        });
 
     public Task SetCategoriesAsync(string messageId, params string[] categories)
         => SportlinkFunction.Email.GraphMailboxMutations.SetCategoriesAsync(

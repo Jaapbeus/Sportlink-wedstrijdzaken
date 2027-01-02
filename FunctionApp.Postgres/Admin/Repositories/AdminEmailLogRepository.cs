@@ -58,35 +58,24 @@ internal static class AdminEmailLogRepository
         if (!string.IsNullOrWhiteSpace(statusFilter))
             cmd.Parameters.AddWithValue("status", statusFilter);
 
-        await using var r = await cmd.ExecuteReaderAsync();
-        var list = new List<Dictionary<string, object?>>();
-        while (await r.ReadAsync())
-            list.Add(RepositoryRijMapper.LeesRij(r));
-        return list;
+        return await RepositoryRijMapper.LeesAlleAsync(cmd);
     }
 
     /// <summary>Eén verwerking van deze club met inhoud, of <c>null</c>.</summary>
-    internal static async Task<Dictionary<string, object?>?> GetDetailAsync(string clubCode, int id, string cs)
-    {
-        await using var conn = new NpgsqlConnection(cs);
-        await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand(
-            $"SELECT {DetailKolommen} FROM planner.emailverwerking v WHERE v.id = @id AND v.clubcode = @cc", conn);
-        cmd.Parameters.AddWithValue("id", id);
-        cmd.Parameters.AddWithValue("cc", clubCode);
-        await using var r = await cmd.ExecuteReaderAsync();
-        return await r.ReadAsync() ? RepositoryRijMapper.LeesRij(r) : null;
-    }
+    internal static Task<Dictionary<string, object?>?> GetDetailAsync(string clubCode, int id, string cs)
+        => ClubRijAsync($"SELECT {DetailKolommen} FROM planner.emailverwerking v WHERE v.id = @id AND v.clubcode = @cc",
+            clubCode, id, cs);
 
     /// <summary>Het Graph-bericht-id van één verwerking van deze club, of <c>null</c>.</summary>
     internal static async Task<string?> GetMessageIdAsync(string clubCode, int id, string cs)
+        => (await ClubRijAsync("SELECT messageid FROM planner.emailverwerking WHERE id = @id AND clubcode = @cc",
+            clubCode, id, cs))?["messageid"] as string;
+
+    private static async Task<Dictionary<string, object?>?> ClubRijAsync(string sql, string clubCode, int id, string cs)
     {
         await using var conn = new NpgsqlConnection(cs);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand(
-            "SELECT messageid FROM planner.emailverwerking WHERE id = @id AND clubcode = @cc", conn);
-        cmd.Parameters.AddWithValue("id", id);
-        cmd.Parameters.AddWithValue("cc", clubCode);
-        return await cmd.ExecuteScalarAsync() as string;
+        await using var cmd = new NpgsqlCommand(sql, conn) { Parameters = { new("id", id), new("cc", clubCode) } };
+        return (await RepositoryRijMapper.LeesAlleAsync(cmd)).FirstOrDefault();
     }
 }

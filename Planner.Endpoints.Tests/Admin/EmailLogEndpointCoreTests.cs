@@ -2,7 +2,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Primitives;
 using Planner.Endpoints.Admin;
+using Planner.Shared.Email.Trace;
 using Xunit;
 
 namespace Planner.Endpoints.Tests.Admin;
@@ -122,5 +124,32 @@ public sealed class EmailLogEndpointCoreTests
         });
         var filter = EmailLogEndpointCore.LeesFilter(query);
         Assert.Equal(new DateTime(2026, 11, dag, uur, minuut, 0, DateTimeKind.Utc), filter.Tot);
+    }
+
+    [Fact]
+    public async Task DetailAsync_ZonderRij_HaaltGeenTraceOp()
+    {
+        var traceGevraagd = false;
+
+        var resultaat = await EmailLogEndpointCore.DetailAsync(
+            () => Task.FromResult<Dictionary<string, object?>?>(null),
+            () => { traceGevraagd = true; return Task.FromResult<EmailTraceAntwoord?>(null); });
+
+        Assert.IsType<NotFoundObjectResult>(resultaat);
+        Assert.False(traceGevraagd);
+    }
+
+    [Fact]
+    public async Task LijstAsync_GeeftHetFilterDoorEnTeltDeRegels()
+    {
+        var query = new QueryCollection(new Dictionary<string, StringValues> { ["limit"] = "5", ["status"] = "Review" });
+        EmailLogEndpointCore.Filter? gezien = null;
+
+        var resultaat = await EmailLogEndpointCore.LijstAsync(query,
+            f => { gezien = f; return Task.FromResult(new List<Dictionary<string, object?>> { new() }); },
+            _ => Task.FromResult(new Dictionary<string, int> { ["Review"] = 7 }));
+
+        Assert.IsType<OkObjectResult>(resultaat);
+        Assert.Equal((5, "Review"), (gezien!.Limit, gezien.Status));
     }
 }
