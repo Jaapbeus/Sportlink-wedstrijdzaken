@@ -71,7 +71,7 @@ public class SportlinkKnoppenWeergaveTests
         await new SportlinkActieKolomState().OpenInSportlinkMetIdAsync("a/b?c", js);
 
         js.Aanroepen.Should().ContainSingle().Which.Should().Be(
-            ("blazorHelpers.openInNewTab", "https://club.sportlink.com/competition-affairs/match-details/a%2Fb%3Fc"));
+            ("blazorHelpers.openInNewTab", "https://clubweb.sportlink.com/competition-affairs/match-details/a%2Fb%3Fc"));
     }
 
     private sealed class VastleggendeJs : IJSRuntime

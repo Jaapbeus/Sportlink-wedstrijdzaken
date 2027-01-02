@@ -25,7 +25,7 @@ public sealed class SportlinkAutoLoginProviderTests
             {
                 var authorize = requests[0].Uri;
                 var state = HttpUtility.ParseQueryString(authorize.Query)["state"]!;
-                return Redirect($"https://club.sportlink.com/dashboard?code=fake-code&state={Uri.EscapeDataString(state)}&iss=https%3A%2F%2Fidm.sportlink.com%2Frealms%2Fsportlink");
+                return Redirect($"https://clubweb.sportlink.com/dashboard?code=fake-code&state={Uri.EscapeDataString(state)}&iss=https%3A%2F%2Fidm.sportlink.com%2Frealms%2Fsportlink");
             }
             return Json("""{"access_token":"access-test","refresh_token":"refresh-test","expires_in":300,"refresh_expires_in":36000}""");
         });
@@ -72,7 +72,7 @@ public sealed class SportlinkAutoLoginProviderTests
             {
                 otpBody = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
                 var state = HttpUtility.ParseQueryString(initialUri!.Query)["state"]!;
-                return Redirect($"https://club.sportlink.com/dashboard?code=otp-code&state={Uri.EscapeDataString(state)}");
+                return Redirect($"https://clubweb.sportlink.com/dashboard?code=otp-code&state={Uri.EscapeDataString(state)}");
             }
             return Json("""{"access_token":"a","refresh_token":"r","expires_in":30}""");
         });
@@ -108,7 +108,7 @@ public sealed class SportlinkAutoLoginProviderTests
             if (request.Method == HttpMethod.Get)
                 return Html("<form method='post' action='/realms/sportlink/login-actions/authenticate'><input name='username'><input type='password' name='password'><input name='login' type='submit' value='Sign in'></form>");
             if (request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal)) tokenRequests++;
-            return Redirect("https://club.sportlink.com/dashboard?code=secret-code&state=attacker-value");
+            return Redirect("https://clubweb.sportlink.com/dashboard?code=secret-code&state=attacker-value");
         });
 
         var error = await Assert.ThrowsAsync<SportlinkLoginException>(() => provider.LoginAsync(Credentials()));
@@ -214,7 +214,7 @@ public sealed class SportlinkAutoLoginProviderTests
             }
             if (request.RequestUri!.AbsolutePath.EndsWith("/token", StringComparison.Ordinal)) tokenRequests++;
             var state = HttpUtility.ParseQueryString(initial)["state"]!;
-            return Redirect($"https://userinfo@club.sportlink.com/dashboard?code=fake&state={Uri.EscapeDataString(state)}");
+            return Redirect($"https://userinfo@clubweb.sportlink.com/dashboard?code=fake&state={Uri.EscapeDataString(state)}");
         });
 
         var error = await Assert.ThrowsAsync<SportlinkLoginException>(() => provider.LoginAsync(Credentials()));

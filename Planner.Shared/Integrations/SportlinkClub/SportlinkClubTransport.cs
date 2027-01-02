@@ -24,7 +24,7 @@ internal sealed class SportlinkClubTransport
     internal Task<SportlinkClubCallStatus> VerversTokenAsync(string functioneleRol, CancellationToken cancellationToken)
         => _tokens.VerversTokenAsync(functioneleRol, cancellationToken);
 
-    private const string MatchEndpoint = "https://club.sportlink.com/navajo/entity/common/clubweb/competition/match/Match";
+    private const string MatchEndpoint = ApiBasis + "competition/match/Match";
 
     /// <summary>
     /// De ene GET tegen <c>competition/match/Match</c> — <c>FetchMatchRawJsonAsync</c>,

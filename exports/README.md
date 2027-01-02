@@ -35,7 +35,7 @@ WHERE  Team      = @team
 
 #### Handmatig downloaden (universeel, werkt voor alle clubs)
 
-1. Ga naar [club.sportlink.com](https://club.sportlink.com) en log in met je verenigingsaccount
+1. Ga naar [clubweb.sportlink.com](https://clubweb.sportlink.com) en log in met je verenigingsaccount
 2. Navigeer naar **Personen**
 3. Kies **Teams**
 4. Klik bij **Bondsteam** op **alles selecteren** — zonder deze stap komen ook lokale (niet-bonds)teams in de export
