@@ -48,8 +48,11 @@ public sealed class EmailApiClient
             ? waarde.ToString("yyyy-MM-dd")
             : waarde.ToUniversalTime().ToString("O");
 
-    public async Task<ApiResult<EmailTraceDto>> GetEmailTraceAsync(int verwerkingId)
-        => await _t.GetAsync<EmailTraceDto>($"api/beheer/email-log/{verwerkingId}/trace");
+    public async Task<ApiResult<EmailLogDetailDto>> GetEmailLogDetailAsync(int verwerkingId)
+        => await _t.GetAsync<EmailLogDetailDto>($"api/beheer/email-log/{verwerkingId}");
+
+    public async Task<ApiResult<EmailOutlookLinkDto>> GetEmailOutlookLinkAsync(int verwerkingId)
+        => await _t.GetAsync<EmailOutlookLinkDto>($"api/beheer/email-log/{verwerkingId}/outlook-link");
 
     // ── Email tester ──
 

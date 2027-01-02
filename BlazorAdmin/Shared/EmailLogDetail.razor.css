@@ -1,0 +1,7 @@
+/* Mailinhoud als platte tekst: regeleinden behouden, lange regels afbreken. */
+.emaillog-tekst {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    max-height: 24rem;
+    overflow-y: auto;
+}

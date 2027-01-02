@@ -15,7 +15,7 @@ public static class EmailLogFilter
         ("24u", "Laatste 24 uur"),
         ("7d", "Laatste 7 dagen"),
         ("30d", "Laatste 30 dagen"),
-        ("alles", "Alles (maximaal 200 regels)")
+        ("alles", "Alles dat bewaard is (maximaal 200 regels)")
     };
 
     /// <summary>Statuskeuzes (waarde zoals de server hem kent, label). Lege waarde = alle statussen.</summary>
@@ -26,7 +26,10 @@ public static class EmailLogFilter
         ("AntwoordVerstuurd", "Antwoord verstuurd"),
         ("GeenAntwoordNodig", "Handmatige planning (geen antwoord)"),
         ("Fout", "Fout"),
-        ("BuitenScope", "Buiten scope")
+        ("BuitenScope", "Niet verwerkt (buiten scope, automatisch of uitgesloten)"),
+        ("Ontvangen", "Ontvangen (nog niet afgerond)"),
+        ("Geclassificeerd", "Geclassificeerd (nog niet afgerond)"),
+        ("Verwerkt", "Verwerkt (nog niet afgerond)")
     };
 
     /// <summary>
