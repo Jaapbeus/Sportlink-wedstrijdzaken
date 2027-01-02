@@ -5,12 +5,6 @@
     "location": {
       "value": "westeurope"
     },
-    "functionAppName": {
-      "value": "func-<clubcode>-sportlink"
-    },
-    "appServicePlanName": {
-      "value": "WestEuropeLinuxDynamicPlan"
-    },
     "storageAccountName": {
       "value": "st<clubcode>sportlink"
     },
