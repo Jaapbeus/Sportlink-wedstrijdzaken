@@ -7,6 +7,7 @@ using FunctionApp.Postgres.Planner;
 using FunctionApp.Postgres.TeamResolution;
 using Planner.Endpoints.Email;
 using Planner.Shared.Email;
+using Planner.Shared.Email.Trace;
 using Planner.Shared.TeamResolution;
 
 namespace FunctionApp.Postgres.Email;
@@ -101,7 +102,7 @@ internal sealed class EmailVerwerkerPoort(
         => AfgevallenBerichtOpslag.RegistreerAsync(
             cs, PostgresClubScope.Primary,
             AfgevallenBericht.Van(email, email.ConversationId, email.Body, reden, classificatie),
-            typeof(EmailVerwerkerPoort).Assembly);
+            EmailTraceRecord.VersieVan(typeof(EmailVerwerkerPoort).Assembly));
 
     public Task WachtOpDatabaseAsync() => PostgresSystemUtilities.WaitForDatabaseAsync(log);
 

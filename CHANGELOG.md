@@ -24,7 +24,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ### Changed
 - **Bewaartermijn e-mail: na 30 dagen wordt alles verwijderd** — bericht, beslissingstrace en reply-leermomenten. De anonimiseringsfase en de permanente trace zijn vervallen; de opruiming draait dagelijks in plaats van wekelijks. Ook rijen van handmatig doorgestuurde teamcontactvragen verdwijnen na 30 dagen (#2107).
-- Gevolg van die termijn: replyherkenning, de antwoordlimiet per gesprek en het leren van replies kijken hoogstens 30 dagen terug. Ongelezen mail van ouder dan 30 dagen wordt niet meer opgehaald of beantwoord (#2107).
+- Gevolg van die termijn: replyherkenning, de antwoordlimiet per gesprek en het leren van replies kijken hoogstens 30 dagen terug. Ongelezen mail van ouder dan 29 dagen (één dag korter dan de bewaartermijn) wordt niet meer opgehaald of beantwoord; een bestaande verwerking wordt exclusief geclaimd, zodat twee gelijktijdige runs niet allebei doorgaan (#2107).
 - Het e-maillog toont beheerders afzender, onderwerp en ontvanger volledig, in plaats van gemaskeerd (#2107).
 
 ### Fixed

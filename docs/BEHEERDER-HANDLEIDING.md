@@ -1820,7 +1820,7 @@ Met **Details** ziet u:
 > een verwerkersovereenkomst heeft.
 
 **Alles wordt na 30 dagen verwijderd**: bericht, trace en leermomenten uit replies. Een antwoord van een
-afzender dat later dan 30 dagen binnenkomt, wordt als nieuw bericht behandeld. Ongelezen mail van ouder dan 30
+afzender dat later dan 30 dagen binnenkomt, wordt als nieuw bericht behandeld. Ongelezen mail van ouder dan 29
 dagen wordt niet verwerkt.
 
 Na drie mislukte verwerkingspogingen krijgt een bericht de status **Fout** en het Outlook-label

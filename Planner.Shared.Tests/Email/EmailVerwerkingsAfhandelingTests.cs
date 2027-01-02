@@ -35,7 +35,15 @@ public class EmailVerwerkingsAfhandelingTests
 
         public bool IsGelijktijdigeRegistratie(Exception ex) => ex is GelijktijdigException;
 
-        public Task VerhoogPogingenAsync(int verwerkingId) { Aanroepen.Add($"verhoog:{verwerkingId}"); return Task.CompletedTask; }
+        public bool ClaimGaatVerloren { get; set; }
+        public (int Pogingen, string Status) Geclaimd { get; private set; }
+
+        public Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus)
+        {
+            Aanroepen.Add($"verhoog:{verwerkingId}");
+            Geclaimd = (gelezenPogingen, gelezenStatus);
+            return Task.FromResult(!ClaimGaatVerloren);
+        }
 
         public Task UpdateFoutAsync(int verwerkingId, string foutMelding)
         {
@@ -107,7 +115,7 @@ public class EmailVerwerkingsAfhandelingTests
         public Task<EmailVerwerkingStandInfo?> HaalStandOpAsync() => Task.FromResult<EmailVerwerkingStandInfo?>(null);
         public Task<int> RegistreerNieuweVerwerkingAsync() => throw new TimeoutException();
         public bool IsGelijktijdigeRegistratie(Exception ex) => false;
-        public Task VerhoogPogingenAsync(int verwerkingId) => Task.CompletedTask;
+        public Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus) => Task.FromResult(true);
         public Task UpdateFoutAsync(int verwerkingId, string foutMelding) => Task.CompletedTask;
         public Task ZetOpReviewAsync(int verwerkingId) => Task.CompletedTask;
     }
@@ -206,6 +214,43 @@ public class EmailVerwerkingsAfhandelingTests
         await EmailVerwerkingsAfhandeling.BepaalVerwerkingIdAsync(MessageId, opslag, mailbox, NullLogger.Instance);
 
         mailbox.Aanroepen.Should().Equal($"gelezen:{MessageId}");
+    }
+
+    [Fact]
+    public async Task BepaalVerwerkingId_ClaimGewonnen_GeeftIdEnClaimtOpDeGelezenStand()
+    {
+        var opslag = new OpnemendeOpslag { Stand = Stand(VerwerkingsBesluit.HerhaalVerwerking, pogingen: 2) };
+
+        var id = await EmailVerwerkingsAfhandeling.BepaalVerwerkingIdAsync(
+            MessageId, opslag, new OpnemendeMailbox(), NullLogger.Instance);
+
+        id.Should().Be(42);
+        opslag.Geclaimd.Should().Be((2, "Fout"));
+    }
+
+    [Fact]
+    public async Task BepaalVerwerkingId_ClaimVerloren_StoptZonderStatusLabelOfLeesstatus()
+    {
+        var opslag = new OpnemendeOpslag { Stand = Stand(VerwerkingsBesluit.HerhaalVerwerking), ClaimGaatVerloren = true };
+        var mailbox = new OpnemendeMailbox();
+
+        var id = await EmailVerwerkingsAfhandeling.BepaalVerwerkingIdAsync(MessageId, opslag, mailbox, NullLogger.Instance);
+
+        id.Should().BeNull();
+        opslag.Aanroepen.Should().Equal("verhoog:42");
+        mailbox.Aanroepen.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task RegistreerClassificatieFout_ClaimVerloren_LegtGeenFoutVast()
+    {
+        var opslag = new OpnemendeOpslag { Stand = Stand(VerwerkingsBesluit.HerhaalVerwerking), ClaimGaatVerloren = true };
+        var mailbox = new OpnemendeMailbox();
+
+        await EmailVerwerkingsAfhandeling.RegistreerClassificatieFoutAsync(MessageId, opslag, mailbox, NullLogger.Instance);
+
+        opslag.Aanroepen.Should().Equal("verhoog:42");
+        mailbox.Aanroepen.Should().BeEmpty();
     }
 
     [Fact]

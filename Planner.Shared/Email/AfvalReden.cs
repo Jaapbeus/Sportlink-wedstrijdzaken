@@ -1,3 +1,4 @@
+using System.Data.Common;
 using Microsoft.Extensions.Logging;
 using Newtonsoft.Json;
 using Planner.Shared.Email.Trace;
@@ -75,6 +76,35 @@ public sealed record AfgevallenBericht(
 /// <summary>Registreren van afgevallen berichten is best effort: een fout stopt nooit de verwerking, het labelen of het als gelezen markeren.</summary>
 public static class AfgevallenRegistratie
 {
+    /// <summary>
+    /// Schrijft rij en korte trace in één transactie: een hervattende verwerking wacht op het rijslot, dus haar
+    /// volledige trace komt altijd later. Mislukt alleen de trace, dan blijft de rij bestaan en gaat de fout door.
+    /// </summary>
+    /// <returns>Het verwerkings-id als er geschreven is, anders <c>null</c>.</returns>
+    public static async Task<int?> MetTraceAsync(
+        DbConnection verbinding, Func<DbTransaction, Task<int?>> schrijfRijAsync, Func<DbTransaction, int, Task> schrijfTraceAsync)
+    {
+        await using var transactie = await verbinding.BeginTransactionAsync();
+        var id = await schrijfRijAsync(transactie);
+        if (id is not int verwerkingId)
+            return null;
+
+        await transactie.SaveAsync("trace");
+        try
+        {
+            await schrijfTraceAsync(transactie, verwerkingId);
+        }
+        catch
+        {
+            await transactie.RollbackAsync("trace");
+            await transactie.CommitAsync();
+            throw;
+        }
+
+        await transactie.CommitAsync();
+        return id;
+    }
+
     public static async Task VeiligAsync(Func<Task> registreer, string messageId, ILogger log)
     {
         try

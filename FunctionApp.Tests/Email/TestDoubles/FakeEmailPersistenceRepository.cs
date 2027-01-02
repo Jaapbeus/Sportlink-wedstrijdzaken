@@ -75,7 +75,7 @@ internal sealed class FakeEmailPersistenceRepository : IEmailPersistenceReposito
 
     public Task<int> InsertEmailVerwerkingAsync(InkomendBericht email) => throw new NotImplementedException();
 
-    public Task VerhoogPogingenAsync(int verwerkingId) => throw new NotImplementedException();
+    public Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus) => throw new NotImplementedException();
 
     public Task UpdateVoorgesteldAntwoordAsync(int verwerkingId, string antwoordEmail) => throw new NotImplementedException();
 
@@ -98,7 +98,7 @@ internal sealed class FakeEmailPersistenceRepository : IEmailPersistenceReposito
     /// <summary>Id dat de registratie teruggeeft; <c>null</c> = niets geschreven (rij al afgerond).</summary>
     public int? AfgevallenId { get; set; } = 7;
 
-    public Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode)
+    public Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode, string appVersie)
     {
         Afgevallen.Add((bericht, clubCode));
         return Task.FromResult(AfgevallenId);

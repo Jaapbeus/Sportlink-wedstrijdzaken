@@ -250,10 +250,10 @@ public class EmailVerwerkerFasenTests
 
     // #2107: vangnet naast het Graph-filter — na het verwijderen van de rij mag er nooit een tweede antwoord volgen.
     [Fact]
-    public async Task BerichtOuderDanDeBewaartermijn_WordtNooitVerwerkt()
+    public async Task BerichtOuderDanDeInnamegrens_WordtNooitVerwerkt()
     {
-        var oud = new TestBericht("oud") { OntvangstDatum = DateTime.UtcNow.AddDays(-(EmailBewaartermijn.Dagen + 1)) };
-        var nieuw = new TestBericht("nieuw") { OntvangstDatum = DateTime.UtcNow.AddDays(-(EmailBewaartermijn.Dagen - 1)) };
+        var oud = new TestBericht("oud") { OntvangstDatum = DateTime.UtcNow.AddDays(-(EmailBewaartermijn.InnameDagen + 1)) };
+        var nieuw = new TestBericht("nieuw") { OntvangstDatum = DateTime.UtcNow.AddDays(-(EmailBewaartermijn.InnameDagen - 1)) };
         var poort = new FakePoort { Ongelezen = [oud, nieuw] };
 
         await VoerUitAsync(poort);
@@ -265,7 +265,7 @@ public class EmailVerwerkerFasenTests
     [Fact]
     public async Task AlleenVerlopenBerichten_DoetNiets()
     {
-        var oud = new TestBericht("oud") { OntvangstDatum = DateTime.UtcNow.AddDays(-(EmailBewaartermijn.Dagen + 1)) };
+        var oud = new TestBericht("oud") { OntvangstDatum = DateTime.UtcNow.AddDays(-(EmailBewaartermijn.InnameDagen + 1)) };
         var poort = new FakePoort { Ongelezen = [oud] };
 
         await VoerUitAsync(poort);

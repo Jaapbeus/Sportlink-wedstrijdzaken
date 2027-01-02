@@ -1,4 +1,3 @@
-using System.Reflection;
 using Npgsql;
 using NpgsqlTypes;
 using Planner.Shared.Email;
@@ -12,7 +11,7 @@ namespace FunctionApp.Postgres.Email;
 /// </summary>
 internal static class AfgevallenBerichtOpslag
 {
-    // Idempotent op messageid. Een beantwoorde, (mogelijk) verstuurde of afgeronde rij wordt nooit overschreven,
+    // Idempotent op messageid. Een beantwoorde, (mogelijk) verstuurde, afgeronde of al getraceerde rij wordt nooit overschreven,
     // en mta_inserted blijft staan zodat de bewaartermijn niet opschuift.
     private const string UpsertSql = @"
         INSERT INTO planner.emailverwerking
@@ -31,22 +30,25 @@ internal static class AfgevallenBerichtOpslag
           AND emailverwerking.verstuurdnaar IS NULL
           AND emailverwerking.verzendpogingoputc IS NULL
           AND emailverwerking.status NOT IN ('AntwoordVerstuurd', 'GeenAntwoordNodig', 'BuitenScope')
+          AND NOT EXISTS (SELECT 1 FROM planner.emailtrace t WHERE t.verwerkingid = emailverwerking.id)
         RETURNING id";
 
+    /// <summary>Rij en trace in één transactie, zie <see cref="AfgevallenRegistratie.MetTraceAsync"/>.</summary>
     internal static async Task RegistreerAsync(
-        string connectionString, string clubCode, AfgevallenBericht bericht, Assembly versieBron)
-    {
-        var id = await UpsertAsync(connectionString, clubCode, bericht);
-        if (id is int verwerkingId)
-            await EmailTraceRepository.UpsertAsync(connectionString, EmailTraceRecord.Van(
-                verwerkingId, clubCode, bericht.VerzoekType, bericht.Trace, EmailTraceRecord.VersieVan(versieBron)));
-    }
-
-    private static async Task<int?> UpsertAsync(string connectionString, string clubCode, AfgevallenBericht bericht)
+        string connectionString, string clubCode, AfgevallenBericht bericht, string appVersie)
     {
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
-        await using var cmd = new NpgsqlCommand(UpsertSql, conn);
+        await AfgevallenRegistratie.MetTraceAsync(conn,
+            transactie => UpsertAsync(conn, (NpgsqlTransaction)transactie, clubCode, bericht),
+            (transactie, id) => EmailTraceRepository.UpsertAsync(conn, (NpgsqlTransaction)transactie,
+                EmailTraceRecord.Van(id, clubCode, bericht.VerzoekType, bericht.Trace, appVersie)));
+    }
+
+    private static async Task<int?> UpsertAsync(
+        NpgsqlConnection conn, NpgsqlTransaction transactie, string clubCode, AfgevallenBericht bericht)
+    {
+        await using var cmd = new NpgsqlCommand(UpsertSql, conn, transactie);
         cmd.Parameters.AddWithValue("messageid", bericht.MessageId);
         cmd.Parameters.AddWithValue("conversationid", (object?)bericht.ConversationId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("afzender", bericht.Afzender);

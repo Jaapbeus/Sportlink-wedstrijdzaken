@@ -23,7 +23,7 @@ internal interface IEmailPersistenceService : IReplyPersistentie
     Task<int> InsertEmailVerwerkingAsync(InkomendBericht email);
 
     /// <summary>Verhoogt de pogingenteller van een bestaande verwerking met één.</summary>
-    Task VerhoogPogingenAsync(int verwerkingId);
+    Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus);
 
     Task UpdatePlannerResponseAsync(int verwerkingId, string plannerResponseJson);
 
@@ -89,8 +89,8 @@ internal sealed class EmailPersistenceService : IEmailPersistenceService
     public Task<int> InsertEmailVerwerkingAsync(InkomendBericht email)
         => _repository.InsertEmailVerwerkingAsync(email);
 
-    public Task VerhoogPogingenAsync(int verwerkingId)
-        => _repository.VerhoogPogingenAsync(verwerkingId);
+    public Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus)
+        => _repository.VerhoogPogingenAsync(verwerkingId, gelezenPogingen, gelezenStatus);
 
     public Task UpdateVoorgesteldAntwoordAsync(int verwerkingId, string antwoordEmail)
         => _repository.UpdateVoorgesteldAntwoordAsync(verwerkingId, antwoordEmail);
@@ -146,12 +146,6 @@ internal sealed class EmailPersistenceService : IEmailPersistenceService
         => _repository.UpsertTraceAsync(
             EmailTraceRecord.Van(verwerkingId, ResolveClubCode(), verzoekType, trace, appVersie));
 
-    public async Task RegistreerAfgevallenAsync(AfgevallenBericht bericht, string appVersie)
-    {
-        var clubCode = ResolveClubCode();
-        var id = await _repository.RegistreerAfgevallenAsync(bericht, clubCode);
-        if (id is int verwerkingId)
-            await _repository.UpsertTraceAsync(
-                EmailTraceRecord.Van(verwerkingId, clubCode, bericht.VerzoekType, bericht.Trace, appVersie));
-    }
+    public Task RegistreerAfgevallenAsync(AfgevallenBericht bericht, string appVersie)
+        => _repository.RegistreerAfgevallenAsync(bericht, ResolveClubCode(), appVersie);
 }

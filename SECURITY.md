@@ -450,7 +450,9 @@ hetzelfde getal gebruikt.
 
 Gevolgen: replyherkenning, de antwoordlimiet per gesprek en het leren van replies kijken hoogstens 30 dagen
 terug. Omdat de rij die een tweede antwoord tegenhoudt verdwijnt, haalt de verwerker alleen ongelezen
-berichten op die jonger zijn dan 30 dagen (Graph-filter op `receivedDateTime`, plus een controle in code).
+berichten op die jonger zijn dan 29 dagen (Graph-filter op `receivedDateTime`, plus een controle in code). Die
+innamegrens is bewust één dag korter dan de bewaartermijn: de rij van een eerder antwoord kan zo niet
+verdwijnen terwijl het bericht nog in verwerking is.
 
 **Inzage in de beheerinterface (#2107).** Alleen de rol `admin` ziet in *E-maillog* afzender, onderwerp,
 berichttekst en antwoord, ongemaskeerd. De lijst bevat geen berichtteksten; die worden per bericht

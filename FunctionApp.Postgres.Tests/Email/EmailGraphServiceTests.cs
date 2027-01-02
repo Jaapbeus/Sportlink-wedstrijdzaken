@@ -168,13 +168,13 @@ public class EmailGraphServiceTests
 
     // #2107: nooit een bericht van vóór de bewaartermijn ophalen; de sorteereigenschap staat voorop in het filter.
     [Fact]
-    public async Task GetUnreadEmailsAsync_VraagtAlleenBerichtenBinnenDeBewaartermijn()
+    public async Task GetUnreadEmailsAsync_VraagtAlleenBerichtenBinnenDeInnamegrens()
     {
         using var mailbox = new GraphMailboxEnvironment();
         using var handler = new StubHandler(_ => Json(HttpStatusCode.OK, "{\"value\":[]}"));
         using var httpClient = new HttpClient(handler);
         var service = new EmailGraphService(new GraphServiceClient(httpClient), NullLogger<EmailGraphService>.Instance);
-        var voor = DateTime.UtcNow.AddDays(-30).AddMinutes(-1);
+        var voor = DateTime.UtcNow.AddDays(-29).AddMinutes(-1);
 
         await service.GetUnreadEmailsAsync();
 
@@ -182,7 +182,7 @@ public class EmailGraphServiceTests
         var filter = System.Text.RegularExpressions.Regex.Match(uri, @"filter=receivedDateTime ge (?<grens>\S+?Z) and isRead eq false");
         filter.Success.Should().BeTrue(uri);
         DateTime.Parse(filter.Groups["grens"].Value, null, System.Globalization.DateTimeStyles.AdjustToUniversal)
-            .Should().BeOnOrAfter(voor).And.BeOnOrBefore(DateTime.UtcNow.AddDays(-30).AddMinutes(1));
+            .Should().BeOnOrAfter(voor).And.BeOnOrBefore(DateTime.UtcNow.AddDays(-29).AddMinutes(1));
     }
 
     [Fact]

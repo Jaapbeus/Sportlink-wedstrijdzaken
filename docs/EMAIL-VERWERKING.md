@@ -56,8 +56,8 @@ Vóór beide fasen leest de timer alleen inboxmetadata. Ontbreekt Graph, is de i
 die probe, dan raakt hij database noch throttle. Bij ongelezen mail opent hij eerst uitsluitend
 een databaseverbinding en leest vervolgens verse clubinstellingen; zie de fail-safe standaard hieronder.
 
-De verwerking heeft daarna twee fasen. Voor een batch die na de voorfilters geclassificeerd wordt, laadt
-fase 1 eerst de goedgekeurde few-shot-voorbeelden via de bestaande database-/instellingenroute. De
+De verwerking heeft daarna twee fasen. Bij een niet-lege batch laadt fase 1 vóór de voorfilters eerst de
+goedgekeurde few-shot-voorbeelden via de bestaande database-/instellingenroute. De
 volledige verwerkingslus en idempotentie-check (§1d) blijven in fase 2. De instellingenpoort heeft
 bij een niet-lege inbox de database dan al geraakt, ook wanneer voorfilters later alle berichten
 uitsluiten. Een succesvol geladen lege voorbeeldset is geldig. Als de bron niet
@@ -67,45 +67,58 @@ database-noodmail met uitval-throttle meldt de storing.
 ```
 FASE 1 — Graph API, few-shot-context en AI
 ────────────────────────────────────────────────────────────────────────────────
-De 10 OUDSTE ongelezen berichten van de laatste 30 dagen (Graph: top=10, filter en orderby receivedDateTime)
-        │
+De 10 OUDSTE ongelezen berichten van de laatste 29 dagen (Graph: top=10, filter en orderby receivedDateTime),
+plus dezelfde leeftijdscontrole in code
+        │  niets → STOP
         ▼
-┌─ Voorfilters (EmailBatchFilterService) ───────────────────────────────────────┐
-│  1. Van eigen mailbox (GraphMailbox)?  → overslaan (mark as read)             │
-│  2. Afzender uitgesloten (cache)?      → overslaan (mark as read)             │
-│  3. Automatische afzender (headers)?   → label "Geen AI antwoord" + gelezen   │
-│     (Auto-Submitted ≠ no; Precedence bulk/junk/auto_reply; niet: list)        │
-│  Cold start: uitsluitingslijst eerst laden (fail-closed) en opnieuw filteren  │
-└──────────────────────────────────────────────────────────────────────────────┘
-        │
+   AI-client beschikbaar?  nee → STOP
         ▼
    Goedgekeurde few-shots laden (maximaal 20; database wake/settings-route)
         │  laadfout → stoppen vóór AI/label/gelezen; bestaande database-noodmail
         ▼
+┌─ Voorfilters per bericht (EmailBatchFilterKern), met de gecachede uitsluitingslijst ─────────┐
+│  1. Van eigen mailbox (GraphMailbox)?  → mark as read                   (geen rij)            │
+│  2. Afzender uitgesloten?              → mark as read → rij + korte trace (UitgeslotenAdres)  │
+│  3. Automatische afzender (headers)?   → label "Geen AI antwoord" + mark as read              │
+│     (Auto-Submitted ≠ no; Precedence bulk/junk/auto_reply; niet: list)                        │
+│                                        → rij + korte trace (AutomatischeAfzender)             │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+        │  niets over → STOP
+        ▼
+   Verouderde uitsluitingslijst verversen (fail-closed zolang hij nooit geladen is) en opnieuw filteren
+        │  nu pas uitgesloten → rij + korte trace; blijft ongelezen, de volgende poll markeert het (stap 2)
+        ▼
    AI-classificatie (BerichtAiService, met de geladen few-shots)
         │
-        ├─ BuitenScope ──────→ label "Geen AI antwoord" + mark as read → STOP
-        │                      (géén rij in planner.EmailVerwerking)
+        ├─ BuitenScope ──────→ label "Geen AI antwoord" + mark as read → rij + korte trace (BuitenScope) → STOP
         ├─ Classificatie mislukt → onthouden voor fase 2 (pogingenteller, §1d)
         └─ Overige types ─────→ door naar fase 2
         │
         ▼
-   Alles buiten scope én geen classificatiefouten? → STOP, fase 2 overslaan
+   Niets voor fase 2 (geen overige types en geen classificatiefouten)? → STOP
 
 FASE 2 — databaseverwerking
 ────────────────────────────────────────────────────────────────────────────────
    WaitForDatabaseAsync + AppSettings laden
         │  niet bereikbaar → eenmalig noodmail naar de mailbox → STOP
         ▼
-   Uitsluitingslijst verversen · mislukte classificaties vastleggen (pogingenteller)
+   Uitsluitingslijst verversen · teamlijst voorbereiden · mislukte classificaties vastleggen
+   (pogingenteller; het bericht blijft ongelezen)
         │
-        ▼  per bericht (VerwerkEmailAsync)
+        ▼  per bericht
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│  a. Hercheck uitsluitingslijst (verse DB-lijst)  → overslaan                  │
+│  a. Hercheck uitsluitingslijst (verse DB-lijst)                               │
+│       uitgesloten → rij + korte trace → mark as read → STOP                   │
 │  b. Idempotentie-besluit op de EINDSTATUS (§1d):                              │
-│       definitief afgerond → overslaan · te vaak mislukt → opgeven             │
-│       niet-definitief     → bestaande rij hergebruiken, poging +1             │
+│       definitief afgerond → mark as read → STOP                               │
+│       te vaak mislukt     → status Fout + label + mark as read → STOP         │
+│       verzenduitkomst onbekend → status Review + label + mark as read → STOP  │
+│       niet-definitief     → rij exclusief claimen, poging +1                  │
+│                             (claim verloren → STOP, niets wijzigen)           │
 │     nieuw                 → INSERT planner.EmailVerwerking                    │
+│                             (al geregistreerd door een ander → STOP)          │
+│  c. Antwoordlimiet per gesprek bereikt → status GeenAntwoordNodig + korte     │
+│     trace → label "Geen AI antwoord" + mark as read → STOP                    │
 └──────────────────────────────────────────────────────────────────────────────┘
         │
         ▼
@@ -127,8 +140,9 @@ FASE 2 — databaseverwerking
         ▼
 ┌─ Review-mode? (clubinstelling EmailReviewModusActief=true) ────────────────────────────────────────┐
 │  Er gaat NOOIT een mail uit. Het voorstel wordt opgebouwd en opgeslagen:      │
-│  status Review, AntwoordEmail gevuld, VerstuurdNaar leeg.                     │
-│  Bericht krijgt label "Geen AI antwoord" + mark as read. → STOP (§1a)         │
+│  status Review, AntwoordEmail gevuld, VerstuurdNaar leeg → mark as read.      │
+│  Label alleen als de zekerheidspoort het tegenhield ("Geen AI antwoord") of   │
+│  het antwoord onderdrukt is ("Handmatige planning"). → STOP (§1a)             │
 └──────────────────────────────────────────────────────────────────────────────┘
         │
         ▼
@@ -139,7 +153,7 @@ FASE 2 — databaseverwerking
 │  Andere verzoektypes                            → altijd antwoord             │
 └──────────────────────────────────────────────────────────────────────────────┘
         │
-        ├─ Onderdrukken → status GeenAntwoordNodig + label "Handmatige planning"
+        ├─ Onderdrukken → status GeenAntwoordNodig → label "Handmatige planning" + mark as read → STOP
         │
         ▼
 ┌─ Zekerheidspoort (#1568 deel D) — ZekerheidsPoort.Bepaal ────────────────────┐
@@ -154,7 +168,11 @@ FASE 2 — databaseverwerking
    Zonder ontvanger of bij onbekende uitkomst: Review, geen automatische reply.
         │
         ▼
-   Antwoord versturen naar de afzender (reply in dezelfde conversatie)
+   Verzendintentie vastleggen → antwoord versturen naar de afzender (reply in dezelfde conversatie)
+        │  aantoonbaar mislukt → status Fout, blijft ongelezen
+        │  uitkomst onbekend  → status Review → label "Geen AI antwoord" + mark as read
+        ▼
+   Antwoord vastleggen (status AntwoordVerstuurd) → mark as read
         │
         ▼  alleen NA een daadwerkelijk verstuurd antwoord:
         ├─ HerplanVerzoek      → interne notificatie naar de teamleider (#66)
@@ -416,7 +434,7 @@ Deze emails worden overgeslagen zonder antwoord (mark as read; een automatische 
 
 | Reden | Conditie | Rij in de DB? |
 |---|---|---|
-| Ouder dan 30 dagen (#2107) | `receivedDateTime` ligt meer dan 30 dagen terug (`EmailBewaartermijn`). Het bericht wordt niet opgehaald en blijft in de mailbox zoals het is | Nee |
+| Ouder dan 29 dagen (#2107) | `receivedDateTime` ligt meer dan 29 dagen terug: de innamegrens `EmailBewaartermijn.InnameDagen`, één dag korter dan de bewaartermijn, zodat de rij van een eerder antwoord niet tijdens de verwerking kan verdwijnen. Het bericht wordt niet opgehaald en blijft in de mailbox zoals het is | Nee |
 | Eigen mailbox | Afzender = de mailbox zelf (`GraphMailbox`) — voorkomt loops | Nee |
 | Uitgesloten adres | Afzender staat in `dbo.UitgeslotenEmailAdressen` (`Actief = 1`) | Ja (#2107): `BuitenScope`, type `UitgeslotenAdres` |
 | Automatische afzender (#1674) | Header `Auto-Submitted` met een andere waarde dan `no`, of `Precedence` = `bulk`/`junk`/`auto_reply` (`AutomatischeAfzenderHerkenning`). Het bericht krijgt het label "Geen AI antwoord" en een logregel met de headernaam, zodat de coördinator het terugvindt; mislukt het labelen, dan blijft het ongelezen voor de volgende poll. `Precedence: list` en een inkomende `X-Auto-Response-Suppress` tellen bewust niet: een lijstalias of ticketsysteem kan een gewoon verzoek doorsturen | Ja (#2107): `BuitenScope`, type `AutomatischeAfzender` |
@@ -435,12 +453,13 @@ Deze emails worden overgeslagen zonder antwoord (mark as read; een automatische 
 `planner.EmailVerwerking` met afzender, onderwerp en berichttekst, status `BuitenScope`, `Pogingen = 0` en een
 korte trace met een vaste reden, zodat de beheerder in *E-maillog* ziet dat het is binnengekomen. Berichten van de
 eigen mailbox worden niet vastgelegd. De registratie is idempotent op `MessageId`, overschrijft nooit een
-beantwoorde rij en is best effort: mislukt ze, dan logt de verwerker alleen het id en het fouttype en gaat het
+beantwoorde, afgeronde of al getraceerde rij, legt rij en trace in één transactie vast (mislukt alleen de trace,
+dan blijft de rij bestaan) en is best effort: mislukt ze, dan logt de verwerker alleen het id en het fouttype en gaat het
 labelen en als gelezen markeren gewoon door. Uitgesloten en automatische berichten gaan niet naar de AI. Wordt
 zo'n bericht later weer ongelezen gezet en komt het dan wel door de filters, dan wordt het alsnog verwerkt.
 
 **Bekende beperking (#2107).** De inboxprobe vóór elke poll telt alle ongelezen berichten, ook die van ouder
-dan 30 dagen. Blijft zo'n bericht ongelezen staan, dan wordt de database bij elke poll gewekt zonder dat er iets
+dan 29 dagen. Blijft zo'n bericht ongelezen staan, dan wordt de database bij elke poll gewekt zonder dat er iets
 te verwerken is; markeer het als gelezen of verplaats het.
 
 Omgekeerd krijgt elke uitgaande mail van de pijplijn de header `X-Auto-Response-Suppress: OOF, AutoReply`
@@ -463,6 +482,11 @@ Een bericht wordt niet meer als afgehandeld beschouwd zodra er een rij bestaat, 
 verwerking een **definitieve** eindstatus heeft (`AntwoordVerstuurd`, `GeenAntwoordNodig`,
 `BuitenScope`) of `IsBeantwoord` gezet is. Staat er een niet-definitieve status, dan wordt de
 bestaande rij hergebruikt en de verwerking opnieuw uitgevoerd.
+
+**Exclusieve claim (#2107).** Het hervatten van een bestaande rij is één voorwaardelijke `UPDATE`: pogingen en
+status moeten nog zijn zoals gelezen, er is niet geantwoord en er staat geen verzendpoging open. Lezen twee
+invocaties dezelfde stand, dan gaat er precies één door; de andere logt alleen het id en wijzigt geen status,
+label of leesstatus.
 
 > **`IsBeantwoord` en niet `VerstuurdNaar` (#718).** De grens is een boolean zonder persoonsgegeven;
 > `VerstuurdNaar` blijft alleen als terugvalpad meedoen voor rijen van vóór die migratie.

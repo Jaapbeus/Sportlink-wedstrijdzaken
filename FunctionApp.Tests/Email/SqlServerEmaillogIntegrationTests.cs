@@ -34,8 +34,8 @@ public class SqlServerEmaillogIntegrationTests
         var messageId = $"afgevallen-{Guid.NewGuid():N}";
         var bericht = AfgevallenBericht.Van(Bericht(messageId), "c1", "De tekst", AfvalReden.UitgeslotenAdres, null);
 
-        var eerste = await repository.RegistreerAfgevallenAsync(bericht, Club);
-        var tweede = await repository.RegistreerAfgevallenAsync(bericht, Club);
+        var eerste = await repository.RegistreerAfgevallenAsync(bericht, Club, "1.0.0.0");
+        var tweede = await repository.RegistreerAfgevallenAsync(bericht, Club, "1.0.0.0");
 
         eerste.Should().NotBeNull();
         tweede.Should().BeNull("een al geregistreerde rij wordt niet opnieuw geschreven");
@@ -43,12 +43,12 @@ public class SqlServerEmaillogIntegrationTests
         (stand!.Status, stand.Pogingen).Should().Be(("BuitenScope", 0));
 
         // Opnieuw aangeboden en nu wel verwerkt: de rij gaat uit de definitieve status.
-        await repository.VerhoogPogingenAsync(stand.VerwerkingId);
+        (await repository.VerhoogPogingenAsync(stand.VerwerkingId, 0, "BuitenScope")).Should().BeTrue();
         (await repository.HaalVerwerkingStandOpAsync(messageId))!.Status.Should().Be("Ontvangen");
 
         await ExecAsync("UPDATE [planner].[EmailVerwerking] SET [Status] = 'AntwoordVerstuurd', [IsBeantwoord] = 1 WHERE [Id] = @Id",
             ("@Id", stand.VerwerkingId));
-        (await repository.RegistreerAfgevallenAsync(bericht, Club)).Should().BeNull();
+        (await repository.RegistreerAfgevallenAsync(bericht, Club, "1.0.0.0")).Should().BeNull();
         (await repository.HaalVerwerkingStandOpAsync(messageId))!.Status.Should().Be("AntwoordVerstuurd");
     }
 
@@ -74,7 +74,7 @@ public class SqlServerEmaillogIntegrationTests
     {
         await SchoonAsync();
         var oud = await RijAsync("oud", dagenOud: 31);
-        var recent = await RijAsync("recent", dagenOud: 29);
+        var recent = await RijAsync("recent", dagenOud: EmailBewaartermijn.InnameDagen);
         foreach (var id in new[] { oud, recent })
             await ExecAsync(@"INSERT INTO [planner].[EmailTrace] ([VerwerkingId], [ClubCode], [VerzoekType], [Zekerheid], [TraceJson], [AppVersie])
                               VALUES (@Id, @Club, 'BuitenScope', 'Zeker', N'{}', '1.0.0.0')", ("@Id", id), ("@Club", Club));

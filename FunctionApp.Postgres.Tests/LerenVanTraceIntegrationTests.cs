@@ -243,8 +243,8 @@ public class LerenVanTraceIntegrationTests
         var messageId = $"afgevallen-{Guid.NewGuid():N}";
         var bericht = AfgevallenBericht.Van(Bericht(messageId), "c1", "De tekst", AfvalReden.UitgeslotenAdres, null);
 
-        await AfgevallenBerichtOpslag.RegistreerAsync(ConnectionString, ClubCode, bericht, typeof(LerenVanTraceIntegrationTests).Assembly);
-        await AfgevallenBerichtOpslag.RegistreerAsync(ConnectionString, ClubCode, bericht, typeof(LerenVanTraceIntegrationTests).Assembly);
+        await AfgevallenBerichtOpslag.RegistreerAsync(ConnectionString, ClubCode, bericht, "1.0.0.0");
+        await AfgevallenBerichtOpslag.RegistreerAsync(ConnectionString, ClubCode, bericht, "1.0.0.0");
 
         var stand = await SqlEmailPersistenceRepository.HaalVerwerkingStandOpAsync(ConnectionString, messageId);
         stand!.Status.Should().Be("BuitenScope");
@@ -253,11 +253,11 @@ public class LerenVanTraceIntegrationTests
         (await ScalarAsync("SELECT count(*)::int FROM planner.emailtrace WHERE verwerkingid = @id", ("id", stand.VerwerkingId))).Should().Be(1);
 
         // Opnieuw aangeboden en nu wel verwerkt: de rij gaat uit de definitieve status.
-        await SqlEmailPersistenceRepository.VerhoogPogingenAsync(ConnectionString, stand.VerwerkingId);
+        (await SqlEmailPersistenceRepository.VerhoogPogingenAsync(ConnectionString, stand.VerwerkingId, 0, "BuitenScope")).Should().BeTrue();
         (await SqlEmailPersistenceRepository.HaalVerwerkingStandOpAsync(ConnectionString, messageId))!.Status.Should().Be("Ontvangen");
 
         await ExecAsync("UPDATE planner.emailverwerking SET status = 'AntwoordVerstuurd', isbeantwoord = TRUE WHERE id = @id", ("id", stand.VerwerkingId));
-        await AfgevallenBerichtOpslag.RegistreerAsync(ConnectionString, ClubCode, bericht, typeof(LerenVanTraceIntegrationTests).Assembly);
+        await AfgevallenBerichtOpslag.RegistreerAsync(ConnectionString, ClubCode, bericht, "1.0.0.0");
         (await SqlEmailPersistenceRepository.HaalVerwerkingStandOpAsync(ConnectionString, messageId))!.Status.Should().Be("AntwoordVerstuurd");
     }
 

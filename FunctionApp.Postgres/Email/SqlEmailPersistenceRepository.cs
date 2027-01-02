@@ -67,7 +67,8 @@ internal static class SqlEmailPersistenceRepository
             VerzendPogingOnbeslist: r.GetBoolean(4));
     }
 
-    internal static async Task VerhoogPogingenAsync(string connectionString, int verwerkingId)
+    internal static async Task<bool> VerhoogPogingenAsync(
+        string connectionString, int verwerkingId, int gelezenPogingen, string gelezenStatus)
     {
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
@@ -76,9 +77,14 @@ internal static class SqlEmailPersistenceRepository
             SET pogingen = pogingen + 1, mta_modified = NOW(),
                 -- Alleen geregistreerd en nu toch in verwerking (#2107): niet meer definitief.
                 status = CASE WHEN status = 'BuitenScope' AND pogingen = 0 THEN 'Ontvangen' ELSE status END
-            WHERE id = @id", conn);
+            WHERE id = @id
+              -- Exclusieve claim: alleen wie de actuele stand las, gaat door.
+              AND pogingen = @pogingen AND status = @status
+              AND isbeantwoord = FALSE AND verstuurdnaar IS NULL AND verzendpogingoputc IS NULL", conn);
         cmd.Parameters.AddWithValue("id", verwerkingId);
-        await cmd.ExecuteNonQueryAsync();
+        cmd.Parameters.AddWithValue("pogingen", gelezenPogingen);
+        cmd.Parameters.AddWithValue("status", gelezenStatus);
+        return await cmd.ExecuteNonQueryAsync() == 1;
     }
 
     internal static async Task InsertTeambegeleidingDoorsturenAuditAsync(

@@ -185,8 +185,8 @@ public static class EmailVerwerkerFasen
     }
 
     /// <summary>
-    /// Vangnet naast het Graph-filter (#2107): een bericht ouder dan <see cref="EmailBewaartermijn.Dagen"/> dagen wordt
-    /// nooit verwerkt, want de rij die een tweede antwoord tegenhoudt is dan verwijderd. De mailbox blijft ongemoeid.
+    /// Vangnet naast het Graph-filter (#2107): een bericht ouder dan <see cref="EmailBewaartermijn.InnameDagen"/> dagen wordt
+    /// nooit verwerkt, want de rij die een tweede antwoord tegenhoudt kan dan verwijderd zijn. De mailbox blijft ongemoeid.
     /// </summary>
     private static List<TBericht> ZonderVerlopenBerichten<TBericht>(List<TBericht> emails, DateTime nuUtc, ILogger log)
         where TBericht : IInkomendBericht
@@ -194,7 +194,7 @@ public static class EmailVerwerkerFasen
         var actueel = emails.Where(e => !EmailBewaartermijn.IsTeOud(e.OntvangstDatum, nuUtc)).ToList();
         if (actueel.Count < emails.Count)
             log.LogWarning("{Aantal} bericht(en) ouder dan {Dagen} dagen niet verwerkt",
-                emails.Count - actueel.Count, EmailBewaartermijn.Dagen);
+                emails.Count - actueel.Count, EmailBewaartermijn.InnameDagen);
         return actueel;
     }
 

@@ -1,15 +1,16 @@
 using Microsoft.Data.SqlClient;
 using Planner.Shared.Email;
+using Planner.Shared.Email.Trace;
 
 namespace SportlinkFunction.Email;
 
 /// <summary>
-/// Legt in fase 1 afgevallen berichten vast in <c>planner.EmailVerwerking</c> (#2107).
+/// Legt in fase 1 afgevallen berichten vast in <c>planner.EmailVerwerking</c> met hun korte trace (#2107).
 /// Postgres-tegenhanger: <c>FunctionApp.Postgres/Email/AfgevallenBerichtOpslag.cs</c>.
 /// </summary>
 internal static class AfgevallenBerichtOpslag
 {
-    // Idempotent op MessageId. Een beantwoorde, (mogelijk) verstuurde of afgeronde rij wordt nooit overschreven,
+    // Idempotent op MessageId. Een beantwoorde, (mogelijk) verstuurde, afgeronde of al getraceerde rij wordt nooit overschreven,
     // en mta_inserted blijft staan zodat de bewaartermijn niet opschuift.
     private const string UpsertSql = @"
         DECLARE @Geschreven TABLE ([Id] INT);
@@ -20,7 +21,8 @@ internal static class AfgevallenBerichtOpslag
         OUTPUT inserted.[Id] INTO @Geschreven
         WHERE [MessageId] = @MessageId AND [ClubCode] = @ClubCode
           AND [IsBeantwoord] = 0 AND [VerstuurdNaar] IS NULL AND [VerzendPogingOpUtc] IS NULL
-          AND [Status] NOT IN ('AntwoordVerstuurd', 'GeenAntwoordNodig', 'BuitenScope');
+          AND [Status] NOT IN ('AntwoordVerstuurd', 'GeenAntwoordNodig', 'BuitenScope')
+          AND NOT EXISTS (SELECT 1 FROM [planner].[EmailTrace] t WHERE t.[VerwerkingId] = [planner].[EmailVerwerking].[Id]);
 
         INSERT INTO [planner].[EmailVerwerking]
             ([MessageId], [ConversationId], [Afzender], [Onderwerp], [OntvangstDatum], [EmailBody], [VerzoekType],
@@ -32,12 +34,23 @@ internal static class AfgevallenBerichtOpslag
 
         SELECT TOP 1 [Id] FROM @Geschreven;";
 
+    /// <summary>Rij en trace in één transactie, zie <see cref="AfgevallenRegistratie.MetTraceAsync"/>.</summary>
     /// <returns>Het verwerkings-id als er geschreven is, anders <c>null</c>.</returns>
-    internal static async Task<int?> RegistreerAsync(string connectionString, string clubCode, AfgevallenBericht bericht)
+    internal static async Task<int?> RegistreerAsync(
+        string connectionString, string clubCode, AfgevallenBericht bericht, string appVersie)
     {
         using var conn = new SqlConnection(connectionString);
         await conn.OpenAsync();
-        using var cmd = new SqlCommand(UpsertSql, conn);
+        return await AfgevallenRegistratie.MetTraceAsync(conn,
+            transactie => UpsertAsync(conn, (SqlTransaction)transactie, clubCode, bericht),
+            (transactie, id) => EmailTraceRepository.UpsertAsync(conn, (SqlTransaction)transactie,
+                EmailTraceRecord.Van(id, clubCode, bericht.VerzoekType, bericht.Trace, appVersie)));
+    }
+
+    private static async Task<int?> UpsertAsync(
+        SqlConnection conn, SqlTransaction transactie, string clubCode, AfgevallenBericht bericht)
+    {
+        using var cmd = new SqlCommand(UpsertSql, conn, transactie);
         cmd.Parameters.AddWithValue("@MessageId", bericht.MessageId);
         cmd.Parameters.AddWithValue("@ConversationId", (object?)bericht.ConversationId ?? DBNull.Value);
         cmd.Parameters.AddWithValue("@Afzender", bericht.Afzender);

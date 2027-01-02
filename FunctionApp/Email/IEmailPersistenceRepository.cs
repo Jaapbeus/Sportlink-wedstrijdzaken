@@ -31,12 +31,12 @@ internal interface IEmailPersistenceRepository
     Task<EmailVerwerkingStand?> HaalVerwerkingStandOpAsync(string messageId);
 
     /// <summary>
-    /// Legt een afgevallen bericht vast (#2107), idempotent op MessageId. <c>null</c> als er niets is geschreven
+    /// Legt een afgevallen bericht met zijn korte trace vast (#2107), idempotent op MessageId. <c>null</c> als er niets is geschreven
     /// omdat de bestaande rij al beantwoord of afgerond is (of van een andere club is).
     /// </summary>
-    Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode);
+    Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode, string appVersie);
     Task<int> InsertEmailVerwerkingAsync(InkomendBericht email);
-    Task VerhoogPogingenAsync(int verwerkingId);
+    Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus);
     Task UpdateStatusAsync(int verwerkingId, EmailStatus status, string? geextraheerdeData);
     Task UpdatePlannerResponseAsync(int verwerkingId, string plannerResponseJson);
     Task UpdateAntwoordVerstuurdAsync(int verwerkingId, string verstuurdNaar, string antwoordEmail);
@@ -156,7 +156,7 @@ internal sealed class SqlEmailPersistenceRepository : IEmailPersistenceRepositor
             VerzendPogingOnbeslist: r.GetInt32(4) == 1);
     }
 
-    public async Task VerhoogPogingenAsync(int verwerkingId)
+    public async Task<bool> VerhoogPogingenAsync(int verwerkingId, int gelezenPogingen, string gelezenStatus)
     {
         using var conn = new SqlConnection(Cs);
         await conn.OpenAsync();
@@ -165,13 +165,18 @@ internal sealed class SqlEmailPersistenceRepository : IEmailPersistenceRepositor
             SET [Pogingen] = [Pogingen] + 1, [mta_modified] = GETUTCDATE(),
                 -- Alleen geregistreerd en nu toch in verwerking (#2107): niet meer definitief.
                 [Status] = CASE WHEN [Status] = 'BuitenScope' AND [Pogingen] = 0 THEN 'Ontvangen' ELSE [Status] END
-            WHERE [Id] = @Id", conn);
+            WHERE [Id] = @Id
+              -- Exclusieve claim: alleen wie de actuele stand las, gaat door.
+              AND [Pogingen] = @Pogingen AND [Status] = @Status
+              AND [IsBeantwoord] = 0 AND [VerstuurdNaar] IS NULL AND [VerzendPogingOpUtc] IS NULL", conn);
         cmd.Parameters.AddWithValue("@Id", verwerkingId);
-        await cmd.ExecuteNonQueryAsync();
+        cmd.Parameters.AddWithValue("@Pogingen", gelezenPogingen);
+        cmd.Parameters.AddWithValue("@Status", gelezenStatus);
+        return await cmd.ExecuteNonQueryAsync() == 1;
     }
 
-    public Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode)
-        => AfgevallenBerichtOpslag.RegistreerAsync(Cs, clubCode, bericht);
+    public Task<int?> RegistreerAfgevallenAsync(AfgevallenBericht bericht, string clubCode, string appVersie)
+        => AfgevallenBerichtOpslag.RegistreerAsync(Cs, clubCode, bericht, appVersie);
 
     /// <summary>
     /// Audit-trail voor een handmatige teambegeleiding-doorstuur (#765). Een door de beheerder

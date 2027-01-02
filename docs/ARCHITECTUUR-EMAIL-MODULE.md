@@ -355,7 +355,7 @@ op beide tiers.**
 is het AVG-patroon van deze module (#2107): rijen ouder dan 30 dagen worden verwijderd, samen met de
 bijbehorende beslissingstrace en reply-leermomenten; er is geen anonimiseringsfase meer. Replydetectie en
 dubbel-verzend-preventie kijken daardoor hoogstens 30 dagen terug; het ontvangstfilter in
-`EmailBewaartermijn` voorkomt dat een ouder bericht opnieuw wordt verwerkt.
+`EmailBewaartermijn` neemt berichten ouder dan 29 dagen niet meer in, één dag korter dan de bewaartermijn.
 
 ### 1.9 Bestaande testdekking (`FunctionApp.Tests/Email/`)
 
