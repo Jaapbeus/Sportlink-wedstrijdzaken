@@ -34,7 +34,7 @@ info:
     `/sync-matches` op de SQL Server-tier. Op de andere tier geeft die route `404`.
 
     Alle `/beheer/`- en `/feedback/`-endpoints retourneren de header `x-correlation-id` in het antwoord.
-  version: 3.22.2.0
+  version: 3.23.0.0
   contact:
     name: Sportlink Wedstrijdzaken
     url: https://github.com/jaapbeus/Sportlink-wedstrijdzaken
@@ -2915,9 +2915,16 @@ components:
 
     TestEmailRequest:
       type: object
-      required:
-        - body
+      description: Geef `body` (vrije invoer) of `verwerkingId` (bericht uit het e-maillog).
+      anyOf:
+        - required: [body]
+        - required: [verwerkingId]
       properties:
+        verwerkingId:
+          type: integer
+          nullable: true
+          description: >-
+            Id uit het e-maillog (#2112). De server leest het bericht van de eigen club zelf en negeert de andere velden.
         onderwerp:
           type: string
           nullable: true
@@ -2931,7 +2938,7 @@ components:
           example: "Jan de Vries"
         body:
           type: string
-          description: Emailtekst om te classificeren (verplicht)
+          description: Emailtekst om te classificeren (verplicht zonder `verwerkingId`)
 
     TestEmailResponse:
       type: object
@@ -8351,6 +8358,10 @@ paths:
         Sinds #1583 bevat de respons ook `eindoordeel`: een definitieve uitkomst (automatisch verstuurd, review of
         geen antwoord) waarin de actuele instelling van de zekerheidspoort is meegewogen.
 
+        Met `verwerkingId` (#2112) beoordeelt de dry-run een bericht uit het e-maillog opnieuw: datums tellen vanaf de
+        ontvangst, de planning is die van nu en `trace` heeft dezelfde vorm als de bewaarde trace. Een uitgesloten of
+        automatische afzender gaat niet naar de AI (409).
+
         Rate limiting: max 10 aanroepen per minuut.
       security:
         - easyAuth: []
@@ -8392,6 +8403,18 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          description: De verwerking bestaat niet (meer) bij deze club
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Het opgeslagen bericht mag niet naar de AI (uitgesloten of automatische afzender) of heeft geen tekst
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '429':
           description: Rate limit overschreden (max 10/minuut)
           content:

@@ -80,6 +80,8 @@ public class TestEmailRequest
     public string? Afzender { get; set; }
     public string? AfzenderNaam { get; set; }
     public string? Body { get; set; }
+    /// <summary>Bericht uit het e-maillog; de server leest de inhoud dan zelf (#2112).</summary>
+    public int? VerwerkingId { get; set; }
 }
 
 public class TestEmailResponse

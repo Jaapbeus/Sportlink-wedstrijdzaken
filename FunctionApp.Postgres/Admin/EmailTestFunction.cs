@@ -60,7 +60,10 @@ public static class EmailTestFunction
                 // Eigen catch naast de wrapper (#1350), zie EmailTestEndpointCore.Fout.
                 try
                 {
-                    var (dto, fout) = await EmailTestEndpointCore.LeesRequestAsync(req);
+                    var (dto, fout) = await EmailTestEndpointCore.LeesRequestAsync(req,
+                        id => AdminEmailLogRepository.GetDetailAsync(clubCode, id, PostgresDatabaseConfig.ConnectionString),
+                        () => SqlEmailPersistenceRepository.GetExcludedEmailAddressesAsync(PostgresDatabaseConfig.ConnectionString, clubCode));
+                    using var peilmoment = dto?.RekenVanafOntvangst();
                     return dto is null ? fout! : await VoerUitAsync(dto, context, log, clubCode);
                 }
                 catch (Exception ex)
@@ -94,7 +97,7 @@ public static class EmailTestFunction
             Afzender = afzender,
             AfzenderNaam = dto.AfzenderNaam ?? afzender.Split('@').FirstOrDefault() ?? afzender,
             Onderwerp = onderwerp,
-            OntvangstDatum = DateTime.UtcNow,
+            OntvangstDatum = dto.OntvangstDatum,
             Body = body
         };
 
@@ -106,8 +109,8 @@ public static class EmailTestFunction
         // is) — anders resolvet niets. Is hij gevuld, dan blijft hij onaangeroerd; de nachtelijke sync en de
         // processor houden hem actueel.
         var teamRepository = context.InstanceServices.GetRequiredService<ITeamCandidateRepository>();
-        if (!await teamRepository.HeeftActieveTeamsAsync(clubCode))
-            await TeamCanonicalisatieService.RefreshAsync(PostgresDatabaseConfig.ConnectionString, clubCode, log);
+        await EmailTestEndpointCore.ZorgVoorTeamlijstAsync(dto, () => teamRepository.HeeftActieveTeamsAsync(clubCode),
+            () => TeamCanonicalisatieService.RefreshAsync(PostgresDatabaseConfig.ConnectionString, clubCode, log));
 
         // #1862: geen afzender-opzoeking in de proefverwerking; een vrij ingetypt adres mag niet tonen welk team iemand begeleidt.
         var plannerResponseJson = await BerichtPipeline.VerwerkMetPlannerAsync(
@@ -120,7 +123,7 @@ public static class EmailTestFunction
         var (poortActief, reply) = (await ZekerheidspoortInstelling.IsActiefAsync(PostgresDatabaseConfig.ConnectionString, clubCode, log), ReplyPolicy.Bepaal(classificatie, plannerResponseJson));
 
         return EmailTestEndpointCore.Antwoord(classificatie, classificatie.Type.ToString(), classificatie.Samenvatting,
-            plannerResponseJson, trace, new TesterBeleid(poortActief, reply.MoetVersturen, reply.Reden, emailInstellingen.Instellingen.ReviewModusActief), voorbeeldOnderwerp, voorbeeldBody);
+            plannerResponseJson, trace, new TesterBeleid(poortActief, reply.MoetVersturen, reply.Reden, emailInstellingen.Instellingen.ReviewModusActief, dto.VerwerkingId is not null), voorbeeldOnderwerp, voorbeeldBody);
     }
 
     private static async Task<BerichtClassificatie> ClassificeerAsync(

@@ -20,6 +20,7 @@ Versienummering volgt het 4-cijferig schema `MAJOR.MINOR.PATCH.REVISION` — zie
 
 ### Added
 - E-maillog: per bericht een detailweergave met de volledige tekst, een link naar het bericht in Outlook, het verloop in gewone taal, de technische gegevens met de beslissingstrace en de knop *Kopieer voor Claude* (met eigen opmerking). Nieuwe beheerendpoints voor het detail en de Outlook-link (#2107).
+- E-maillog: knop *Opnieuw beoordelen* draait een ontvangen bericht als proefrun door de huidige versie en zet de uitkomst en het antwoord van toen en nu naast elkaar. Datums tellen vanaf de ontvangst; er wordt niets verstuurd of bewaard. Berichten van uitgesloten of automatische afzenders gaan ook hier niet naar de AI (#2112).
 - Berichten die in de eerste fase afvallen (buiten scope, automatische afzender, uitgesloten adres) staan nu in het e-maillog, met afzender, onderwerp en tekst; uitgesloten en automatische berichten gaan nog steeds niet naar de AI (#2107).
 
 ### Changed

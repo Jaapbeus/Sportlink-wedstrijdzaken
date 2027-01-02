@@ -52,7 +52,10 @@ public static class EmailTestFunction
                 // Eigen catch naast de wrapper (#1350), zie EmailTestEndpointCore.Fout.
                 try
                 {
-                    var (dto, fout) = await EmailTestEndpointCore.LeesRequestAsync(req);
+                    var (dto, fout) = await EmailTestEndpointCore.LeesRequestAsync(req,
+                        id => AdminEmailLogRepository.GetDetailAsync(clubCode, id, SystemUtilities.DatabaseConfig.ConnectionString),
+                        () => context.InstanceServices.GetRequiredService<IEmailPersistenceRepository>().GetExcludedEmailAddressesAsync(clubCode));
+                    using var peilmoment = dto?.RekenVanafOntvangst();
                     return dto is null ? fout! : await VoerUitAsync(dto, context, log, clubCode);
                 }
                 catch (Exception ex)
@@ -91,7 +94,7 @@ public static class EmailTestFunction
             Afzender = afzender,
             AfzenderNaam = dto.AfzenderNaam ?? afzender.Split('@').FirstOrDefault() ?? afzender,
             Onderwerp = onderwerp,
-            OntvangstDatum = DateTime.UtcNow,
+            OntvangstDatum = dto.OntvangstDatum,
             Body = body
         };
 
@@ -108,8 +111,9 @@ public static class EmailTestFunction
         // blijft hij onaangeroerd; de nachtelijke sync en de processor houden hem actueel.
         var gereedheid = context.InstanceServices.GetService<TeamlijstGereedheid>();
         var teamRepository = context.InstanceServices.GetService<ITeamCandidateRepository>();
-        if (gereedheid != null && teamRepository != null && !await teamRepository.HeeftActieveTeamsAsync(clubCode))
-            await gereedheid.ZorgVoorTeamlijstAsync(clubCode);
+        if (gereedheid != null && teamRepository != null)
+            await EmailTestEndpointCore.ZorgVoorTeamlijstAsync(dto, () => teamRepository.HeeftActieveTeamsAsync(clubCode),
+                () => gereedheid.ZorgVoorTeamlijstAsync(clubCode));
 
         // #1862: geen afzender-opzoeking in de proefverwerking; een vrij ingetypt adres mag niet tonen welk team iemand begeleidt.
         var plannerResponseJson = await BerichtPipeline.VerwerkMetPlannerAsync(
@@ -124,7 +128,7 @@ public static class EmailTestFunction
         var (poortActief, reply) = (await ZekerheidspoortInstelling.IsActiefAsync(clubCode, log), ReplyPolicy.Bepaal(classificatie, plannerResponseJson));
 
         return EmailTestEndpointCore.Antwoord(classificatie, classificatie.Type.ToString(), classificatie.Samenvatting,
-            plannerResponseJson, trace, new TesterBeleid(poortActief, reply.MoetVersturen, reply.Reden, emailInstellingen.Instellingen.ReviewModusActief), voorbeeldOnderwerp, voorbeeldBody);
+            plannerResponseJson, trace, new TesterBeleid(poortActief, reply.MoetVersturen, reply.Reden, emailInstellingen.Instellingen.ReviewModusActief, dto.VerwerkingId is not null), voorbeeldOnderwerp, voorbeeldBody);
     }
 
     private static async Task<BerichtClassificatie> ClassificeerAsync(

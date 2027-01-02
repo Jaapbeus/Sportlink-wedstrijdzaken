@@ -1,0 +1,58 @@
+@* Proefrun van een bericht uit het e-maillog met de huidige code (#2112). Alle inhoud is platte tekst: nooit MarkupString. *@
+@using BlazorAdmin.Services
+<h2 class="h6 mt-3">Opnieuw beoordelen</h2>
+<p class="small text-muted mb-2">
+    Draait dit bericht als proefrun door de huidige versie. Er wordt niets verstuurd of bewaard; de AI wordt wel aangeroepen.
+    Datums tellen vanaf de ontvangst, de planning is die van nu.
+</p>
+@if (TeamKwamVanAfzender)
+{
+    <div class="alert alert-info small mb-2">
+        Het team is destijds via de afzender bepaald. De proefrun zoekt de afzender niet op, dus het team kan daardoor afwijken.
+    </div>
+}
+<button type="button" class="btn btn-sm btn-outline-primary" disabled="@_bezig" @onclick="BeoordeelAsync">
+    @(_bezig ? "Bezig..." : "Opnieuw beoordelen")
+</button>
+@if (_fout is not null)
+{
+    <div class="alert alert-warning small mt-2 mb-0" role="alert">@_fout</div>
+}
+@if (_resultaat is not null)
+{
+    <div class="table-responsive mt-2">
+        <table class="table table-sm align-middle small">
+            <thead><tr><th>Onderdeel</th><th>Toen</th><th>Nu</th></tr></thead>
+            <tbody>
+                @foreach (var rij in TraceVergelijking.Maak(Detail.Trace?.Trace, _resultaat.Trace))
+                {
+                    <tr class="@(rij.Gewijzigd ? "table-warning" : "")">
+                        <td>@rij.Label</td>
+                        <td class="text-break">@rij.Voor</td>
+                        <td class="text-break">@rij.Na @(rij.Gewijzigd ? "(gewijzigd)" : "")</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+    @if (_resultaat.Eindoordeel is { } eindoordeel)
+    {
+        <div class="@TesterEindoordeelWeergave.AlertKlasse(eindoordeel) small" role="status">
+            <strong>@eindoordeel.Titel</strong>
+            <div>@eindoordeel.Toelichting</div>
+        </div>
+    }
+    <div class="row">
+        @foreach (var (titel, tekst) in Antwoorden)
+        {
+            <div class="col-md-6">
+                <div class="small fw-bold">@titel</div>
+                <div class="emaillog-tekst border rounded p-2 small mb-2">@(tekst.Length == 0 ? "(geen antwoord)" : tekst)</div>
+            </div>
+        }
+    </div>
+    <details>
+        <summary class="small fw-bold">Trace van de proefrun</summary>
+        <TraceWeergave Trace="_resultaat.Trace" Proefrun="true" />
+    </details>
+}

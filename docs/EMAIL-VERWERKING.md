@@ -1391,6 +1391,13 @@ reproduceerbaarheid: welke code nam de beslissing).
   (`EmailVerloop`), *Technisch* met `TraceWeergave` (ook in de e-mailtester) en *Kopieer voor Claude*
   (`EmailKopieTekst`). In de kopie staat alles uit de mail tussen BEGIN- en EIND-regels met een eenmalig
   kenmerk, gemarkeerd als data en niet als instructie.
+* **Opnieuw beoordelen (#2112):** `EmailLogHerbeoordeling` draait het bericht als proefrun door de huidige code
+  (`POST /api/test/email` met `verwerkingId`) en zet verzoektype, team, zekerheid, sjabloon en antwoord van toen en nu
+  naast elkaar. De server leest het bericht zelf, met clubfilter. `NederlandseBedrijfsKlok.RekenVanaf` laat de datums
+  vanaf de ontvangst tellen; de wedstrijden en velden zijn die van nu. Er wordt niets verstuurd of opgeslagen en de mailbox
+  blijft ongemoeid; ook een lege teamlijst wordt hier niet opgebouwd. Uitgesloten (ook later uitgesloten) en automatische afzenders gaan niet naar de AI (`409`). Verschillen met
+  een echte verwerking: geen opzoeking van de afzender in de begeleiding (§5e), geen replyherkenning of antwoordlimiet, en
+  de aanhef gebruikt het deel van het adres vóór de @, omdat de naam van de afzender niet wordt bewaard.
 
 **Opgelost verschil tussen de tiers (#1568 deel D):** `BouwTemplateAntwoord` op de Postgres-tier kende de
 plannerresponse-tak `wedstrijdAlIngepland` niet, terwijl `VerwerkMetPlannerAsync` hem bij het opponent-pad
@@ -1413,7 +1420,7 @@ code of SQL van laten leren. De lus:
      alias. In de **e-maillog-trace** staat de ruwe tekst bewust niet (zie §3c); daar verwijst de stap met *Open
      wachtrij onbekende teamteksten* naar het scherm Teamaliassen, waar *Koppel aan team* hetzelfde doet;
    * bij de classificatie: *Verzoektype corrigeren…* → juist type + korte samenvatting → een admin-leermoment.
-3. **Opnieuw beoordelen** (alleen in de tester) — draait dezelfde invoer nogmaals en zet de uitkomst naast die
+3. **Opnieuw beoordelen** (in de tester; voor een ontvangen bericht in het e-maillog, zie §3c) — draait dezelfde invoer nogmaals en zet de uitkomst naast die
    van vóór de correctie: verzoektype, herkend team, zekerheid, antwoordsjabloon en het aantal meegegeven
    leermomenten. Dat roept de AI opnieuw aan (kost credits; rate limit 10 per minuut).
 
@@ -1514,7 +1521,7 @@ gaan via een apart pad naar dezelfde provider; die registerrij staat in [FEEDBAC
 |---|---|---|---|
 | 1 | Classificatie (`ClassificeerBerichtAsync`) | Fase 1, voor elk ongelezen bericht dat de voorfilters passeert; gevalideerde few-shots worden in dezelfde aanroep gebruikt | JSON: type, datum(s), aanvangstijd, dagdeel, gewenste datum, teamnaam, leeftijdscategorie, tegenstander, samenvatting, namens wie, KNVB-notitie, heel veld |
 | 2 | Correctiedetectie (`DetecteerCorrectieAsync`) | Fase 2, alleen bij een reply op een eerder door ons beantwoord bericht (zelfde `ConversationId`) | JSON: is het een correctie, afgeleid type, samenvatting |
-| 4 | E-mailtester (`EmailTestFunction`, dry-run, rol `admin`) | Op verzoek van een beheerder | Als 1; de tester slaat niets op |
+| 4 | E-mailtester en *Opnieuw beoordelen* in het e-maillog (`EmailTestFunction`, dry-run, rol `admin`) | Op verzoek van een beheerder | Als 1; de tester slaat niets op |
 
 Het antwoord aan de afzender schrijft de AI niet: dat komt uit de sjablonen van §2, gevuld met
 plannergegevens en gesaneerde modelvelden (`AiVeldSanering`).
